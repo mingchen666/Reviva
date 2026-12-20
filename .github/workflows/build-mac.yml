@@ -260,7 +260,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Reviva-Windows-${{ matrix.arch }}-Setup
-          path: release/**/*.exe
+          path: release/**/Reviva-Windows-*-Setup.exe
           if-no-files-found: error
 
       - name: Upload Windows update metadata artifact
@@ -274,7 +274,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.resolve-release.outputs.tag }}
-          files: release/**/*.exe
+          files: release/**/Reviva-Windows-*-Setup.exe
 
   publish-windows-update-metadata:
     name: Publish Windows update metadata
@@ -305,11 +305,16 @@ jobs:
           require 'yaml'
           require 'date'
 
-          metadata_paths = [
-            'metadata/x64/latest.yml',
-            'metadata/arm64/latest.yml',
-          ]
-          updates = metadata_paths.map { |path| YAML.safe_load_file(path, permitted_classes: [Date, Time]) }
+          metadata_paths = {
+            'x64' => Dir.glob('metadata/x64/**/latest.yml'),
+            'arm64' => Dir.glob('metadata/arm64/**/latest.yml'),
+          }
+          metadata_paths.each do |arch, paths|
+            abort "Expected one latest.yml for #{arch}, found #{paths.length}" unless paths.length == 1
+          end
+          updates = metadata_paths.values.map do |paths|
+            YAML.safe_load_file(paths.first, permitted_classes: [Date, Time])
+          end
           versions = updates.map { |update| update.fetch('version') }.uniq
           abort 'Windows update metadata versions do not match' unless versions.length == 1
 
