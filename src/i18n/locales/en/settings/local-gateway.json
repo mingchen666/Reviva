@@ -1,0 +1,137 @@
+{
+  "intro": {
+    "title": "Reviva Gateway",
+    "description": "Let browser extensions, IDEs, CLIs, and other services call Reviva's exposed capabilities over HTTP. LAN traffic is unencrypted; enable it only on a trusted network.",
+    "unavailable": "The local gateway isn't available in this version"
+  },
+  "status": {
+    "title": "Service status",
+    "loading": "Loading",
+    "running": "Running",
+    "stopped": "Stopped",
+    "enabled": "Local gateway enabled",
+    "disabled": "Local gateway disabled",
+    "restart": "Restart",
+    "restarted": "Local gateway restarted",
+    "restartFailed": "Couldn't restart the service",
+    "test": "Test connection",
+    "testing": "Checking",
+    "testTitle": "Check service availability at /api/v1/health",
+    "enableFirst": "Turn on the service first",
+    "reachableVersion": "Service reachable · v{version}",
+    "reachable": "Service reachable",
+    "timeout": "Connection timed out",
+    "unreachable": "Couldn't reach the service"
+  },
+  "listener": {
+    "title": "Listener settings",
+    "description": "Local requests always use 127.0.0.1. To allow LAN access, enter this device's LAN IPv4 address.",
+    "port": "Port",
+    "localAddress": "Local address",
+    "localAddressCopied": "Local address copied",
+    "allowLan": "Allow LAN access",
+    "lanWarning": "HTTP sends the API key and content in plain text. Don't enable this on public Wi-Fi.",
+    "lanAddress": "LAN listen address",
+    "invalidPort": "Enter a whole-number port from 1 to 65535",
+    "portSaved": "Port saved",
+    "invalidLanAddressExample": "Enter a valid LAN IPv4 address first, such as 192.168.1.20",
+    "invalidLanAddress": "Enter a valid LAN IPv4 address",
+    "lanClosed": "LAN access disabled",
+    "lanOpened": "LAN access enabled",
+    "lanAddressSaved": "LAN address saved"
+  },
+  "key": {
+    "title": "API key",
+    "description": "One persistent key grants access to all exposed capabilities. Regenerating it immediately invalidates the old key.",
+    "notCreated": "Not created",
+    "create": "Create key",
+    "created": "API key created. You can show, hide, or copy it at any time.",
+    "createFailed": "Couldn't create the API key",
+    "regenerate": "Regenerate",
+    "regenerateTitle": "Regenerate API key",
+    "regenerateSubtitle": "Integrations using the old key will stop working immediately",
+    "regenerateMessage": "The full key will be shown only on this page. Copy it now and update your browser extensions, CLI, and other software.",
+    "regenerateConfirm": "Regenerate",
+    "regenerateSuccess": "API key regenerated",
+    "regenerateFailed": "Couldn't regenerate the API key",
+    "show": "Show",
+    "hide": "Hide",
+    "copy": "Copy",
+    "copied": "API key copied",
+    "readFailed": "Couldn't read the API key",
+    "unreadable": "This system can't read the saved API key. Regenerate it to view the full key."
+  },
+  "api": {
+    "title": "API quick reference",
+    "guide": "These are the five most-used endpoints. Select a row to see request and response examples. See the docs for all endpoints, parameters, and error codes.",
+    "requestAddress": "Base URL",
+    "baseAddressCopied": "Base URL copied",
+    "coreFooter": "These are the core endpoints. See the docs for more endpoints and error codes.",
+    "openDocs": "View documentation",
+    "detailsFooter": "More endpoints, parameters, and error codes",
+    "detailsTitle": "Key points",
+    "requestExample": "Request example",
+    "responseExample": "Response example",
+    "requestBody": "Request body",
+    "streamResponse": "Streaming response example",
+    "streamEvents": "Streaming response events",
+    "authRequired": "API key required",
+    "authNotRequired": "No API key required",
+    "endpointCopied": "Endpoint URL copied",
+    "clipboardCopied": "Copied to clipboard",
+    "groups": {
+      "openai": "OpenAI-compatible",
+      "debug": "Diagnostics"
+    },
+    "examples": {
+      "chatSystem": "Keep the answer concise",
+      "chatUser": "Introduce the current project",
+      "chatResponse": "Hello",
+      "responsesInstructions": "Answer concisely and cite sources",
+      "responsesInput": "Search for and summarize relevant information",
+      "responsesCompletedComment": "// includes usage and reviva_usage"
+    },
+    "endpoints": {
+      "models": {
+        "name": "List models",
+        "description": "List standard Agents that can be called as OpenAI models. Returns an OpenAI-compatible models list.",
+        "notes": ["You can also query one model with GET /v1/models/:agentId"]
+      },
+      "chat": {
+        "name": "Chat completions (recommended)",
+        "description": "OpenAI-compatible endpoint for calling Agents. Set model to a Reviva agentId. Standard messages and stream fields are supported.",
+        "notes": [
+          "Use a Reviva agentId for model, not a provider model name",
+          "messages[].content supports text and images (image_url); each image is about 10 MB",
+          "Sessions are temporary by default. Pass conversationId to keep a conversation",
+          "Reasoning is returned in reasoning_content, separate from content",
+          "Set stream_options.include_usage=true to receive usage in a stream"
+        ]
+      },
+      "responses": {
+        "name": "Responses API",
+        "description": "OpenAI Responses-style endpoint. Set model to a Reviva agentId. Supports the built-in web_search tool and reasoning effort controls.",
+        "notes": [
+          "web_search uses only the Agent's configured web tools; it doesn't expand permissions",
+          "reasoning.effort supports minimal / low / medium / high / xhigh",
+          "Client-defined function tools aren't supported yet"
+        ]
+      },
+      "health": {
+        "name": "Health check",
+        "description": "Returns non-sensitive service information and doesn't require an API key. Use it first on startup or when troubleshooting connectivity.",
+        "notes": ["No API key required; useful for connectivity checks", "Call /health before /capabilities when starting a client"]
+      },
+      "gatewayStatus": {
+        "name": "Service status",
+        "description": "Returns this session's service status, listener address, and non-sensitive API key status. The full key is never returned.",
+        "notes": ["API key required", "The full API key isn't returned; only its hint is shown", "See /gateway/audit-logs and /gateway/diagnostics for troubleshooting"]
+      }
+    }
+  },
+  "errors": {
+    "readStatus": "Couldn't read local gateway status",
+    "saveSettings": "Couldn't save local gateway settings",
+    "copyFailed": "Couldn't copy. Copy the value manually."
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "page": {"title": "OCR 服务配置", "description": "为 Wiki 文档解析配置远程 OCR 服务。一次仅启用一个服务商。", "refresh": "刷新", "currentProvider": "当前服务商", "active": "生效中", "enabled": "已启用", "disabled": "未启用", "configured": "已配置", "needsSetup": "待配置", "save": "保存配置", "saving": "保存中...", "reload": "重新载入", "disableRemote": "停用远程 OCR", "activeProvider": "{provider} 生效中"},
+  "providers": {"mineru": {"headline": "文档智能解析", "description": "适合扫描 PDF、论文、表格和公式解析", "keyPlaceholder": "输入 MinerU API Key"}, "paddleocr": {"headline": "PaddleOCR-VL 版面解析", "description": "支持异步 Jobs 与本地 PaddleX 版面解析", "keyPlaceholder": "输入 PaddleOCR API Token"}},
+  "fields": {"requestUrl": "请求 URL", "apiKey": "API Key", "modelId": "模型 ID", "parameters": "解析参数", "payloadNote": "作为 optionalPayload 提交", "optionalToken": "可选；云端服务通常需要 Token", "showApiKey": "显示 API Key", "hideApiKey": "隐藏 API Key"},
+  "endpoint": {"jobs": "异步 Jobs：提交文件后轮询任务，再下载 JSONL 版面结果。", "layoutParsing": "同步 PaddleX：以 JSON + Base64 提交文件，直接读取版面结果。", "invalid": "请求 URL 需要以 /jobs 或 /layout-parsing 结尾。"},
+  "options": {"orientation": {"label": "方向矫正", "description": "自动识别并矫正 0、90、180、270 度页面"}, "unwarping": {"label": "扭曲矫正", "description": "处理褶皱、倾斜等图像形变"}, "layout": {"label": "版面分析", "description": "检测文档区域并按阅读顺序整理"}, "chart": {"label": "图表识别", "description": "将图表解析为更易编辑的结构"}, "markdown": {"label": "Markdown 美化", "description": "输出更规整的 Markdown 文本"}, "visualize": {"label": "返回可视化图", "description": "会增加响应体大小和处理耗时"}},
+  "usage": "Wiki 会在扫描 PDF、图片型 PDF 或本地抽取失败时调用当前服务商；普通文本类文档仍优先使用本地解析。",
+  "validation": {"unknownProvider": "未知 OCR 服务商", "serviceUrlRequired": "请填写 {provider} 服务 URL", "apiKeyRequired": "请填写 {provider} API Key", "unsupportedEndpoint": "PaddleOCR 请求 URL 必须以 /jobs 或 /layout-parsing 结尾"},
+  "messages": {"mineruReady": "MinerU 已配置", "paddleocrReady": "PaddleOCR 已配置", "remoteDisabled": "远程 OCR 已停用", "loadFailed": "加载 OCR 配置失败", "saveFailed": "保存 OCR 配置失败", "saved": "OCR 配置已保存", "providerSet": "{provider} 已设为当前 OCR"}
+}

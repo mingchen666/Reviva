@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { ref, computed } from 'vue'
 import { useNotesStore } from '@/stores/notes'
 import { useAppStore } from '@/stores/app'
@@ -172,11 +173,11 @@ defineExpose({ createNote })
     <div class="h-12 flex items-center justify-between px-4 shrink-0"
       :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
       <div class="flex items-baseline gap-2">
-        <span class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">笔记</span>
-        <span class="text-[11px] font-medium tabular-nums" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ notesStore.totalNotes }} 篇</span>
+        <span class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.notes.sections.note-sidebar.notes') }}</span>
+        <span class="text-[11px] font-medium tabular-nums" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ notesStore.totalNotes }} {{ $t('knowledge.notes.sections.note-sidebar.notes-2') }}</span>
       </div>
       <button @click="emit('open-ai-config')"
-        :title="aiConfigured ? 'AI 已就绪 · 点击切换模型' : '配置 AI 助手'"
+        :title="aiConfigured ? t('knowledge.notes.sections.note-sidebar.ai-ready-change-model') : t('knowledge.notes.sections.note-sidebar.configure-ai-assistant')"
         class="w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer relative"
         :class="aiConfigured
           ? (isDark ? 'text-agent-400 bg-agent-400/10 hover:bg-agent-400/18' : 'text-agent-500 bg-violet-50 hover:bg-violet-100')
@@ -190,7 +191,7 @@ defineExpose({ createNote })
     <div class="px-3 pt-2.5 pb-2 shrink-0">
       <div class="relative flex item-center">
         <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-[14px] pointer-events-none" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <input v-model="searchQuery" type="text" placeholder="搜索笔记..."
+        <input v-model="searchQuery" type="text" :placeholder="$t('knowledge.notes.sections.note-sidebar.search-notes')"
           class="w-full h-8 rounded-lg py-0 pl-7 pr-2 text-[12px] outline-none transition-colors"
           :class="isDark ? 'bg-d2 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/50 focus:bg-d0' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400 focus:bg-white'" />
         <button v-if="searchQuery" @click="searchQuery = ''"
@@ -206,7 +207,7 @@ defineExpose({ createNote })
     <div class="flex-1 overflow-y-auto px-2 pb-2 thin-scroll" @click="closeCtx">
       <!-- Root: all notes -->
       <MsTreeItem
-        label="全部笔记"
+        :label="$t('knowledge.notes.sections.note-sidebar.all-notes')"
         icon="ri-stack-line"
         :icon-color="!notesStore.currentFolderId ? (isDark ? 'text-brand-400' : 'text-brand-500') : (isDark ? 'text-wt-aux' : 'text-lt-aux')"
         :badge="notesStore.totalNotes"
@@ -238,7 +239,7 @@ defineExpose({ createNote })
       <!-- Root-level notes (no folder) -->
       <template v-if="rootNotes.length">
         <div v-if="filteredTree.length" class="flex items-center gap-2 px-3 mt-2 mb-1">
-          <span class="text-[10px] font-bold uppercase tracking-wider" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">未分类</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-sidebar.unfiled') }}</span>
           <div class="h-px flex-1" :class="isDark ? 'bg-d4' : 'bg-bdrL'" />
         </div>
         <MsTreeItem
@@ -267,12 +268,12 @@ defineExpose({ createNote })
 />
         </div>
         <p class="text-[11.5px] text-center" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          {{ searchQuery ? `没有匹配「${searchQuery}」的笔记` : '还没有笔记，开始你的第一篇吧' }}
+          {{ searchQuery ? t('knowledge.notes.sections.note-sidebar.no-notes-match-value', { value1: (searchQuery) }) : t('knowledge.notes.sections.note-sidebar.no-notes-yet-create-your-first-one') }}
         </p>
         <button v-if="!searchQuery" @click="createNote()"
           class="h-7 px-3 rounded-md text-[13px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-          <i class="ri-add-line text-[13px]" />新建笔记
+          <i class="ri-add-line text-[13px]" />{{ $t('knowledge.notes.sections.note-sidebar.new-note') }}
         </button>
       </div>
     </div>
@@ -281,9 +282,9 @@ defineExpose({ createNote })
     <div class="px-3 py-2.5 flex gap-2" :class="isDark ? 'border-t border-d4' : 'border-t border-bdrL'">
       <button @click="createNote()" class="flex-1 h-8 rounded-lg text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20 border border-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100 border border-brand-100'">
-        <i class="ri-add-line text-[15px]" /> 新建笔记
+        <i class="ri-add-line text-[15px]" /> {{ $t('knowledge.notes.sections.note-sidebar.new-note') }}
       </button>
-      <button @click="openNewFolderModal()" title="新建文件夹"
+      <button @click="openNewFolderModal()" :title="$t('knowledge.notes.sections.note-sidebar.new-folder')"
         class="w-8 h-8 hover:text-blue  rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer"
         :class="isDark ? 'bg-d3 text-wt-aux hover:bg-d4 border border-bdr' : 'bg-l3 text-lt-aux hover:bg-l4 border border-bdrF'">
         <i class="ri-folder-add-line text-[15px]" />
@@ -300,39 +301,39 @@ defineExpose({ createNote })
             <!-- Root context -->
             <template v-if="ctx.type === 'root'">
               <div @click="createNote(); closeCtx()" class="ctx-item ctx-item-accent">
-                <i class="ri-add-line" /><span>新建笔记</span>
+                <i class="ri-add-line" /><span>{{ $t('knowledge.notes.sections.note-sidebar.new-note') }}</span>
               </div>
               <div @click="openNewFolderModal()" class="ctx-item">
-                <i class="ri-folder-add-line" /><span>新建文件夹</span>
+                <i class="ri-folder-add-line" /><span>{{ $t('knowledge.notes.sections.note-sidebar.new-folder') }}</span>
               </div>
             </template>
             <!-- Folder context -->
             <template v-if="ctx.type === 'folder'">
               <div @click="createNoteInFolder(ctx.folderId)" class="ctx-item ctx-item-accent">
-                <i class="ri-add-line" /><span>新建笔记</span>
+                <i class="ri-add-line" /><span>{{ $t('knowledge.notes.sections.note-sidebar.new-note') }}</span>
               </div>
               <div @click="openNewFolderModal(ctx.folderId)" class="ctx-item">
-                <i class="ri-folder-add-line" /><span>新建子文件夹</span>
+                <i class="ri-folder-add-line" /><span>{{ $t('knowledge.notes.sections.note-sidebar.new-subfolder') }}</span>
               </div>
               <div @click="startRename()" class="ctx-item">
-                <i class="ri-edit-line" /><span>重命名</span>
+                <i class="ri-edit-line" /><span>{{ $t('knowledge.notes.sections.note-sidebar.rename') }}</span>
               </div>
               <div class="ctx-sep" />
               <div @click="startDelete()" class="ctx-item ctx-item-danger">
-                <i class="ri-delete-bin-line" /><span>删除文件夹</span>
+                <i class="ri-delete-bin-line" /><span>{{ $t('knowledge.notes.sections.note-sidebar.delete-folder') }}</span>
               </div>
             </template>
             <!-- Note context -->
             <template v-if="ctx.type === 'note'">
               <div @click="selectNote(ctx.noteId); closeCtx()" class="ctx-item ctx-item-accent">
-                <i class="ri-eye-line" /><span>打开笔记</span>
+                <i class="ri-eye-line" /><span>{{ $t('knowledge.notes.sections.note-sidebar.open-note') }}</span>
               </div>
               <div @click="startRename()" class="ctx-item">
-                <i class="ri-edit-line" /><span>重命名</span>
+                <i class="ri-edit-line" /><span>{{ $t('knowledge.notes.sections.note-sidebar.rename') }}</span>
               </div>
               <div class="ctx-sep" />
               <div @click="startDelete()" class="ctx-item ctx-item-danger">
-                <i class="ri-delete-bin-line" /><span>删除笔记</span>
+                <i class="ri-delete-bin-line" /><span>{{ $t('knowledge.notes.sections.note-sidebar.delete-note') }}</span>
               </div>
             </template>
           </div>
@@ -347,18 +348,18 @@ defineExpose({ createNote })
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-amber-400/8' : 'bg-amber-50'">
             <i class="ri-folder-add-line text-[16px] text-amber-400" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">新建文件夹</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.notes.sections.note-sidebar.new-folder') }}</span>
         </div>
       </template>
       <div class="space-y-3">
         <div v-if="newFolderParent" class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-[11px]"
           :class="isDark ? 'bg-d0 text-wt-dim' : 'bg-l3 text-lt-aux'">
           <i class="ri-folder-line text-[12px] text-amber-400" />
-          <span>父级：{{ notesStore.folders.find(f => f.id === newFolderParent)?.name }}</span>
+          <span>{{ $t('knowledge.notes.sections.note-sidebar.parent') }}{{ notesStore.folders.find(f => f.id === newFolderParent)?.name }}</span>
         </div>
         <div>
-          <label class="block text-[10px] font-bold uppercase tracking-wider mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">文件夹名称</label>
-          <input v-model="newFolderName" type="text" placeholder="输入文件夹名称"
+          <label class="block text-[10px] font-bold uppercase tracking-wider mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-sidebar.folder-name') }}</label>
+          <input v-model="newFolderName" type="text" :placeholder="$t('knowledge.notes.sections.note-sidebar.enter-a-folder-name')"
             class="w-full h-9 px-3 rounded-lg text-[12px] outline-none transition-colors"
             :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l3 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-brand-400'"
             @keyup.enter="createFolder" />
@@ -366,9 +367,9 @@ defineExpose({ createNote })
       </div>
       <template #footer="{ close }">
         <button @click="close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ $t('knowledge.notes.sections.note-sidebar.cancel') }}</button>
         <button @click="createFolder(); close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-          :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'">确认创建</button>
+          :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'">{{ $t('knowledge.notes.sections.note-sidebar.create') }}</button>
       </template>
     </MsModal>
 
@@ -378,7 +379,7 @@ defineExpose({ createNote })
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-brand-400/8' : 'bg-brand-50'">
             <i class="ri-edit-line text-[16px] text-brand-400" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">重命名</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.notes.sections.note-sidebar.rename') }}</span>
         </div>
       </template>
       <div class="space-y-3">
@@ -387,8 +388,8 @@ defineExpose({ createNote })
           <span class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ renameTarget?.name }}</span>
         </div>
         <div>
-          <label class="block text-[10px] font-bold uppercase tracking-wider mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">新名称</label>
-          <input v-model="renameValue" type="text" placeholder="输入新名称"
+          <label class="block text-[10px] font-bold uppercase tracking-wider mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-sidebar.new-name') }}</label>
+          <input v-model="renameValue" type="text" :placeholder="$t('knowledge.notes.sections.note-sidebar.enter-a-new-name')"
             class="w-full h-9 px-3 rounded-lg text-[12px] outline-none transition-colors"
             :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l3 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-brand-400'"
             @keyup.enter="confirmRename" />
@@ -396,9 +397,9 @@ defineExpose({ createNote })
       </div>
       <template #footer="{ close }">
         <button @click="close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ $t('knowledge.notes.sections.note-sidebar.cancel') }}</button>
         <button @click="confirmRename(); close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-          :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'">确认重命名</button>
+          :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'">{{ $t('knowledge.notes.sections.note-sidebar.rename-2') }}</button>
       </template>
     </MsModal>
 
@@ -408,18 +409,18 @@ defineExpose({ createNote })
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-red-400/8' : 'bg-red-50'">
             <i class="ri-delete-bin-line text-[16px] text-red-400" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ deleteTarget?.type === 'folder' ? '删除文件夹' : '删除笔记' }}</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ deleteTarget?.type === 'folder' ? t('knowledge.notes.sections.note-sidebar.delete-folder') : t('knowledge.notes.sections.note-sidebar.delete-note') }}</span>
         </div>
       </template>
       <div>
         <p class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-          确定要删除「{{ deleteTarget?.name }}」{{ deleteTarget?.type === 'folder' ? '及其所有笔记' : '' }}吗？此操作不可恢复。
+          {{ $t('knowledge.notes.sections.note-sidebar.delete') }}{{ deleteTarget?.name }}」{{ deleteTarget?.type === 'folder' ? t('knowledge.notes.sections.note-sidebar.and-all-its-notes') : '' }}{{ $t('knowledge.notes.sections.note-sidebar.this-cannot-be-undone') }}
         </p>
       </div>
       <template #footer="{ close }">
         <button @click="close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
-        <button @click="confirmDelete(); close()" class="px-4 py-2 rounded-lg text-[11px] font-medium bg-red-500 text-white hover:bg-red-600">确认删除</button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ $t('knowledge.notes.sections.note-sidebar.cancel') }}</button>
+        <button @click="confirmDelete(); close()" class="px-4 py-2 rounded-lg text-[11px] font-medium bg-red-500 text-white hover:bg-red-600">{{ $t('knowledge.notes.sections.note-sidebar.confirm-deletion') }}</button>
       </template>
     </MsModal>
   </div>

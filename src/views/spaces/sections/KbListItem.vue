@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { isReadonlyKb } from './kbFormat'
 
@@ -116,7 +117,7 @@ onBeforeUnmount(() => {
           "
           @click.stop="kb.isJoined ? emit('leave', kb) : emit('join', kb)">
           <i v-if="busy" class="ri-loader-4-line animate-spin text-[12px]" />
-          <span v-else>{{ kb.isJoined ? '移除' : '加入' }}</span>
+          <span v-else>{{ kb.isJoined ? t('knowledge.spaces.sections.kb-list-item.remove') : t('knowledge.spaces.sections.kb-list-item.add') }}</span>
         </button>
 
         <button
@@ -131,7 +132,7 @@ onBeforeUnmount(() => {
                 ? 'text-wt-dim hover:text-wt-sub hover:bg-white/5'
                 : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
           "
-          title="更多操作"
+          :title="$t('knowledge.spaces.sections.kb-list-item.more-actions')"
           type="button"
           @click.stop="toggleMenu">
           <i class="ri-more-2-fill text-[14px]" />
@@ -149,7 +150,7 @@ onBeforeUnmount(() => {
         type="button"
         @click.stop="runMenuAction('rename')">
         <i class="ri-edit-2-line text-[13px]" />
-        重命名
+        {{ $t('knowledge.spaces.sections.kb-list-item.rename') }}
       </button>
       <button
         class="w-full h-8 px-3 text-left text-[12px] flex items-center gap-2 transition-colors"
@@ -157,7 +158,7 @@ onBeforeUnmount(() => {
         type="button"
         @click.stop="runMenuAction('edit')">
         <i class="ri-settings-3-line text-[13px]" />
-        编辑
+        {{ $t('knowledge.spaces.sections.kb-list-item.edit') }}
       </button>
       <div class="my-1 h-px" :class="isDark ? 'bg-d4' : 'bg-slate-100'" />
       <button
@@ -166,7 +167,7 @@ onBeforeUnmount(() => {
         type="button"
         @click.stop="runMenuAction('delete')">
         <i class="ri-delete-bin-line text-[13px]" />
-        删除
+        {{ $t('knowledge.spaces.sections.kb-list-item.delete') }}
       </button>
     </div>
   </div>

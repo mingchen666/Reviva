@@ -1,4 +1,6 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, nextTick, ref, watch } from 'vue'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import MsModal from '@/components/MsModal/MsModal.vue'
@@ -35,12 +37,12 @@ const defaultExportOptions = () => ({
   includeMetrics: false,
 })
 const exportOptions = ref(defaultExportOptions())
-const advancedOptionItems = [
-  { key: 'includeThinking', label: '思考过程' },
-  { key: 'includeToolCalls', label: '工具调用详情' },
-  { key: 'includeSubAgents', label: '子智能体结果' },
-  { key: 'includeMetrics', label: 'Token / 耗时' },
-]
+const advancedOptionItems = computed(() => [
+  { key: 'includeThinking', label: t('workchat.messages.thinkingProcess') },
+  { key: 'includeToolCalls', label: t('workchat.export.toolDetails') },
+  { key: 'includeSubAgents', label: t('workchat.export.subagentResults') },
+  { key: 'includeMetrics', label: t('workchat.export.tokenTime') },
+])
 
 const visible = computed({
   get: () => props.show,
@@ -51,7 +53,9 @@ const selectableMessages = computed(() => messages.value.filter(message => messa
 const selectedCount = computed(() => selectedIds.value.size)
 const selectedMessages = computed(() => messages.value.filter(message => selectedIds.value.has(message.id) && messageSelectable(message)))
 const agentNameMap = computed(() => new Map(props.agents.map(agent => [agent.id, agent.name])))
-const exportButtonLabel = computed(() => exporting.value ? '导出中...' : `导出 ${selectedCount.value} 条消息`)
+const exportButtonLabel = computed(() => exporting.value
+  ? t('workchat.extras.export.exporting')
+  : t('workchat.extras.export.count', { count: selectedCount.value }))
 
 const rowVirtualizer = useVirtualizer(computed(() => ({
   count: messages.value.length,
@@ -141,7 +145,7 @@ async function loadMessages() {
   } catch (error) {
     if (sequence !== loadSequence) return
     console.error('[ConversationExport] Failed to load messages:', error)
-    loadError.value = '读取对话消息失败'
+    loadError.value = t('workchat.export.loadFailed')
   } finally {
     if (sequence === loadSequence) loading.value = false
   }
@@ -160,7 +164,7 @@ async function exportMarkdown() {
       options: exportOptions.value,
     })
     const result = await saveTextFile({
-      title: '导出 Markdown',
+      title: t('workchat.sidebar.conversation.exportMarkdown'),
       defaultPath: sanitizeMarkdownFileName(props.conversation?.title, exportedAt),
       filters: [{ name: 'Markdown', extensions: ['md'] }],
       defaultExtension: 'md',
@@ -168,12 +172,12 @@ async function exportMarkdown() {
     }, markdown)
     if (result?.canceled) return
     if (!result?.success) throw new Error(result?.error || 'EXPORT_WRITE_FAILED')
-    toast.success('Markdown 已导出')
+    toast.success(t('workchat.export.markdownDone'))
     emit('exported', { path: result.path, messageCount: selectedMessages.value.length, options: { ...exportOptions.value } })
     visible.value = false
   } catch (error) {
     console.error('[ConversationExport] Failed to export:', error)
-    toast.error('导出失败，请检查保存位置后重试')
+    toast.error(t('workchat.export.exportFailed'))
   } finally {
     exporting.value = false
   }
@@ -209,9 +213,9 @@ watch(
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
-            <h3 class="text-[14px] font-semibold truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">导出对话</h3>
+            <h3 class="text-[14px] font-semibold truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('workchat.export.title') }}</h3>
             <span v-if="messages.length" class="text-[10.5px] tabular-nums shrink-0"
-              :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ messages.length }} 条消息</span>
+              :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.export.messages', { count: messages.length }) }}</span>
           </div>
           <p class="mt-0.5 text-[10.5px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ conversation?.title }}</p>
         </div>
@@ -222,24 +226,24 @@ watch(
       <div class="shrink-0 flex items-center gap-2 flex-wrap">
         <button type="button" @click="selectAll"
           class="h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/35"
-          :class="isDark ? 'bg-white/5 text-wt-sub hover:bg-white/9' : 'bg-l3 text-lt-sub hover:bg-l4'">全选</button>
+          :class="isDark ? 'bg-white/5 text-wt-sub hover:bg-white/9' : 'bg-l3 text-lt-sub hover:bg-l4'">{{ $t('workchat.export.selectAll') }}</button>
         <button type="button" @click="selectRole('user')"
           class="h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/35"
-          :class="isDark ? 'bg-white/5 text-wt-sub hover:bg-white/9' : 'bg-l3 text-lt-sub hover:bg-l4'">仅用户</button>
+          :class="isDark ? 'bg-white/5 text-wt-sub hover:bg-white/9' : 'bg-l3 text-lt-sub hover:bg-l4'">{{ $t('workchat.export.userOnly') }}</button>
         <button type="button" @click="selectRole('assistant')"
           class="h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/35"
-          :class="isDark ? 'bg-white/5 text-wt-sub hover:bg-white/9' : 'bg-l3 text-lt-sub hover:bg-l4'">仅 AI</button>
+          :class="isDark ? 'bg-white/5 text-wt-sub hover:bg-white/9' : 'bg-l3 text-lt-sub hover:bg-l4'">{{ $t('workchat.export.assistantOnly') }}</button>
         <button type="button" @click="clearSelection"
           class="h-7 px-2.5 rounded-md text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/35"
-          :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l3'">清空</button>
-        <span class="ml-auto text-[11px] font-medium tabular-nums" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">已选择 {{ selectedCount }} / {{ selectableMessages.length }}</span>
+          :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l3'">{{ $t('workchat.input.clear') }}</button>
+        <span class="ml-auto text-[11px] font-medium tabular-nums" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.extras.messages.selectedCount', { selected: selectedCount, total: selectableMessages.length }) }}</span>
       </div>
 
       <div class="shrink-0 rounded-lg border px-3 py-2.5"
         :class="isDark ? 'bg-d2/45 border-d4' : 'bg-l2 border-bdrF'">
         <div class="flex items-baseline gap-2">
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">附加内容</span>
-          <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">默认不导出</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.export.extraContent') }}</span>
+          <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.export.noExtraContent') }}</span>
         </div>
         <div class="mt-1.5 grid grid-cols-4 gap-x-2">
           <label v-for="item in advancedOptionItems" :key="item.key"
@@ -257,16 +261,14 @@ watch(
             <span class="min-w-0 leading-none whitespace-nowrap">{{ item.label }}</span>
           </label>
         </div>
-        <p class="mt-1.5 text-[10px] leading-[1.55]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          附加内容可能包含内部路径或工具返回数据，分享导出文件前请先检查。
-        </p>
+        <p class="mt-1.5 text-[10px] leading-[1.55]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"> {{ $t('workchat.export.sensitiveWarning') }} </p>
       </div>
 
       <div ref="listRef" class="relative flex-1 min-h-0 overflow-y-auto thin-scroll pr-1">
         <div v-if="loading" class="absolute inset-0 flex items-center justify-center">
           <div class="text-center">
             <i class="ri-loader-4-line animate-spin text-[22px] text-brand-400" />
-            <p class="mt-2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">正在读取全部消息...</p>
+            <p class="mt-2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.extras.messages.loadingAll') }}</p>
           </div>
         </div>
 
@@ -274,14 +276,14 @@ watch(
           <div class="text-center">
             <i class="ri-error-warning-line text-[24px]" :class="isDark ? 'text-red-400' : 'text-red-500'" />
             <p class="mt-2 text-[13px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ loadError }}</p>
-            <button type="button" @click="loadMessages" class="mt-3 h-8 px-3 rounded-lg text-[12px] font-medium bg-brand-500 text-white hover:bg-brand-600">重新加载</button>
+            <button type="button" @click="loadMessages" class="mt-3 h-8 px-3 rounded-lg text-[12px] font-medium bg-brand-500 text-white hover:bg-brand-600">{{ $t('workchat.export.reload') }}</button>
           </div>
         </div>
 
         <div v-else-if="!messages.length" class="absolute inset-0 flex items-center justify-center">
           <div class="text-center">
             <i class="ri-chat-off-line text-[26px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-            <p class="mt-2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">这个对话还没有可导出的消息</p>
+            <p class="mt-2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.export.empty') }}</p>
           </div>
         </div>
 
@@ -303,11 +305,11 @@ watch(
 
       <div class="shrink-0 flex flex-col xs:flex-row xs:items-center gap-2 xs:gap-3 pt-3 border-t"
         :class="isDark ? 'border-d4' : 'border-bdrL'">
-        <span class="text-[11px] xs:text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">导出后可在系统窗口修改文件名和保存位置</span>
+        <span class="text-[11px] xs:text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.export.fileOptions') }}</span>
         <div class="w-full xs:w-auto xs:ml-auto flex items-center justify-end gap-2">
           <button type="button" @click="close" :disabled="exporting"
             class="h-8 px-3 rounded-lg text-[12px] font-medium transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/35"
-            :class="isDark ? 'text-wt-sub hover:bg-white/6' : 'text-lt-sub hover:bg-l3'">取消</button>
+            :class="isDark ? 'text-wt-sub hover:bg-white/6' : 'text-lt-sub hover:bg-l3'">{{ $t('workchat.common.cancel') }}</button>
           <button type="button" @click="exportMarkdown" :disabled="!selectedCount || exporting"
             class="h-8 min-w-[116px] px-3.5 rounded-lg text-[12px] font-semibold text-white bg-brand-500 hover:bg-brand-600 transition-colors disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/45 focus-visible:ring-offset-2"
             :class="isDark ? 'focus-visible:ring-offset-d3' : 'focus-visible:ring-offset-l1'">

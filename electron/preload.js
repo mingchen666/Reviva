@@ -59,6 +59,12 @@ const api = {
     checkSpeechProvider: (providerId, config) => ipcRenderer.invoke('media:checkSpeechProvider', providerId, config),
     fetchSpeechModels: (providerId, config) => ipcRenderer.invoke('media:fetchSpeechModels', providerId, config),
     transcribeAudio: (arrayBuffer, options) => ipcRenderer.invoke('media:transcribeAudio', arrayBuffer, options),
+    cancelTranscription: (requestId) => ipcRenderer.invoke('media:cancelTranscription', requestId),
+    onTranscriptionPartial: (cb) => {
+      const handler = (_, data) => cb(data)
+      ipcRenderer.on('media:transcriptionPartial', handler)
+      return () => ipcRenderer.removeListener('media:transcriptionPartial', handler)
+    },
     getBilibiliCookieStatus: () => ipcRenderer.invoke('media:getBilibiliCookieStatus'),
     saveBilibiliCookie: (cookie) => ipcRenderer.invoke('media:saveBilibiliCookie', cookie),
   },
@@ -69,6 +75,8 @@ const api = {
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
 
   // App
+  getUiLocale: () => ipcRenderer.invoke('app:getUiLocale'),
+  setUiLocale: (preference, preparedLocale) => ipcRenderer.invoke('app:setUiLocale', preference, preparedLocale),
   getVersion: () => ipcRenderer.invoke('app:getVersion'),
   getPath: (name) => ipcRenderer.invoke('app:getPath', name),
   getCacheSize: () => ipcRenderer.invoke('app:getCacheSize'),
@@ -98,6 +106,11 @@ const api = {
   getPackageInfo: (name) => ipcRenderer.invoke('env:getPackageInfo', name),
   exportSettings: () => ipcRenderer.invoke('app:exportSettings'),
   importSettings: (data) => ipcRenderer.invoke('app:importSettings', data),
+  dataTransfer: {
+    getCategories: () => ipcRenderer.invoke('dataTransfer:getCategories'),
+    getSummary: () => ipcRenderer.invoke('dataTransfer:getSummary'),
+    export: (options) => ipcRenderer.invoke('dataTransfer:export', options),
+  },
   backup: {
     getModes: () => ipcRenderer.invoke('backup:getModes'),
     create: (options) => ipcRenderer.invoke('backup:create', options),
@@ -246,6 +259,70 @@ const api = {
       return () => ipcRenderer.removeListener('learning-memory:updated', handler)
     },
     removeUpdatedListeners: () => ipcRenderer.removeAllListeners('learning-memory:updated'),
+  },
+
+  learningSpace: {
+    list: () => ipcRenderer.invoke('learningSpace:list'),
+    get: (goalId) => ipcRenderer.invoke('learningSpace:get', goalId),
+    getMessages: (goalId, options) => ipcRenderer.invoke('learningSpace:getMessages', goalId, options),
+    createSession: (goalId, title) => ipcRenderer.invoke('learningSpace:createSession', goalId, title),
+    switchSession: (goalId, conversationId) => ipcRenderer.invoke('learningSpace:switchSession', goalId, conversationId),
+    renameSession: (goalId, conversationId, title) => ipcRenderer.invoke('learningSpace:renameSession', goalId, conversationId, title),
+    archiveSession: (goalId, conversationId, archived) => ipcRenderer.invoke('learningSpace:archiveSession', goalId, conversationId, archived),
+    sourceStatus: (goalId) => ipcRenderer.invoke('learningSpace:sourceStatus', goalId),
+    listKnowledgeBases: (sourceId) => ipcRenderer.invoke('learningSpace:listKnowledgeBases', sourceId),
+    readSource: (goalId, request) => ipcRenderer.invoke('learningSpace:readSource', goalId, request),
+    createGoal: (data) => ipcRenderer.invoke('learningSpace:createGoal', data),
+    updateGoal: (goalId, patch) => ipcRenderer.invoke('learningSpace:updateGoal', goalId, patch),
+    deleteGoal: (goalId) => ipcRenderer.invoke('learningSpace:deleteGoal', goalId),
+    searchConcepts: (goalId, query, limit) => ipcRenderer.invoke('learningSpace:searchConcepts', goalId, query, limit),
+    getDocument: (documentId) => ipcRenderer.invoke('learningSpace:getDocument', documentId),
+    getDocumentAsset: (goalId, documentId, source) => ipcRenderer.invoke('learningSpace:getDocumentAsset', goalId, documentId, source),
+    listDocuments: (goalId) => ipcRenderer.invoke('learningSpace:listDocuments', goalId),
+    listDocumentAssets: (goalId, nodeId, documentId) => ipcRenderer.invoke('learningSpace:listDocumentAssets', goalId, nodeId, documentId),
+    removeDocumentAsset: (goalId, nodeId, documentId, assetName) => ipcRenderer.invoke('learningSpace:removeDocumentAsset', goalId, nodeId, documentId, assetName),
+    saveDocument: (goalId, nodeId, documentId, content, expectedHash) => ipcRenderer.invoke('learningSpace:saveDocument', goalId, nodeId, documentId, content, expectedHash),
+    importDocumentClipboardImages: (goalId, nodeId, documentId, images) => ipcRenderer.invoke('learningSpace:importDocumentClipboardImages', goalId, nodeId, documentId, images),
+    importDocumentAsset: (goalId, nodeId, documentId) => ipcRenderer.invoke('learningSpace:importDocumentAsset', goalId, nodeId, documentId),
+    linkDocument: (goalId, nodeId, documentId) => ipcRenderer.invoke('learningSpace:linkDocument', goalId, nodeId, documentId),
+    createNode: (goalId, data) => ipcRenderer.invoke('learningSpace:createNode', goalId, data),
+    savePathDraft: (goalId, nodes, confirmation) => ipcRenderer.invoke('learningSpace:savePathDraft', goalId, nodes, confirmation),
+    updateNode: (goalId, nodeId, patch) => ipcRenderer.invoke('learningSpace:updateNode', goalId, nodeId, patch),
+    deleteNode: (goalId, nodeId) => ipcRenderer.invoke('learningSpace:deleteNode', goalId, nodeId),
+    reorderNodes: (goalId, ids) => ipcRenderer.invoke('learningSpace:reorderNodes', goalId, ids),
+    addEdge: (goalId, from, to) => ipcRenderer.invoke('learningSpace:addEdge', goalId, from, to),
+    removeEdge: (goalId, from, to) => ipcRenderer.invoke('learningSpace:removeEdge', goalId, from, to),
+    listNotes: (goalId, nodeId) => ipcRenderer.invoke('learningSpace:listNotes', goalId, nodeId),
+    listNoteFolders: (goalId) => ipcRenderer.invoke('learningSpace:listNoteFolders', goalId),
+    createNoteFolder: (goalId, data) => ipcRenderer.invoke('learningSpace:createNoteFolder', goalId, data),
+    saveNote: (goalId, nodeId, data) => ipcRenderer.invoke('learningSpace:saveNote', goalId, nodeId, data),
+    createQuiz: (goalId, nodeId, questions) => ipcRenderer.invoke('learningSpace:createQuiz', goalId, nodeId, questions),
+    submitQuiz: (input) => ipcRenderer.invoke('learningSpace:submitQuiz', input),
+    listAttempts: (goalId, nodeId) => ipcRenderer.invoke('learningSpace:listAttempts', goalId, nodeId),
+    listReviewItems: (goalId, options) => ipcRenderer.invoke('learningSpace:listReviewItems', goalId, options),
+    updateReviewItem: (goalId, itemId, patch) => ipcRenderer.invoke('learningSpace:updateReviewItem', goalId, itemId, patch),
+    confirmReviewList: (goalId, input) => ipcRenderer.invoke('learningSpace:confirmReviewList', goalId, input),
+    readAttachment: (goalId, attachmentId) => ipcRenderer.invoke('learningSpace:readAttachment', goalId, attachmentId),
+    pickImages: () => ipcRenderer.invoke('learningSpace:pickImages'),
+    updateUserMessage: (goalId, messageId, content) => ipcRenderer.invoke('learningSpace:updateUserMessage', goalId, messageId, content),
+    deleteMessage: (goalId, messageId) => ipcRenderer.invoke('learningSpace:deleteMessage', goalId, messageId),
+    listAgents: () => ipcRenderer.invoke('learningSpace:listAgents'),
+    listSourceOptions: () => ipcRenderer.invoke('learningSpace:listSourceOptions'),
+    sourceChapters: (source, request) => ipcRenderer.invoke('learningSpace:sourceChapters', source, request),
+    importSourceDocuments: (remaining) => ipcRenderer.invoke('learningSpace:importSourceDocuments', remaining),
+    recordEvidence: (goalId, nodeId, input) => ipcRenderer.invoke('learningSpace:recordEvidence', goalId, nodeId, input),
+    chat: (input) => ipcRenderer.invoke('learningSpace:chat', input),
+    preparePath: (input) => ipcRenderer.invoke('learningSpace:preparePath', input),
+    cancelPreparation: (requestId) => ipcRenderer.invoke('learningSpace:cancelPreparation', requestId),
+    confirmPath: (input) => ipcRenderer.invoke('learningSpace:confirmPath', input),
+    generatePath: (input) => ipcRenderer.invoke('learningSpace:generatePath', input),
+    cancelPath: (requestId) => ipcRenderer.invoke('learningSpace:cancelPath', requestId),
+    onPathProgress: (callback) => {
+      const handler = (_event, progress) => callback(progress)
+      ipcRenderer.on('learningSpace:pathProgress', handler)
+      return () => ipcRenderer.removeListener('learningSpace:pathProgress', handler)
+    },
+    generateQuiz: (input) => ipcRenderer.invoke('learningSpace:generateQuiz', input),
   },
 
   // Logs
@@ -706,13 +783,14 @@ const api = {
 
   realtimeASR: {
     start: (config) => ipcRenderer.invoke('realtimeASR:start', config),
-    sendAudio: (arrayBuffer) => ipcRenderer.send('realtimeASR:sendAudio', arrayBuffer),
-    stop: () => ipcRenderer.invoke('realtimeASR:stop'),
-    onStarted: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('realtimeASR:started', h); return h },
-    onPartial: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('realtimeASR:partial', h); return h },
-    onComplete: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('realtimeASR:complete', h); return h },
-    onError: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('realtimeASR:error', h); return h },
-    onClosed: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('realtimeASR:closed', h); return h },
+    sendAudio: (arrayBuffer, sessionId) => ipcRenderer.send('realtimeASR:sendAudio', { arrayBuffer, sessionId }),
+    stop: (sessionId) => ipcRenderer.invoke('realtimeASR:stop', sessionId),
+    cancel: (sessionId) => ipcRenderer.invoke('realtimeASR:cancel', sessionId),
+    onStarted: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('realtimeASR:started', h); return () => ipcRenderer.removeListener('realtimeASR:started', h) },
+    onPartial: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('realtimeASR:partial', h); return () => ipcRenderer.removeListener('realtimeASR:partial', h) },
+    onComplete: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('realtimeASR:complete', h); return () => ipcRenderer.removeListener('realtimeASR:complete', h) },
+    onError: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('realtimeASR:error', h); return () => ipcRenderer.removeListener('realtimeASR:error', h) },
+    onClosed: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('realtimeASR:closed', h); return () => ipcRenderer.removeListener('realtimeASR:closed', h) },
     removeListeners: () => {
       ipcRenderer.removeAllListeners('realtimeASR:started')
       ipcRenderer.removeAllListeners('realtimeASR:partial')

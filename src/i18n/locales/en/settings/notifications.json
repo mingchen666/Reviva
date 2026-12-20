@@ -1,0 +1,36 @@
+{
+  "sections": {
+    "sound": "Sound notifications",
+    "startupTray": "Startup and tray",
+    "testSound": "Test sound",
+    "soundStyle": "Sound style",
+    "preview": "Preview sound"
+  },
+  "sounds": {
+    "complete": "Complete",
+    "chime": "Chime",
+    "message": "Message",
+    "drop": "Water drop",
+    "error": "Error"
+  },
+  "notifications": {
+    "notifyTaskDone": { "label": "Task completed", "description": "Play a sound when an Agent finishes a background task" },
+    "notifyTaskFailed": { "label": "Task failed", "description": "Play a sound when an Agent's background task fails" },
+    "notifySound": { "label": "Notification sounds", "description": "Allow task notification sounds to play" },
+    "notifyDND": { "label": "Do Not Disturb", "description": "Pause all task notification sounds" }
+  },
+  "startup": {
+    "autoStart": { "label": "Launch at startup", "description": "Start Reviva automatically when your computer starts" },
+    "minimizeToTray": { "label": "Minimize to tray on close", "description": "Keep Reviva running in the background and show its tray icon when the window closes" },
+    "singleInstance": { "label": "Single instance", "description": "Prevent multiple Reviva processes from running at once" }
+  },
+  "trayMenu": {
+    "showWindow": "Show main window",
+    "workchat": "Open Workchat",
+    "settings": "Settings",
+    "quit": "Quit Reviva"
+  },
+  "errors": {
+    "trayIcon": "Couldn't load the system tray icon"
+  }
+}

@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { isSpeechEventStream, readSpeechStream } from './SpeechStreamResponse.js'
+import { requestSpeechWithCompatibility } from './SpeechRequestCompatibility.js'
 import { MEDIA_ERROR_CODES, MediaError } from '../core/MediaErrors.js'
 import { normalizeSpeechToTextCapabilities, SPEECH_TO_TEXT_PROVIDER_IDS, SPEECH_TO_TEXT_INPUT_MODES, SPEECH_TO_TEXT_TIMESTAMP_LEVELS } from './SpeechToTextTypes.js'
 
@@ -164,12 +166,14 @@ export class OpenAiWhisperProvider {
     if (!url || !config.model) {
       throw new MediaError(MEDIA_ERROR_CODES.STT_NOT_CONFIGURED, `${this.displayName} 缺少 Base URL 或模型。`, { provider: this.id, stage: 'stt' })
     }
-    const level = config.timestampLevel || SPEECH_TO_TEXT_TIMESTAMP_LEVELS.SEGMENT
+    const streaming = config.streaming === true
+    const level = streaming ? SPEECH_TO_TEXT_TIMESTAMP_LEVELS.NONE : (config.timestampLevel || SPEECH_TO_TEXT_TIMESTAMP_LEVELS.SEGMENT)
     const fileData = await fs.promises.readFile(input.localPath)
-    const send = async ({ minimal = false } = {}) => {
+    const send = async ({ minimal = false, stream = streaming } = {}) => {
       const form = new FormData()
       form.append('file', new Blob([fileData], { type: audioMimeType(input.localPath) }), path.basename(input.localPath))
       form.append('model', config.model)
+      if (stream) form.append('stream', 'true')
       if (input.language && input.language !== 'auto') form.append('language', input.language)
       if (!minimal) {
         form.append('response_format', level === SPEECH_TO_TEXT_TIMESTAMP_LEVELS.NONE ? 'json' : 'verbose_json')
@@ -190,7 +194,10 @@ export class OpenAiWhisperProvider {
         if (error?.name === 'AbortError') throw new MediaError(MEDIA_ERROR_CODES.CANCELLED, `${this.displayName} 转写已取消。`, { provider: this.id, stage: 'stt' })
         throw new MediaError(MEDIA_ERROR_CODES.STT_FAILED, `${this.displayName} 网络请求失败。`, { provider: this.id, stage: 'stt', retryable: true, cause: error })
       }
-      const rawBody = await response.text().catch(() => '')
+      if (response.ok && isSpeechEventStream(response)) {
+        return { response, payload: await readSpeechStream(response, { onPartial: context.onPartial, signal: context.signal }) }
+      }
+      const rawBody = await response.text()
       let payload
       try {
         const parsed = JSON.parse(rawBody)
@@ -202,7 +209,9 @@ export class OpenAiWhisperProvider {
       }
       return { response, payload }
     }
-    let { response, payload } = await send()
+    let { response, payload, compatibilityWarnings } = await requestSpeechWithCompatibility({
+      streaming, signal: context.signal, send: stream => send({ stream }),
+    })
     let usedMinimalFallback = false
     if (response.status === 400 && level !== SPEECH_TO_TEXT_TIMESTAMP_LEVELS.NONE) {
       const fallback = await send({ minimal: true })
@@ -232,7 +241,7 @@ export class OpenAiWhisperProvider {
     }
     const wordSegments = level === SPEECH_TO_TEXT_TIMESTAMP_LEVELS.WORD ? asWordSegments(payload) : []
     const segments = wordSegments.length ? wordSegments : asSegments(payload)
-    const warnings = []
+    const warnings = [...compatibilityWarnings]
     if (usedMinimalFallback) {
       warnings.push('服务商不支持当前时间戳扩展参数，已使用同一服务商、模型和文件完成纯文本转写。')
     } else if (level === SPEECH_TO_TEXT_TIMESTAMP_LEVELS.WORD && !wordSegments.length) {

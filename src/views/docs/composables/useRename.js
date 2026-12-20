@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { ref, computed } from 'vue'
 
 export function useRename({ selectedItem, selectedFile, loadDirectory, loadFolderTree }) {
@@ -47,10 +48,10 @@ export function useRename({ selectedItem, selectedFile, loadDirectory, loadFolde
   const renameValidationMessage = computed(() => {
     if (!renameItem.value) return ''
     const base = normalizedRenameBaseName()
-    if (!base) return '名称不能为空'
-    if (/[\\/:*?"<>|]/.test(base)) return '名称不能包含 \\ / : * ? " < > |'
-    if (!renameItem.value.isDirectory && !renameExtension.value && base.lastIndexOf('.') > 0) return '不能新增文件扩展名'
-    if (renameTargetName.value === renameItem.value.name) return '名称未变化'
+    if (!base) return t('knowledge.docs.composables.use-rename.name-cannot-be-empty')
+    if (/[\\/:*?"<>|]/.test(base)) return t('knowledge.docs.composables.use-rename.name-cannot-contain')
+    if (!renameItem.value.isDirectory && !renameExtension.value && base.lastIndexOf('.') > 0) return t('knowledge.docs.composables.use-rename.do-not-add-a-file-extension')
+    if (renameTargetName.value === renameItem.value.name) return t('knowledge.docs.composables.use-rename.name-is-unchanged')
     return ''
   })
 
@@ -59,7 +60,7 @@ export function useRename({ selectedItem, selectedFile, loadDirectory, loadFolde
   const renameFeedbackText = computed(() => {
     if (renameError.value) return renameError.value
     if (!String(renameValue.value || '').trim()) return renameValidationMessage.value
-    if (renameValidationMessage.value === '名称未变化') return ''
+    if (renameValidationMessage.value === t('knowledge.docs.composables.use-rename.name-is-unchanged')) return ''
     return renameValidationMessage.value
   })
 
@@ -79,7 +80,7 @@ export function useRename({ selectedItem, selectedFile, loadDirectory, loadFolde
     }
     const oldPath = renameItem.value.path
     if (!oldPath) {
-      renameError.value = '缺少原文件路径'
+      renameError.value = t('knowledge.docs.composables.use-rename.original-file-path-is-missing')
       return false
     }
     const newName = renameTargetName.value
@@ -101,7 +102,7 @@ export function useRename({ selectedItem, selectedFile, loadDirectory, loadFolde
       loadFolderTree()
       return true
     }
-    renameError.value = result?.error || '重命名失败'
+    renameError.value = result?.error || t('knowledge.docs.composables.use-rename.could-not-rename')
     return false
   }
 

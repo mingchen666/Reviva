@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { ref, computed, watch, toRaw } from 'vue'
 import { webProviderVisuals } from './constant'
 import { fetchBilibiliCookieStatus, storeBilibiliCookie } from '@/apis/media'
@@ -35,7 +36,10 @@ const selectedWebProvider = computed(() => props.webProviders.find(i => i.id ===
 const selectedWebConfig = computed(() => webDraft.value?.providers?.[selectedWebProviderId.value] || null)
 
 function webProviderVisual(id) {
-  return webProviderVisuals[id] || { icon: 'search-eye', desc: '网页内容解析服务', dark: 'bg-brand-400/12 text-brand-300', light: 'bg-brand-50 text-brand-600', badge: 'text-brand-500 bg-brand-400/10' }
+  const visual = webProviderVisuals[id]
+  return visual
+    ? { ...visual, desc: t(visual.descKey) }
+    : { icon: 'search-eye', desc: t('knowledge.docs.sections.web-import-settings-tab.web-content-processing-service'), dark: 'bg-brand-400/12 text-brand-300', light: 'bg-brand-50 text-brand-600', badge: 'text-brand-500 bg-brand-400/10' }
 }
 function webProviderRasterSrc(id) {
   const suffixes = ['/' + id + '.ico', '/' + id + '.png', '/' + id + '.webp', '/' + id + '.jpg', '/' + id + '.jpeg']
@@ -78,13 +82,13 @@ defineExpose({ webSettingsPatch })
                 class="text-[12px] font-semibold"
                 :class="isDark ? 'text-wt-main' : 'text-lt-main'"
               >
-                网页导入由第三方解析引擎处理
+                {{ $t('knowledge.docs.sections.web-import-settings-tab.web-imports-are-processed-by-third-party-engines') }}
               </div>
               <div
                 class="text-[11px] leading-relaxed mt-1"
                 :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
               >
-                选择默认引擎后配置连接信息。请求失败时不会自动切换服务商。
+                {{ $t('knowledge.docs.sections.web-import-settings-tab.select-a-default-engine-and-configure-its-connection-r') }}
               </div>
             </div>
           </div>
@@ -95,7 +99,7 @@ defineExpose({ webSettingsPatch })
             class="text-[11px] font-semibold mb-1.5"
             :class="isDark ? 'text-wt-main' : 'text-lt-main'"
           >
-            默认解析引擎
+            {{ $t('knowledge.docs.sections.web-import-settings-tab.default-processing-engine') }}
           </div>
           <button
             type="button"
@@ -152,7 +156,7 @@ defineExpose({ webSettingsPatch })
               ><span
                 class="flex-1 text-left text-[12px]"
                 :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
-                >选择网页解析引擎</span
+                >{{ $t('knowledge.docs.sections.web-import-settings-tab.select-a-web-processing-engine') }}</span
               ></template
             >
             <i
@@ -238,7 +242,7 @@ defineExpose({ webSettingsPatch })
               /><span class="web-input-suffix">HTTP(S)</span>
             </div>
             <div class="web-field-help" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              支持官方地址、代理地址或私有部署。
+              {{ $t('knowledge.docs.sections.web-import-settings-tab.supports-official-proxy-and-self-hosted-endpoints') }}
             </div>
           </div>
           <div class="web-field">
@@ -248,13 +252,13 @@ defineExpose({ webSettingsPatch })
                 :class="isDark ? 'text-wt-main' : 'text-lt-main'"
                 >API Key
                 <span class="font-normal" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
-                  >（可选）</span
+                  >{{ $t('knowledge.docs.sections.web-import-settings-tab.optional') }}</span
                 ></label
               >
               <span
                 v-if="selectedWebConfig.apiKeyConfigured && webApiKeyAction === 'keep'"
                 class="text-[9.5px] text-emerald-400"
-                >已配置 {{ selectedWebConfig.apiKeyMasked }}</span
+                >{{ $t('knowledge.docs.sections.web-import-settings-tab.configured') }} {{ selectedWebConfig.apiKeyMasked }}</span
               >
             </div>
             <div class="flex gap-2">
@@ -267,11 +271,11 @@ defineExpose({ webSettingsPatch })
                   type="password"
                   :placeholder="
                     selectedWebConfig.apiKeyConfigured
-                      ? '输入新 Key 以替换'
-                      : '留空则不发送 API Key'
+                      ? t('knowledge.docs.sections.web-import-settings-tab.enter-a-new-key-to-replace-the-current-one')
+                      : t('knowledge.docs.sections.web-import-settings-tab.leave-blank-to-omit-the-api-key')
                   "
                   @input="replaceWebKey"
-                /><span class="web-input-suffix">可选</span>
+                /><span class="web-input-suffix">{{ $t('knowledge.docs.sections.web-import-settings-tab.optional-2') }}</span>
               </div>
               <button
                 v-if="selectedWebConfig.apiKeyConfigured && webApiKeyAction !== 'clear'"
@@ -280,7 +284,7 @@ defineExpose({ webSettingsPatch })
                 :class="isDark ? 'bg-red-400/10 text-red-300' : 'bg-red-50 text-red-600'"
                 @click="clearWebKey"
               >
-                清除
+                {{ $t('knowledge.docs.sections.web-import-settings-tab.clear') }}
               </button>
               <button
                 v-if="webApiKeyAction === 'clear'"
@@ -289,18 +293,18 @@ defineExpose({ webSettingsPatch })
                 :class="isDark ? 'bg-d4 text-wt-sub' : 'bg-l4 text-lt-sub'"
                 @click="keepWebKey"
               >
-                撤销
+                {{ $t('knowledge.docs.sections.web-import-settings-tab.reset') }}
               </button>
             </div>
             <div class="web-field-help" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              API Key 可留空；是否可直接使用由当前解析服务商的接口规则决定。
+              {{ $t('knowledge.docs.sections.web-import-settings-tab.the-api-key-may-be-left-blank-if-the-selected-provider') }}
             </div>
           </div>
           <div class="web-field web-timeout-select">
             <label
               class="block text-[11px] font-semibold mb-1.5"
               :class="isDark ? 'text-wt-main' : 'text-lt-main'"
-              >请求超时</label
+              >{{ $t('knowledge.docs.sections.web-import-settings-tab.request-timeout') }}</label
             >
             <button
               type="button"
@@ -310,7 +314,7 @@ defineExpose({ webSettingsPatch })
             >
               <i class="ri-timer-line text-brand-400 text-[14px]" />
               <span class="flex-1 text-left text-[11.5px]"
-                >{{ webDraft.timeoutSeconds || 60 }} 秒</span
+                >{{ webDraft.timeoutSeconds || 60 }} {{ $t('knowledge.docs.sections.web-import-settings-tab.seconds') }}</span
               >
               <i
                 class="ri-arrow-down-s-line text-[14px] transition-transform"
@@ -336,7 +340,7 @@ defineExpose({ webSettingsPatch })
                 ]"
                 @click="selectWebTimeout(seconds)"
               >
-                <span>{{ seconds }} 秒</span
+                <span>{{ seconds }} {{ $t('knowledge.docs.sections.web-import-settings-tab.seconds') }}</span
                 ><i
                   v-if="webDraft.timeoutSeconds === seconds"
                   class="ri-check-line text-brand-400"
@@ -350,7 +354,7 @@ defineExpose({ webSettingsPatch })
           class="py-8 text-center text-[11px]"
           :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
         >
-          请选择一个网页解析引擎。
+          {{ $t('knowledge.docs.sections.web-import-settings-tab.select-a-web-processing-engine-2') }}
         </div>
       </div>
 </template>

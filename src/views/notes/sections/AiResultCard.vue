@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, ref } from 'vue'
 import md from '@/utils/markdown'
 
@@ -67,21 +68,21 @@ function doCopy() {
       <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">AI {{ actionLabel }}</span>
       <span v-if="isStreaming" class="inline-flex items-center gap-1 text-[11px] px-1.5 py-[2px] rounded-md"
         :class="isDark ? 'bg-agent-400/10 text-agent-400' : 'bg-agent-50 text-agent-500'">
-        <i class="ri-loader-4-line animate-spin text-[11px]" />生成中
+        <i class="ri-loader-4-line animate-spin text-[11px]" />{{ $t('knowledge.notes.sections.ai-result-card.generating') }}
       </span>
-      <span v-else-if="isError" class="text-[11px] px-1.5 py-[2px] rounded-md bg-red-400/10 text-red-400">失败</span>
+      <span v-else-if="isError" class="text-[11px] px-1.5 py-[2px] rounded-md bg-red-400/10 text-red-400">{{ $t('knowledge.notes.sections.ai-result-card.failed') }}</span>
       <span v-else-if="resultText" class="text-[11px] px-1.5 py-[2px] rounded-md"
-        :class="isDark ? 'bg-emerald-400/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'">完成</span>
+        :class="isDark ? 'bg-emerald-400/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'">{{ $t('knowledge.notes.sections.ai-result-card.complete') }}</span>
       <div class="flex-1" />
       <button v-if="isStreaming" @click="emit('cancel')"
         class="h-7 px-2.5 rounded-md text-[12px] font-medium flex items-center gap-1 transition-colors"
         :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/6' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">
-        <i class="ri-stop-circle-line text-[13px]" />停止
+        <i class="ri-stop-circle-line text-[13px]" />{{ $t('knowledge.notes.sections.ai-result-card.stop') }}
       </button>
       <button v-else @click="emit('dismiss')"
         class="h-7 px-2.5 rounded-md text-[12px] font-medium flex items-center gap-1 transition-colors"
         :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/6' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">
-        <i class="ri-close-line text-[13px]" />关闭
+        <i class="ri-close-line text-[13px]" />{{ $t('knowledge.notes.sections.ai-result-card.close') }}
       </button>
     </div>
 
@@ -91,10 +92,10 @@ function doCopy() {
         <span class="loading-dot" />
         <span class="loading-dot" />
         <span class="loading-dot" />
-        <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">正在生成...</span>
+        <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.ai-result-card.generating-2') }}</span>
       </div>
       <div v-else-if="isError" class="py-3">
-        <p class="text-[13px] leading-relaxed text-red-400">{{ errorMsg || 'AI 请求失败' }}</p>
+        <p class="text-[13px] leading-relaxed text-red-400">{{ errorMsg || t('knowledge.notes.sections.ai-result-card.ai-request-failed') }}</p>
       </div>
       <div v-else-if="resultText" class="markdown-content markdown-content--compact px-2" :class="isDark ? 'markdown-content--dark' : 'markdown-content--light'">
         <div v-if="html" v-html="html" />
@@ -110,12 +111,12 @@ function doCopy() {
           ? (isDark ? 'text-emerald-400 bg-emerald-400/10' : 'text-emerald-600 bg-emerald-50')
           : (isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/6' : 'text-lt-sub hover:text-lt-main hover:bg-l4')">
         <i :class="copied ? 'ri-check-line' : 'ri-file-copy-line'" class="text-[13px]" />
-        {{ copied ? '已复制' : '复制' }}
+        {{ copied ? t('knowledge.notes.sections.ai-result-card.copied') : t('knowledge.notes.sections.ai-result-card.copy') }}
       </button>
       <button @click="emit('apply')"
         class="h-7 px-3 rounded-md text-[12px] font-semibold flex items-center gap-1 transition-colors"
         :class="isDark ? 'text-white bg-brand-400 hover:bg-brand-500' : 'text-white bg-brand-500 hover:bg-brand-600'">
-        <i class="ri-check-line text-[13px]" />应用
+        <i class="ri-check-line text-[13px]" />{{ $t('knowledge.notes.sections.ai-result-card.apply') }}
       </button>
     </div>
   </div>

@@ -1,12 +1,15 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { t } from '@/i18n'
+
+const copy = key => t(`settings.speechModels.${key}`)
 
 const props = defineProps({
   modelValue: { type: [String, Number], default: '' },
   options: { type: Array, default: () => [] },
   isDark: { type: Boolean, default: false },
-  placeholder: { type: String, default: '请选择' },
-  ariaLabel: { type: String, default: '选择选项' },
+  placeholder: { type: String, default: '' },
+  ariaLabel: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
   compact: { type: Boolean, default: false },
   dropUp: { type: Boolean, default: false },
@@ -102,13 +105,13 @@ onBeforeUnmount(() => {
       class="speech-select__trigger"
       role="combobox"
       aria-haspopup="listbox"
-      :aria-label="ariaLabel"
+      :aria-label="ariaLabel || copy('select.ariaLabel')"
       :aria-expanded="open"
       :disabled="disabled"
       @click="toggleMenu"
       @keydown="handleKeydown">
       <span class="speech-select__value">
-        <strong>{{ selectedOption?.label || placeholder }}</strong>
+        <strong>{{ selectedOption?.label || placeholder || copy('select.placeholder') }}</strong>
         <small v-if="selectedOption?.description && !compact">{{ selectedOption.description }}</small>
       </span>
       <span v-if="selectedOption?.badge" class="speech-select__badge">{{ selectedOption.badge }}</span>

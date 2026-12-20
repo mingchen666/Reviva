@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import ChatSlashCommandMenu from './ChatSlashCommandMenu.vue'
 import ChatQuickInputMenu from './ChatQuickInputMenu.vue'
 import { QUICK_INPUT_TYPES } from '@/stores/quickInputs'
@@ -18,16 +19,20 @@ const props = defineProps({
   quickEnabled: { type: Boolean, default: true },
   placeholder: { type: String, default: '' },
   menuDirection: { type: String, default: 'up' },
-  ariaLabel: { type: String, default: '消息输入框' },
+  ariaLabel: { type: String, default: '' },
+  readOnly: Boolean,
 })
 
 const emit = defineEmits(['update:modelValue', 'submit', 'focus', 'blur', 'paste', 'contextmenu'])
+const { t } = useI18n()
+const editorAriaLabel = computed(() => props.ariaLabel || t('workchat.input.editor'))
 
 const editorRef = ref(null)
 const menuContext = ref(null)
 const activeIndex = ref(0)
 const menuPosition = ref({ left: 0, top: 0, width: 360, listHeight: 280, placement: 'up' })
 const composing = ref(false)
+let lastEditorSelection = null
 const lastEmittedSignature = ref('')
 const menuId = `token-menu-${Math.random().toString(36).slice(2)}`
 
@@ -61,8 +66,11 @@ const filteredItems = computed(() => {
 
 const menuEmptyText = computed(() => {
   const query = String(menuContext.value?.query || '').trim()
-  const target = menuContext.value?.kind === 'at' ? '快捷输入' : '技能'
-  return query ? `没有匹配“${query}”的${target}` : `暂无可用${target}`
+  const targetKey = menuContext.value?.kind === 'at' ? 'workchat.input.quickInput' : 'workchat.input.skill'
+  const targetLabel = t(targetKey)
+  return query
+    ? t('workchat.input.noMatches', { query, target: targetLabel })
+    : t('workchat.input.noAvailableOptions', { target: targetLabel })
 })
 
 const menuStyle = computed(() => ({
@@ -85,6 +93,40 @@ function getSelectionRange(collapsedOnly = true) {
   if (!selection || !selection.rangeCount || (collapsedOnly && !selection.isCollapsed)) return null
   const range = selection.getRangeAt(0)
   return isInsideEditor(range.startContainer) ? range : null
+}
+
+function rememberSelection() {
+  const range = getSelectionRange(false)
+  if (range && isInsideEditor(range.endContainer)) lastEditorSelection = range.cloneRange()
+}
+
+function captureSelection() {
+  rememberSelection()
+  return lastEditorSelection?.cloneRange() || null
+}
+
+function insertTextAtSelection(text, savedRange) {
+  const editor = editorRef.value
+  if (!editor) return
+  editor.focus()
+  if (savedRange?.startContainer?.isConnected && isInsideEditor(savedRange.startContainer) && isInsideEditor(savedRange.endContainer)) {
+    setCaret(savedRange.cloneRange())
+  } else {
+    const end = document.createRange()
+    end.selectNodeContents(editor)
+    end.collapse(false)
+    setCaret(end)
+  }
+  const range = getSelectionRange(false)
+  const before = document.createRange()
+  before.selectNodeContents(editor)
+  before.setEnd(range.startContainer, range.startOffset)
+  const after = document.createRange()
+  after.selectNodeContents(editor)
+  after.setStart(range.endContainer, range.endOffset)
+  const prefix = /[a-z0-9]$/i.test(before.toString()) && /^[a-z0-9]/i.test(text) ? ' ' : ''
+  const suffix = /[a-z0-9]$/i.test(text) && /^[a-z0-9]/i.test(after.toString()) ? ' ' : ''
+  insertTextAtCaret(prefix + text + suffix)
 }
 
 function caretOffset(range) {
@@ -309,6 +351,7 @@ function removeAdjacentToken(direction) {
 }
 
 function handleKeydown(event) {
+  if (props.readOnly) return
   // Let the IME consume Enter while the user is confirming a composition;
   // otherwise the configured send shortcut can submit half-finished text.
   if (event.isComposing || composing.value) return
@@ -399,6 +442,7 @@ function handleBlur(event) {
 }
 
 function handlePaste(event) {
+  if (props.readOnly) { event.preventDefault(); return }
   emit('paste', event)
   if (event.defaultPrevented) return
   const text = event.clipboardData?.getData('text/plain')
@@ -436,17 +480,21 @@ onMounted(() => {
   renderDocument(props.modelValue)
   window.addEventListener('resize', onViewportChange, true)
   window.addEventListener('scroll', onViewportChange, true)
+  document.addEventListener('selectionchange', rememberSelection)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onViewportChange, true)
   window.removeEventListener('scroll', onViewportChange, true)
+  document.removeEventListener('selectionchange', rememberSelection)
 })
 
 defineExpose({
   focus,
   getElement: () => editorRef.value,
   insertText: insertTextAtCaret,
+  captureSelection,
+  insertTextAtSelection,
   insertSkill: item => insertTokenAtCaret(createSkillToken(item)),
   closeMenu,
 })
@@ -457,9 +505,10 @@ defineExpose({
     <div
       ref="editorRef"
       class="chat-token-editor-surface"
-      contenteditable="true"
+      :contenteditable="!readOnly"
+      :aria-readonly="readOnly"
       role="textbox"
-      :aria-label="ariaLabel"
+      :aria-label="editorAriaLabel"
       :data-placeholder="placeholder"
       spellcheck="true"
       @keydown="handleKeydown"

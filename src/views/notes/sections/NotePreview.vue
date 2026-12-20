@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 /**
  * NotePreview — Rendered markdown content area with dark/light themes,
  * mini header label, and polished empty state.
@@ -33,17 +34,17 @@ function renderNoteCodeBlock(tokens, idx, options) {
     '<div class="note-code-toolbar">',
     `<span class="note-code-lang">${langLabel}</span>`,
     '<div class="note-code-actions">',
-    '<button type="button" class="note-code-action" data-note-code-action="toggle" aria-expanded="true" title="折叠代码">',
-    '<i class="ri-arrow-up-s-line"></i><span class="note-code-action-label" data-note-code-label>折叠</span>',
+    `<button type="button" class="note-code-action" data-note-code-action="toggle" aria-expanded="true" title="${escapeHtml(t('knowledge.notes.sections.note-preview.collapse-code'))}">`,
+    `<i class="ri-arrow-up-s-line"></i><span class="note-code-action-label" data-note-code-label>${escapeHtml(t('knowledge.notes.sections.note-preview.collapse'))}</span>`,
     '</button>',
-    '<button type="button" class="note-code-action" data-note-code-action="copy" title="复制代码">',
-    '<i class="ri-file-copy-line"></i><span class="note-code-action-label" data-note-code-label>复制</span>',
+    `<button type="button" class="note-code-action" data-note-code-action="copy" title="${escapeHtml(t('knowledge.notes.sections.note-preview.copy-code'))}">`,
+    `<i class="ri-file-copy-line"></i><span class="note-code-action-label" data-note-code-label>${escapeHtml(t('knowledge.notes.sections.note-preview.copy'))}</span>`,
     '</button>',
     '</div>',
     '</div>',
     `<pre><code class="hljs${langClass}">${codeHtml}</code></pre>`,
-    '<button type="button" class="note-code-expand" data-note-code-action="expand" title="展开代码">',
-    '<i class="ri-arrow-down-s-line"></i><span>展开代码</span>',
+    `<button type="button" class="note-code-expand" data-note-code-action="expand" title="${escapeHtml(t('knowledge.notes.sections.note-preview.expand-code'))}">`,
+    `<i class="ri-arrow-down-s-line"></i><span>${escapeHtml(t('knowledge.notes.sections.note-preview.expand-code'))}</span>`,
     '</button>',
     '</div>',
   ].join('')
@@ -63,7 +64,7 @@ const props = defineProps({
   content: { type: String, default: '' },
   isDark: { type: Boolean, default: true },
   showHeader: { type: Boolean, default: false },
-  headerLabel: { type: String, default: '预览' },
+  headerLabel: { type: String, default: '' },
   headerIcon: { type: String, default: 'ri-eye-line' },
   compact: { type: Boolean, default: false },
 })
@@ -108,12 +109,12 @@ function setCopyButtonState(button, ok) {
   button.classList.toggle('is-copied', ok)
   button.classList.toggle('is-error', !ok)
   if (icon) icon.className = ok ? 'ri-check-line' : 'ri-error-warning-line'
-  if (label) label.textContent = ok ? '已复制' : '失败'
+  if (label) label.textContent = ok ? t('knowledge.notes.sections.note-preview.copied') : t('knowledge.notes.sections.note-preview.failed')
 
   button._noteCopyTimer = window.setTimeout(() => {
     button.classList.remove('is-copied', 'is-error')
     if (icon) icon.className = 'ri-file-copy-line'
-    if (label) label.textContent = '复制'
+    if (label) label.textContent = t('knowledge.notes.sections.note-preview.copy')
   }, 1400)
 }
 
@@ -122,12 +123,12 @@ function setCodeBlockCollapsed(block, collapsed) {
   const toggleButtons = block.querySelectorAll('[data-note-code-action="toggle"]')
   toggleButtons.forEach((button) => {
     button.setAttribute('aria-expanded', String(!collapsed))
-    button.title = collapsed ? '展开代码' : '折叠代码'
+    button.title = collapsed ? t('knowledge.notes.sections.note-preview.expand-code') : t('knowledge.notes.sections.note-preview.collapse-code')
 
     const icon = button.querySelector('i')
     const label = button.querySelector('[data-note-code-label]')
     if (icon) icon.className = collapsed ? 'ri-arrow-down-s-line' : 'ri-arrow-up-s-line'
-    if (label) label.textContent = collapsed ? '展开' : '折叠'
+    if (label) label.textContent = collapsed ? t('knowledge.notes.sections.note-preview.expand') : t('knowledge.notes.sections.note-preview.collapse')
   })
 }
 
@@ -168,7 +169,7 @@ watch(() => props.content, (v) => { if (v && /\$/.test(v)) ensureKatexCss() }, {
       <!-- Label slot (split mode) -->
       <slot name="label" />
       <i :class="[headerIcon, 'text-[12px]', isDark ? 'text-wt-aux' : 'text-lt-aux']" />
-      <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ headerLabel }}</span>
+      <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ headerLabel || $t('knowledge.notes.sections.note-preview.preview') }}</span>
     </div>
     <!-- Content -->
     <div class="flex-1 overflow-y-auto thin-scroll">
@@ -182,8 +183,8 @@ watch(() => props.content, (v) => { if (v && /\$/.test(v)) ensureKatexCss() }, {
           :class="isDark ? 'bg-d4 border border-bdr' : 'bg-l4 border border-bdrF'">
          <i :class="[headerIcon, 'text-[20px]', isDark ? 'text-wt-dim' : 'text-lt-aux']" />
         </div>
-        <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">笔记内容为空</p>
-        <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">切换到编辑模式开始书写</p>
+        <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-preview.this-note-is-empty') }}</p>
+        <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-preview.switch-to-edit-mode-to-start-writing') }}</p>
       </div>
     </div>
   </div>

@@ -24,16 +24,16 @@ export const useRecycleBinStore = defineStore('recycleBin', () => {
     const weekStart = new Date(now.getTime() - 7 * 86400000)
     const weekStartStr = getDateStr(weekStart.toISOString())
 
-    const order = ['今天', '昨天', '本周', '更早']
+    const order = ['today', 'yesterday', 'thisWeek', 'earlier']
     const map = {}
 
     items.value.forEach(item => {
       const dateStr = getDateStr(item.deleted_at)
       let label
-      if (dateStr === todayStr) label = '今天'
-      else if (dateStr === yesterdayStr) label = '昨天'
-      else if (dateStr >= weekStartStr) label = '本周'
-      else label = '更早'
+      if (dateStr === todayStr) label = 'today'
+      else if (dateStr === yesterdayStr) label = 'yesterday'
+      else if (dateStr >= weekStartStr) label = 'thisWeek'
+      else label = 'earlier'
 
       if (!map[label]) map[label] = { key: label, label, files: [] }
       map[label].files.push(item)

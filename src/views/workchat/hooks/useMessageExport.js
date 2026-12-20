@@ -1,4 +1,5 @@
 import { ref, watch } from 'vue'
+import { t } from '@/i18n'
 import { saveTextFile, saveMarkdownDocx } from '@/electron'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import {
@@ -30,7 +31,7 @@ let noteTargetSequence = 0
 function openConversationExport(conversationId) {
   const conversation = convStore.conversations.find(item => item.id === conversationId)
   if (!conversation) {
-    msg.error('对话不存在，无法导出')
+    msg.error(t('workchat.errors.conversationMissing'))
     return
   }
   exportTargetConversation.value = conversation
@@ -47,12 +48,12 @@ function conversationForMessage(message) {
 async function handleExportMessageMarkdown(message) {
   if (!message?.id || exportingMessageId.value) return
   if (message.role !== 'assistant' || message.status !== 'completed') {
-    msg.warning('只能导出已完成的 AI 消息')
+    msg.warning(t('workchat.errors.assistantIncomplete'))
     return
   }
   const conversation = conversationForMessage(message)
   if (!conversation) {
-    msg.error('对话不存在，无法导出')
+    msg.error(t('workchat.errors.conversationMissing'))
     return
   }
 
@@ -62,7 +63,7 @@ async function handleExportMessageMarkdown(message) {
     const title = deriveMessageExportTitle(message, conversation)
     const markdown = buildSingleMessageMarkdown({ message, conversation })
     const result = await saveTextFile({
-      title: '导出 Markdown',
+      title: t('workchat.export.markdown'),
       defaultPath: sanitizeMessageMarkdownFileName(title, exportedAt),
       filters: [{ name: 'Markdown', extensions: ['md'] }],
       defaultExtension: 'md',
@@ -70,10 +71,10 @@ async function handleExportMessageMarkdown(message) {
     }, markdown)
     if (result?.canceled) return
     if (!result?.success) throw new Error(result?.error || 'EXPORT_WRITE_FAILED')
-    msg.success('Markdown 已导出')
+    msg.success(t('workchat.export.markdownDone'))
   } catch (error) {
     console.error('[Workchat] Failed to export AI message:', error)
-    msg.error('Markdown 导出失败，请检查保存位置后重试')
+    msg.error(t('workchat.export.exportFailed'))
   } finally {
     exportingMessageId.value = null
   }
@@ -82,12 +83,12 @@ async function handleExportMessageMarkdown(message) {
 async function handleExportMessageWord(message) {
   if (!message?.id || exportingMessageId.value) return
   if (message.role !== 'assistant' || message.status !== 'completed') {
-    msg.warning('只能导出已完成的 AI 消息')
+    msg.warning(t('workchat.errors.assistantIncomplete'))
     return
   }
   const conversation = conversationForMessage(message)
   if (!conversation) {
-    msg.error('对话不存在，无法导出')
+    msg.error(t('workchat.errors.conversationMissing'))
     return
   }
 
@@ -97,17 +98,17 @@ async function handleExportMessageWord(message) {
     const title = deriveMessageExportTitle(message, conversation)
     const markdown = buildSingleMessageMarkdown({ message, conversation })
     const result = await saveMarkdownDocx({
-      title: '导出 Word',
+      title: t('workchat.export.word'),
       defaultPath: sanitizeMessageMarkdownFileName(title, exportedAt).replace(/\.md$/i, '.docx'),
-      filters: [{ name: 'Word 文档', extensions: ['docx'] }],
+      filters: [{ name: t('workchat.export.wordDocument'), extensions: ['docx'] }],
       defaultExtension: 'docx',
     }, markdown)
     if (result?.canceled) return
     if (!result?.success) throw new Error(result?.error || 'EXPORT_DOCX_FAILED')
-    msg.success('Word 已导出')
+    msg.success(t('workchat.export.wordDone'))
   } catch (error) {
     console.error('[Workchat] Failed to export AI message to Word:', error)
-    msg.error('Word 导出失败，请检查保存位置后重试')
+    msg.error(t('workchat.export.wordFailed'))
   } finally {
     exportingMessageId.value = null
   }
@@ -116,16 +117,16 @@ async function handleExportMessageWord(message) {
 async function openSaveMessageToNote(message) {
   if (!message?.id || savingMessageToNote.value) return
   if (!settingsStore.isWorkspaceReady) {
-    msg.warning('请先在设置中配置授权根目录')
+    msg.warning(t('workchat.errors.workspaceRequired'))
     return
   }
   if (message.role !== 'assistant' || message.status !== 'completed') {
-    msg.warning('只能保存已完成的 AI 消息')
+    msg.warning(t('workchat.errors.saveIncomplete'))
     return
   }
   const conversation = conversationForMessage(message)
   if (!conversation) {
-    msg.error('对话不存在，无法保存到笔记')
+    msg.error(t('workchat.errors.cannotSave'))
     return
   }
 
@@ -138,6 +139,14 @@ async function openSaveMessageToNote(message) {
   notePreviousUserLoading.value = true
   showSaveMessageToNote.value = true
 
+  // Opening the destination picker needs folders, not every note's full content.
+  notesStore.loadFoldersFromDb().catch((error) => {
+    console.error('[Workchat] Failed to load note folders:', error)
+    if (sequence === noteTargetSequence && showSaveMessageToNote.value) {
+      saveMessageToNoteError.value = t('workchat.errors.foldersFailed')
+    }
+  })
+
   try {
     const api = window.electronAPI?.db?.msgs?.getPreviousUser
     if (!api) throw new Error('PREVIOUS_USER_API_UNAVAILABLE')
@@ -149,11 +158,11 @@ async function openSaveMessageToNote(message) {
     const detail = String(error?.message || error || '')
     if (detail.includes('SOURCE_MESSAGE_NOT_FOUND')) {
       showSaveMessageToNote.value = false
-      msg.error('目标消息已不存在，无法保存到笔记')
+      msg.error(t('workchat.errors.messageMissing'))
       return
     }
     console.error('[Workchat] Failed to find previous user message:', error)
-    notePreviousUserError.value = '读取对应用户提问失败'
+    notePreviousUserError.value = t('workchat.errors.questionReadFailed')
   } finally {
     if (sequence === noteTargetSequence) notePreviousUserLoading.value = false
   }
@@ -162,11 +171,11 @@ async function openSaveMessageToNote(message) {
 async function handleSaveMessageToNote({ title, folderId, includeUserPrompt }) {
   if (savingMessageToNote.value || !noteTargetMessage.value || !noteTargetConversation.value) return
   if (!settingsStore.isWorkspaceReady) {
-    saveMessageToNoteError.value = '请先在设置中配置授权根目录'
+    saveMessageToNoteError.value = t('workchat.errors.workspaceRequired')
     return
   }
   if (folderId && !notesStore.folders.some(folder => folder.id === folderId)) {
-    saveMessageToNoteError.value = '所选目录已不存在，请重新选择'
+    saveMessageToNoteError.value = t('workchat.errors.folderMissing')
     return
   }
 
@@ -183,7 +192,7 @@ async function handleSaveMessageToNote({ title, folderId, includeUserPrompt }) {
       currentMessage.status !== 'completed'
     ) {
       showSaveMessageToNote.value = false
-      msg.error('目标消息已不存在，无法保存到笔记')
+      msg.error(t('workchat.errors.messageMissing'))
       return
     }
     let currentUserMessage = null
@@ -205,13 +214,13 @@ async function handleSaveMessageToNote({ title, folderId, includeUserPrompt }) {
       content,
     })
     showSaveMessageToNote.value = false
-    msg.success(`已保存到笔记：${created?.title || title.trim()}`)
+    msg.success(t('workchat.export.savedToNote', { title: created?.title || title.trim() }))
   } catch (error) {
     console.error('[Workchat] Failed to save AI message to note:', error)
     const detail = String(error?.message || error || '')
     saveMessageToNoteError.value = detail.includes('PREVIOUS_USER_MESSAGE_NOT_FOUND')
-      ? '对应用户提问已不存在，请取消勾选后重试'
-      : '保存到笔记失败，请检查目录后重试'
+      ? t('workchat.errors.questionMissing')
+      : t('workchat.errors.saveFailed')
   } finally {
     savingMessageToNote.value = false
   }

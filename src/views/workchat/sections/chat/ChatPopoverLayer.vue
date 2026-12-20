@@ -1,8 +1,10 @@
 <script setup>
-import AgentPopover from './AgentPopover.vue'
-import AttachPopover from './AttachPopover.vue'
-import WikiContextPopover from './WikiContextPopover.vue'
-import ContextSettingsPopover from './ContextSettingsPopover.vue'
+import { defineAsyncComponent } from 'vue'
+
+const AgentPopover = defineAsyncComponent(() => import('./AgentPopover.vue'))
+const AttachPopover = defineAsyncComponent(() => import('./AttachPopover.vue'))
+const WikiContextPopover = defineAsyncComponent(() => import('./WikiContextPopover.vue'))
+const ContextSettingsPopover = defineAsyncComponent(() => import('./ContextSettingsPopover.vue'))
 
 defineProps({
   isDark: Boolean,

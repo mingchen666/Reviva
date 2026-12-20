@@ -94,31 +94,31 @@ function closePreview() {
       <div class="ml-auto flex items-center gap-0.5 shrink-0">
         <button v-if="isMedia" @click="emit('open-media', previewFile)"
           class="h-7 px-2 rounded-md flex items-center gap-1 text-[11px] font-medium transition-colors"
-          :class="isDark ? 'bg-violet-400/10 text-violet-300 hover:bg-violet-400/16' : 'bg-violet-50 text-violet-600 hover:bg-violet-100'" title="打开媒体解析详情">
-          <i class="ri-file-list-3-line text-[11px]" /><span>解析详情</span>
+          :class="isDark ? 'bg-violet-400/10 text-violet-300 hover:bg-violet-400/16' : 'bg-violet-50 text-violet-600 hover:bg-violet-100'" :title="$t('workchat.preview.openMedia')">
+          <i class="ri-file-list-3-line text-[11px]" /><span>{{ $t('workchat.preview.mediaDetails') }}</span>
         </button>
         <button v-if="isHtml && hasContent" @click="openHtmlPreview"
           class="h-7 px-2.5 rounded-md flex items-center gap-1 text-[12px] font-medium transition-colors"
           :class="isDark ? 'bg-brand-400/12 text-brand-300 hover:bg-brand-400/20 hover:text-brand-200' : 'bg-brand-50 text-brand-600 hover:bg-brand-100'"
-          title="打开预览">
+          :title="$t('workchat.preview.openPreview')">
           <i class="ri-window-line text-[12px]" />
-          <span>打开预览</span>
+          <span>{{ $t('workchat.preview.openPreview') }}</span>
         </button>
         <button @click="openExternally" class="h-5 w-5 rounded flex items-center justify-center transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" title="用系统应用打开">
+          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" :title="$t('workchat.preview.openSystem')">
           <i class="ri-external-link-line text-[11px]" />
         </button>
         <button @click="copyPath" class="h-5 w-5 rounded flex items-center justify-center transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" title="复制路径">
+          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" :title="$t('workchat.file.copyPath')">
           <i class="ri-clipboard-line text-[11px]" />
         </button>
         <button @click="showInFolder" class="h-5 w-5 rounded flex items-center justify-center transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" title="在文件夹中显示">
+          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" :title="$t('workchat.file.showInFolder')">
           <i class="ri-folder-open-line text-[11px]" />
         </button>
         <div class="w-px h-3 mx-0.5" :class="isDark ? 'bg-d4' : 'bg-bdrL'" />
         <button @click="closePreview" class="h-5 w-5 rounded flex items-center justify-center transition-colors"
-          :class="isDark ? 'text-wt-aux hover:text-red-400 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'" title="关闭预览">
+          :class="isDark ? 'text-wt-aux hover:text-red-400 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'" :title="$t('workchat.preview.close')">
           <i class="ri-close-line text-[11px]" />
         </button>
       </div>
@@ -131,7 +131,7 @@ function closePreview() {
       <div v-if="isLoading" class="flex items-center justify-center py-16">
         <div class="text-center">
           <i class="ri-loader-4-line text-[20px] animate-spin" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-          <p class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">加载中...</p>
+          <p class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.extras.preview.readLoading') }}</p>
         </div>
       </div>
 
@@ -139,12 +139,11 @@ function closePreview() {
       <div v-else-if="hasError" class="p-4">
         <div class="rounded-lg p-5 text-center" :class="isDark ? 'bg-red-500/8 border border-red-500/20' : 'bg-red-50 border border-red-200'">
           <i class="ri-error-warning-line text-[24px]" :class="isDark ? 'text-red-400' : 'text-red-500'" />
-          <p class="text-[13px] font-medium mt-2" :class="isDark ? 'text-red-400' : 'text-red-500'">文件读取失败</p>
+          <p class="text-[13px] font-medium mt-2" :class="isDark ? 'text-red-400' : 'text-red-500'">{{ $t('workchat.preview.readFailed') }}</p>
           <p class="text-[12px] mt-1 break-all" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ previewFile.error }}</p>
           <button @click="openExternally" class="mt-3 h-8 px-3 rounded-lg text-[12px] font-medium transition-colors"
             :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-            <i class="ri-external-link-line text-[11px] mr-1" />用系统应用打开
-          </button>
+            <i class="ri-external-link-line text-[11px] mr-1" />{{ $t('workchat.preview.openSystem') }} </button>
         </div>
       </div>
 
@@ -191,11 +190,10 @@ function closePreview() {
         class="flex items-center justify-center py-16">
         <div class="text-center">
           <i class="ri-file-unknow-line text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <p class="text-[13px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">此文件类型暂不支持预览</p>
+          <p class="text-[13px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.preview.unsupported') }}</p>
           <button @click="openExternally" class="mt-3 h-8 px-3 rounded-lg text-[12px] font-medium transition-colors"
             :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-            <i class="ri-external-link-line text-[11px] mr-1" />用系统应用打开
-          </button>
+            <i class="ri-external-link-line text-[11px] mr-1" />{{ $t('workchat.preview.openSystem') }} </button>
         </div>
       </div>
 
@@ -203,8 +201,8 @@ function closePreview() {
       <div v-else class="flex items-center justify-center py-16">
         <div class="text-center">
           <i class="ri-eye-line text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <p class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">点击对话中的文件路径预览</p>
-          <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim/60' : 'text-lt-aux/60'">支持文本 / 代码 / Markdown / 图片 / 音频 / 视频 / HTML</p>
+          <p class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.preview.selectPath') }}</p>
+          <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim/60' : 'text-lt-aux/60'">{{ $t('workchat.preview.supportedTypes') }}</p>
         </div>
       </div>
     </div>

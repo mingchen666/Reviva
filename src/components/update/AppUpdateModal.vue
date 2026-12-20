@@ -1,5 +1,7 @@
 <script setup>
 import { computed } from 'vue'
+import MarkdownIt from 'markdown-it'
+import DOMPurify from 'dompurify'
 import MsModal from '@/components/MsModal/MsModal.vue'
 import { RELEASE_CONFIG } from '@/config/release'
 
@@ -19,6 +21,20 @@ const emit = defineEmits(['update:show', 'check', 'download', 'install'])
 const fallbackUrl = computed(() => props.updateInfo?.fallbackUrl || RELEASE_CONFIG.downloadUrl || '')
 const fallbackLabel = computed(() => RELEASE_CONFIG.fallbackLabel || '夸克网盘下载')
 const safeProgress = computed(() => Math.max(0, Math.min(100, Number(props.downloadProgress) || 0)))
+const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true })
+const defaultLinkRenderer = markdown.renderer.rules.link_open
+const allowedReleaseNoteTags = [
+  'a', 'blockquote', 'br', 'code', 'del', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'hr', 'img', 'li', 'ol', 'p', 'pre', 'strong', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'ul',
+]
+const allowedReleaseNoteAttributes = ['alt', 'href', 'rel', 'src', 'target', 'title']
+
+markdown.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
+  tokens[index].attrSet('target', '_blank')
+  tokens[index].attrSet('rel', 'noopener noreferrer')
+  if (defaultLinkRenderer) return defaultLinkRenderer(tokens, index, options, env, renderer)
+  return renderer.renderToken(tokens, index, options)
+}
 
 function setShow(value) {
   emit('update:show', value)
@@ -30,63 +46,24 @@ function stringifyReleaseNotes(value) {
     return value
       .map((item) => {
         if (typeof item === 'string') return item
-        return [item.version ? `v${item.version}` : '', item.note || item.notes || item.releaseNotes || '']
+        return [item.version ? `## v${item.version}` : '', item.note || item.notes || item.releaseNotes || '']
           .filter(Boolean)
-          .join('\n')
+          .join('\n\n')
       })
       .filter(Boolean)
-      .join('\n\n')
+      .join('\n')
   }
   return String(value)
 }
 
-function normalizeText(text) {
-  return String(text || '').replace(/\s+/g, ' ').trim()
-}
-
-function collectNodeText(node) {
-  if (!node) return ''
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent || ''
-  if (node.nodeType !== Node.ELEMENT_NODE) return ''
-  if (node.tagName === 'A') return node.textContent || ''
-  return Array.from(node.childNodes).map(collectNodeText).join(' ')
-}
-
-function parseHtmlNotes(raw) {
-  const parser = new DOMParser()
-  const doc = parser.parseFromString(raw, 'text/html')
-  const blocks = Array.from(doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li'))
-  const source = blocks.length ? blocks : Array.from(doc.body.childNodes)
-  return source
-    .map((node) => {
-      const text = normalizeText(collectNodeText(node))
-      if (!text) return null
-      const tag = node.tagName ? node.tagName.toLowerCase() : ''
-      return {
-        type: /^h[1-6]$/.test(tag) ? 'heading' : 'item',
-        text,
-      }
-    })
-    .filter(Boolean)
-}
-
-const releaseNoteItems = computed(() => {
+const releaseNotesHtml = computed(() => {
   const raw = stringifyReleaseNotes(props.updateInfo?.releaseNotes)
-  if (!raw) return []
+  if (!raw) return ''
   const hasHtml = /<\/?[a-z][\s\S]*>/i.test(raw)
-  const parsed = hasHtml
-    ? parseHtmlNotes(raw)
-    : raw
-        .split(/\r?\n+/)
-        .map((line, index) => ({ type: index === 0 ? 'heading' : 'item', text: normalizeText(line) }))
-        .filter((item) => item.text)
-
-  const seen = new Set()
-  return parsed.filter((item) => {
-    const key = item.type + ':' + item.text
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
+  const rendered = hasHtml ? raw : markdown.render(raw)
+  return DOMPurify.sanitize(rendered, {
+    ALLOWED_TAGS: allowedReleaseNoteTags,
+    ALLOWED_ATTR: allowedReleaseNoteAttributes,
   })
 })
 
@@ -95,6 +72,14 @@ const hasFallback = computed(() => /^https?:\/\//i.test(fallbackUrl.value))
 function openFallback() {
   if (!hasFallback.value) return
   window.electronAPI?.openExternal?.(fallbackUrl.value)
+}
+
+function openReleaseNoteLink(event) {
+  const anchor = event.target?.closest?.('a')
+  const href = anchor?.href
+  if (!href || !/^https?:\/\//i.test(href) || !window.electronAPI?.openExternal) return
+  event.preventDefault()
+  window.electronAPI.openExternal(href).catch(() => {})
 }
 </script>
 
@@ -152,17 +137,10 @@ function openFallback() {
       </div>
 
       <div
-        v-if="releaseNoteItems.length"
-        class="rounded-lg px-3 py-2.5 text-[12px] max-h-[180px] overflow-y-auto thin-scroll space-y-1.5"
+        v-if="releaseNotesHtml"
+        class="update-release-notes rounded-lg px-3 py-2.5 text-[12px] max-h-[180px] overflow-y-auto thin-scroll"
         :class="isDark ? 'bg-d0 border border-d4 text-wt-aux' : 'bg-l2 border border-bdrF text-lt-aux'">
-        <div
-          v-for="(item, index) in releaseNoteItems"
-          :key="index"
-          class="leading-relaxed"
-          :class="item.type === 'heading' ? (isDark ? 'text-wt-sub font-semibold' : 'text-lt-sub font-semibold') : ''">
-          <span v-if="item.type !== 'heading'" class="mr-1.5" :class="isDark ? 'text-brand-400' : 'text-brand-500'">•</span>
-          <span>{{ item.text }}</span>
-        </div>
+        <div v-html="releaseNotesHtml" @click="openReleaseNoteLink" />
       </div>
 
       <div
@@ -240,3 +218,43 @@ function openFallback() {
     </template>
   </MsModal>
 </template>
+
+<style scoped>
+.update-release-notes :deep(h1),
+.update-release-notes :deep(h2),
+.update-release-notes :deep(h3),
+.update-release-notes :deep(h4),
+.update-release-notes :deep(h5),
+.update-release-notes :deep(h6) {
+  margin: 0 0 0.45rem;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.55;
+}
+
+.update-release-notes :deep(p),
+.update-release-notes :deep(ul),
+.update-release-notes :deep(ol),
+.update-release-notes :deep(blockquote),
+.update-release-notes :deep(pre) {
+  margin: 0.35rem 0;
+  line-height: 1.6;
+}
+
+.update-release-notes :deep(ul),
+.update-release-notes :deep(ol) {
+  padding-left: 1.2rem;
+}
+
+.update-release-notes :deep(ul) { list-style: disc; }
+.update-release-notes :deep(ol) { list-style: decimal; }
+.update-release-notes :deep(li + li) { margin-top: 0.2rem; }
+.update-release-notes :deep(a) { color: #4b7fe2; text-decoration: underline; text-underline-offset: 2px; }
+.update-release-notes :deep(code) { border-radius: 4px; padding: 0.05rem 0.25rem; background: rgba(128, 140, 160, 0.14); }
+.update-release-notes :deep(pre) { overflow-x: auto; border-radius: 6px; padding: 0.5rem 0.6rem; background: rgba(128, 140, 160, 0.12); }
+.update-release-notes :deep(img) { display: block; max-width: 100%; max-height: 220px; margin: 0.5rem auto; border-radius: 6px; object-fit: contain; }
+.update-release-notes :deep(table) { width: 100%; border-collapse: collapse; }
+.update-release-notes :deep(th),
+.update-release-notes :deep(td) { border: 1px solid rgba(128, 140, 160, 0.24); padding: 0.25rem 0.4rem; text-align: left; }
+</style>

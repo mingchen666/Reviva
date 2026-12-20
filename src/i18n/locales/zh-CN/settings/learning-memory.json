@@ -1,0 +1,23 @@
+{
+  "errors": {"serviceUnavailable": "成长画像服务暂不可用，请重启应用后重试", "operationFailed": "操作失败", "loadFailed": "加载成长画像失败", "saveFailed": "保存成长画像设置失败", "clearFailed": "清除成长画像失败"},
+  "status": {"disabled": "未启用", "unavailable": "暂不可用", "available": "对话中可用", "unclassified": "未分类"},
+  "events": {"goal_declared": "记录长期目标", "preference_declared": "记录学习与协作偏好", "strategy_feedback": "记录辅导策略反馈", "concept_exposed": "更新概念学习状态", "misconception_observed": "记录概念误区", "explanation_attempt": "记录解释表现", "assessment_attempt": "记录评测表现", "problem_solving_observed": "记录问题解决过程", "capability_demonstrated": "记录能力表现", "capability_gap_observed": "记录能力缺口", "fallback": "更新成长画像", "withTarget": "{action}：{target}"},
+  "subjects": {"tracks": "明确表达的长期目标", "concepts": "概念学习状态和稳定知识缺口", "capabilities": "你亲自展示的能力证据", "preferences": "稳定的学习与协作偏好", "fallback": "这类画像信息"},
+  "guides": {
+    "disabled": "开启上方“成长画像”后，对话 Agent 才能记录{subject}。", "unavailable": "画像工具当前不可用，恢复后才能记录{subject}。", "capabilityAnalysisOff": "开启“从普通对话观察成长线索”后，对话 Agent 才能从你亲自展示的过程中记录能力证据。", "goalExample": "我想在半年内入门 Rust，每周投入 3 小时。", "concepts": "当你明确说明正在学习的概念或稳定知识缺口时，对话 Agent 会判断是否记录相关学习状态。", "capabilities": "Agent 只根据你亲自展示的推理、解题、验证或纠错过程记录，不会把它代做的结果算作你的能力。", "preferencesExample": "我喜欢先看大纲再动手；代码评审请直接指出问题。"
+  },
+  "cards": {
+    "tracks": {"title": "长期目标", "empty": "还没有长期目标。"}, "concepts": {"title": "概念学习状态", "empty": "还没有概念记录。"}, "capabilities": {"title": "能力与方法", "empty": "还没有可观察的能力证据。"}, "preferences": {"title": "学习与协作偏好", "empty": "还没有稳定偏好。"}
+  },
+  "cardMeta": {"items": "项记录", "pending": "{count} 项待确认", "countSingular": "{count} 条", "countPlural": "{count} 条", "recent": "最近 5 条", "evidenceSingular": "证据 {count} 条", "evidencePlural": "证据 {count} 条", "lastEvidence": "最近 {date}"},
+  "statuses": {
+    "tracks": {"hypothesis": "待确认", "active": "进行中", "paused": "已暂停", "completed": "已完成"},
+    "concepts": {"hypothesis": "待确认", "exposed": "接触过", "learning": "学习中", "usable": "可使用", "stable": "较稳定"},
+    "capabilities": {"hypothesis": "待确认", "observed": "已观察", "developing": "发展中", "reliable": "较稳定"},
+    "preferences": {"hypothesis": "待确认", "active": "已确认", "rejected": "已拒绝"}
+  },
+  "page": {
+    "introTitle": "长期学习与能力成长画像", "intro": "开启后，对话 Agent 会记录对后续学习有用的长期目标、概念学习状态、解决问题的方法与稳定偏好，帮助延续进度并调整辅导方式。画像保存在当前工作区；对话时，相关片段会随请求发送给当前模型服务商。", "itemSummarySingular": "项记录", "itemSummaryPlural": "项记录", "pendingSummary": "{count} 项待确认", "loading": "正在加载成长画像…", "sectionTitle": "成长画像", "sectionHint": "开启后开始积累；关闭只是暂停更新，已有画像会保留", "tokenNote": "注意：启用此功能时，会增加 Tokens 消耗", "enabledLabel": "启用成长画像", "usageTitle": "在对话中使用画像", "usageHint": "画像工具只提供给对话 Agent；画像不会写入普通记忆", "toolUnavailable": "画像工具暂不可用，请重启应用后重试", "observationTitle": "从普通对话观察成长线索", "observationHint": "关闭后不再观察能力表现；你明确表达长期目标、稳定偏好，或要求纠正、撤销时仍可更新", "observationLabel": "允许从普通对话观察成长线索", "overviewTitle": "当前画像概览", "overviewHint": "可在对话中要求对话 Agent 查询、纠正或撤销", "localStorage": "当前工作区本地存储", "paused": "画像已暂停更新——已有数据保留，重新开启后继续积累。", "noData": "画像还没有记录——正常进行学习和工作对话，有明确、可复用的线索时会自动更新。", "recentTitle": "最近更新", "recentHint": "查看画像最近记录了什么", "recent": "最近 {date}", "olderEventsSingular": "还有 {count} 条更早的更新", "olderEventsPlural": "还有 {count} 条更早的更新", "clearTitle": "清除成长画像", "clearDescription": "永久删除长期目标、概念学习状态、能力方法、协作偏好及相关依据和历史记录。不影响普通记忆，也不会改变当前开关；功能开启时，后续对话将从零开始积累。", "clear": "清除全部"
+  },
+  "confirmation": {"title": "清除全部成长画像？", "subtitle": "此操作不可撤销", "message": "将永久删除长期目标、概念学习状态、能力方法、协作偏好及相关依据和历史记录。不会关闭功能开关，也不会影响普通记忆。", "confirm": "清除全部画像", "successEnabled": "成长画像数据已清除，后续对话将从零开始积累", "successDisabled": "成长画像数据已清除，重新开启后将从零开始积累", "failure": "清除成长画像失败", "saved": "成长画像已启用，主 Agent 会根据对话中的明确线索更新", "paused": "成长画像已暂停，已有画像不会被删除"}
+}

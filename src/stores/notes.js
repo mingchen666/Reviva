@@ -63,6 +63,11 @@ export const useNotesStore = defineStore('notes', () => {
 
   // ─── Load ───
 
+  async function loadFoldersFromDb() {
+    if (!dbFolders()) return
+    folders.value = await dbFolders().list()
+  }
+
   async function loadFromDb() {
     if (!window.electronAPI?.db) return
     try {
@@ -227,11 +232,13 @@ export const useNotesStore = defineStore('notes', () => {
     currentFolder, currentNote, folderTree, currentFolderNotes,
     totalNotes, totalFolders,
     aiSettings, updateAiSettings,
-    loadFromDb, addFolder, updateFolder, deleteFolder, setCurrentFolder, toggleFolderExpand,
+    loadFromDb, loadFoldersFromDb, addFolder, updateFolder, deleteFolder, setCurrentFolder, toggleFolderExpand,
     addNote, updateNote, deleteNote, setCurrentNote,
   }
 }, {
   persist: {
-    pick: ['folders', 'notes', 'currentFolderId', 'currentNoteId'],
+    // Note bodies already live in SQLite/files; do not hydrate a second full copy
+    // from localStorage when a chat only needs the folder selector.
+    pick: ['folders', 'currentFolderId', 'currentNoteId'],
   },
 })

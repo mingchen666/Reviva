@@ -1,6 +1,7 @@
 import { dialog, globalShortcut } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { workspaceError, workspaceFailure } from '../workspaceError.js'
 
 export function registerWorkspaceIpc(ipcMain, deps) {
   const {
@@ -11,14 +12,14 @@ export function registerWorkspaceIpc(ipcMain, deps) {
   let workspaceStartupError = deps.initialStartupError || ''
 
   async function createWorkspaceAt(rootPath, name) {
-    if (!workspaceRegistryService) throw new Error('工作空间服务未就绪')
+    if (!workspaceRegistryService) throw workspaceError('serviceUnavailable', '工作空间服务未就绪')
     const normalizedRoot = workspaceRegistryService.normalizeRoot(rootPath)
-    if (!normalizedRoot) throw new Error('工作空间路径无效')
+    if (!normalizedRoot) throw workspaceError('invalidPath', '工作空间路径无效')
     workspaceRegistryService.assertNoWorkspaceNesting(normalizedRoot)
-    if (fs.existsSync(path.join(normalizedRoot, '.reviva'))) throw new Error('目标目录已包含 .reviva，请使用"打开已有工作空间"')
+    if (fs.existsSync(path.join(normalizedRoot, '.reviva'))) throw workspaceError('existingRoot', '目标目录已包含 .reviva，请使用"打开已有工作空间"')
     if (fs.existsSync(normalizedRoot)) {
       const entries = await fs.promises.readdir(normalizedRoot)
-      if (entries.length) throw new Error('新建独立授权根目录需要选择空目录')
+      if (entries.length) throw workspaceError('notEmpty', '新建独立授权根目录需要选择空目录')
     }
     let config = null
     const tempDb = new DatabaseService()
@@ -43,16 +44,16 @@ export function registerWorkspaceIpc(ipcMain, deps) {
   }
 
   async function openWorkspaceAt(rootPath) {
-    if (!workspaceRegistryService) throw new Error('工作空间服务未就绪')
+    if (!workspaceRegistryService) throw workspaceError('serviceUnavailable', '工作空间服务未就绪')
     workspaceRegistryService.assertNoWorkspaceNesting(rootPath, { allowSamePath: true })
     const validation = await workspaceRegistryService.validateWorkspace(rootPath, { allowLegacyConfig: true })
-    if (!validation.valid) throw new Error(validation.error)
+    if (!validation.valid) throw workspaceError(validation.errorCode, validation.error)
     const registeredAtPath = workspaceRegistryService.findByPath(validation.rootPath)
     if (registeredAtPath && validation.config?.workspaceId && registeredAtPath.id !== validation.config.workspaceId) {
-      throw new Error('该路径的工作空间 ID 与已注册记录不一致，请先从列表移除旧记录')
+      throw workspaceError('staleRecord', '该路径的工作空间 ID 与已注册记录不一致，请先从列表移除旧记录')
     }
     const integrity = DatabaseService.checkDatabaseIntegrity(validation.dbPath)
-    if (!integrity.ok) throw new Error(`数据库验证失败: ${integrity.error}`)
+    if (!integrity.ok) throw workspaceError('database', `数据库验证失败: ${integrity.error}`)
     const config = await workspaceRegistryService.ensureWorkspaceConfig(validation.rootPath, {
       workspaceId: registeredAtPath?.id || validation.config?.workspaceId,
       name: validation.config?.name || registeredAtPath?.name,
@@ -67,13 +68,13 @@ export function registerWorkspaceIpc(ipcMain, deps) {
   }
 
   async function getWorkspaceStateWithAvailability() {
-    if (!workspaceRegistryService) return { error: '工作空间服务未就绪', workspaces: [] }
+    if (!workspaceRegistryService) return { errorCode: 'serviceUnavailable', error: '工作空间服务未就绪', workspaces: [] }
     const state = workspaceRegistryService.getState()
     const workspaces = await Promise.all(state.workspaces.map(async workspace => {
       const validation = await workspaceRegistryService.validateRegisteredWorkspace(workspace)
-      if (!validation.valid) return { ...workspace, available: false, error: validation.error }
+      if (!validation.valid) return { ...workspace, available: false, error: validation.error, errorCode: validation.errorCode }
       const integrity = DatabaseService.checkDatabaseIntegrity(validation.dbPath)
-      return { ...workspace, available: integrity.ok, error: integrity.ok ? '' : integrity.error }
+      return { ...workspace, available: integrity.ok, ...(integrity.ok ? { error: '' } : { error: integrity.error, errorCode: 'database' }) }
     }))
     return {
       ...state,
@@ -127,7 +128,7 @@ export function registerWorkspaceIpc(ipcMain, deps) {
   ipcMain.handle('workspace:getBootstrapState', () => workspaceRegistryService?.getState() || { activeWorkspaceId: null, workspaces: [] })
 
   ipcMain.handle('workspace:selectDirectory', async (event, options = {}) => {
-    if (!getWin()) return { error: '应用未就绪' }
+    if (!getWin()) return { errorCode: 'appUnavailable', error: '应用未就绪' }
     const result = await dialog.showOpenDialog(getWin(), {
       properties: ['openDirectory', 'createDirectory'],
       title: options?.title || '选择工作空间目录',
@@ -143,7 +144,7 @@ export function registerWorkspaceIpc(ipcMain, deps) {
       const state = await getWorkspaceStateWithAvailability()
       return { success: true, workspace, state, pendingRestart: !!state.pendingWorkspaceId }
     } catch (error) {
-      return { success: false, error: error.message }
+      return { success: false, ...workspaceFailure(error) }
     }
   })
 
@@ -153,22 +154,22 @@ export function registerWorkspaceIpc(ipcMain, deps) {
       const state = await getWorkspaceStateWithAvailability()
       return { success: true, workspace, state, pendingRestart: !!state.pendingWorkspaceId }
     } catch (error) {
-      return { success: false, error: error.message }
+      return { success: false, ...workspaceFailure(error) }
     }
   })
 
   ipcMain.handle('workspace:setPending', async (event, id) => {
     try {
       const workspace = workspaceRegistryService?.findById(id)
-      if (!workspace) throw new Error('工作空间不存在')
+      if (!workspace) throw workspaceError('notFound', '工作空间不存在')
       const validation = await workspaceRegistryService.validateRegisteredWorkspace(workspace)
-      if (!validation.valid) throw new Error(validation.error)
+      if (!validation.valid) throw workspaceError(validation.errorCode, validation.error)
       const integrity = DatabaseService.checkDatabaseIntegrity(validation.dbPath)
-      if (!integrity.ok) throw new Error(`数据库验证失败: ${integrity.error}`)
+      if (!integrity.ok) throw workspaceError('database', `数据库验证失败: ${integrity.error}`)
       await workspaceRegistryService.setPending(id)
       return { success: true, state: await getWorkspaceStateWithAvailability(), pendingRestart: true }
     } catch (error) {
-      return { success: false, error: error.message }
+      return { success: false, ...workspaceFailure(error) }
     }
   })
 
@@ -200,20 +201,24 @@ export function registerWorkspaceIpc(ipcMain, deps) {
   })
 
   ipcMain.handle('workspace:migrate', async (event, data = {}) => {
-    if (!workspaceMigrationService || !workDirService?.getRootPath()) return { success: false, error: '当前工作空间未就绪' }
-    return workspaceMigrationService.migrate({
-      sourceRoot: workDirService.getRootPath(),
-      targetRoot: data.targetRoot,
-      name: data.name,
-    })
+    if (!workspaceMigrationService || !workDirService?.getRootPath()) return { success: false, errorCode: 'notReady', error: '当前工作空间未就绪' }
+    try {
+      return await workspaceMigrationService.migrate({
+        sourceRoot: workDirService.getRootPath(),
+        targetRoot: data.targetRoot,
+        name: data.name,
+      })
+    } catch (error) {
+      return { success: false, ...workspaceFailure(error) }
+    }
   })
 
   ipcMain.handle('workspace:cleanupFailedMigration', async (event, targetRoot) => {
     try {
-      if (!workspaceMigrationService) throw new Error('迁移服务未就绪')
+      if (!workspaceMigrationService) throw workspaceError('migrationUnavailable', '迁移服务未就绪')
       return await workspaceMigrationService.cleanupFailed(targetRoot)
     } catch (error) {
-      return { success: false, error: error.message }
+      return { success: false, ...workspaceFailure(error) }
     }
   })
 

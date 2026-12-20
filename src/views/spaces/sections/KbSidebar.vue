@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, ref, watch } from 'vue'
 import KbListItem from './KbListItem.vue'
 
@@ -55,7 +56,7 @@ watch(() => props.activeScope, (scope) => {
           :class="isDark
             ? 'bg-d0 border-d4 text-wt-main placeholder-wt-dim focus:border-brand-400/45'
             : 'bg-white border-slate-200 text-slate-900 placeholder-slate-400 focus:border-blue-500'"
-          placeholder="搜索系统知识库"
+          :placeholder="$t('knowledge.spaces.sections.kb-sidebar.search-system-knowledge-bases')"
           spellcheck="false" />
         <button
           v-if="localSystemSearch"
@@ -92,14 +93,14 @@ watch(() => props.activeScope, (scope) => {
         <i class="ri-error-warning-line text-[24px]" />
         <p class="mt-2 text-[12px] font-medium">{{ error }}</p>
         <button class="mt-3 text-[11px] font-medium underline underline-offset-2" @click="emit('refresh')">
-          重新加载
+          {{ $t('knowledge.spaces.sections.kb-sidebar.reload') }}
         </button>
       </div>
 
       <template v-else-if="showMineGroups">
         <div v-if="ownKbs.length" class="mb-4">
           <h3 class="px-4 mb-1.5 text-[11px] font-semibold uppercase tracking-wider" :class="isDark ? 'text-wt-dim' : 'text-slate-400'">
-            自建知识库
+            {{ $t('knowledge.spaces.sections.kb-sidebar.personal-knowledge-bases') }}
           </h3>
           <KbListItem
             v-for="kb in ownKbs"
@@ -119,7 +120,7 @@ watch(() => props.activeScope, (scope) => {
 
         <div v-if="joinedSystemKbs.length">
           <h3 class="px-4 mb-1.5 text-[11px] font-semibold uppercase tracking-wider" :class="isDark ? 'text-wt-dim' : 'text-slate-400'">
-            已加入系统库
+            {{ $t('knowledge.spaces.sections.kb-sidebar.added-system-knowledge-bases') }}
           </h3>
           <KbListItem
             v-for="kb in joinedSystemKbs"
@@ -165,15 +166,15 @@ watch(() => props.activeScope, (scope) => {
           <i class="ri-database-2-line text-[24px]" />
         </div>
         <p class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-          {{ hasSearch ? '没有匹配的知识库' : activeScope === 'system' ? '暂无系统知识库' : '暂无知识库' }}
+          {{ hasSearch ? t('knowledge.spaces.sections.kb-sidebar.no-matching-knowledge-bases') : activeScope === 'system' ? t('knowledge.spaces.sections.kb-sidebar.no-system-knowledge-bases-yet') : t('knowledge.spaces.sections.kb-sidebar.no-knowledge-bases-yet') }}
         </p>
         <p class="mt-1 text-[11px] leading-relaxed">
           {{
             hasSearch
-              ? '换个关键词试试'
+              ? t('knowledge.spaces.sections.kb-sidebar.try-a-different-keyword')
               : activeScope === 'system'
-                ? '刷新后可查看后台开放的系统资料库'
-                : '创建一个知识库后即可上传资料'
+                ? t('knowledge.spaces.sections.kb-sidebar.refresh-to-view-available-system-libraries')
+                : t('knowledge.spaces.sections.kb-sidebar.create-a-knowledge-base-to-upload-materials')
           }}
         </p>
         <button
@@ -182,7 +183,7 @@ watch(() => props.activeScope, (scope) => {
           :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'"
           @click="emit('create')">
           <i class="ri-add-line text-[13px]" />
-          新建知识库
+          {{ $t('knowledge.spaces.sections.kb-sidebar.new-knowledge-base') }}
         </button>
       </div>
     </div>
@@ -210,12 +211,12 @@ watch(() => props.activeScope, (scope) => {
               <p
                 class="text-[11px] font-medium truncate"
                 :class="activeScope === 'system' ? (isDark ? 'text-emerald-200' : 'text-emerald-700') : (isDark ? 'text-brand-200' : 'text-blue-700')">
-                {{ activeScope === 'system' ? '系统库' : '知识库' }}
+                {{ activeScope === 'system' ? t('knowledge.spaces.sections.kb-sidebar.system-library') : t('knowledge.spaces.sections.kb-sidebar.knowledge-bases') }}
               </p>
             </div>
             <p class="mt-0.5 text-[14px] font-semibold tabular-nums" :class="activeScope === 'system' ? (isDark ? 'text-emerald-100' : 'text-emerald-900') : (isDark ? 'text-brand-100' : 'text-blue-900')">
               {{ sidebarKbs.length }}
-              <span class="text-[11px] font-medium">个</span>
+              <span class="text-[11px] font-medium">{{ $t('knowledge.spaces.sections.kb-sidebar.items') }}</span>
             </p>
           </div>
           <div
@@ -223,7 +224,7 @@ watch(() => props.activeScope, (scope) => {
             :class="isDark ? 'bg-amber-400/8' : 'bg-amber-50'">
             <div class="flex items-center gap-1.5">
               <i class="ri-file-list-3-line text-[13px]" style="color: #D97706" />
-              <p class="text-[11px] font-medium" :class="isDark ? 'text-amber-200' : 'text-amber-700'">文档</p>
+              <p class="text-[11px] font-medium" :class="isDark ? 'text-amber-200' : 'text-amber-700'">{{ $t('knowledge.spaces.sections.kb-sidebar.documents') }}</p>
             </div>
             <p class="mt-0.5 text-[14px] font-semibold tabular-nums" :class="isDark ? 'text-amber-100' : 'text-amber-900'">
               {{ totalDocs }}

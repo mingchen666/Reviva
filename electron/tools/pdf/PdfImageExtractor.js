@@ -290,6 +290,7 @@ export class PdfImageExtractor {
     outputDir = '',
     outputRelDir = '',
     sourceId = '',
+    startPage = 1,
     maxPages = 2000,
     maxImages = 40,
   } = {}) {
@@ -300,32 +301,33 @@ export class PdfImageExtractor {
     const pageLimit = Math.min(Math.max(Number(maxPages) || 1, 1), 2000)
     const rawImages = []
     const errors = []
-    let startPage = 1
-    let pageCount = pageLimit
+    let currentPage = Math.max(1, Math.trunc(Number(startPage) || 1))
+    const lastRequestedPage = currentPage + pageLimit - 1
+    let pageCount = lastRequestedPage
     let truncated = false
 
-    while (startPage <= Math.min(pageCount, pageLimit) && rawImages.length < limit) {
+    while (currentPage <= Math.min(pageCount, lastRequestedPage) && rawImages.length < limit) {
       const extracted = await this._extract({ realPath: filePath, cacheRoot: outputDir }, {
-        startPage,
-        maxPages: Math.min(50, pageLimit - startPage + 1),
+        startPage: currentPage,
+        maxPages: Math.min(50, lastRequestedPage - currentPage + 1),
         maxImages: limit - rawImages.length,
         outputDir,
       })
       if (!extracted.success) {
-        errors.push({ page: startPage, code: extracted.code || 'PDF_IMAGE_EXTRACT_FAILED', detail: extracted.detail || extracted.message || '' })
+        errors.push({ page: currentPage, code: extracted.code || 'PDF_IMAGE_EXTRACT_FAILED', detail: extracted.detail || extracted.message || '' })
         break
       }
-      pageCount = Math.min(Number(extracted.pageCount) || pageLimit, pageLimit)
+      pageCount = Math.min(Number(extracted.pageCount) || lastRequestedPage, lastRequestedPage)
       rawImages.push(...(extracted.images || []).filter(item => {
         if (item?.error || !item?.name) {
-          if (item?.error) errors.push({ page: item.page || startPage, detail: item.error })
+          if (item?.error) errors.push({ page: item.page || currentPage, detail: item.error })
           return false
         }
         return true
       }))
       truncated = truncated || !!extracted.truncated
-      if (Number(extracted.endPage || 0) < startPage) break
-      startPage = Number(extracted.endPage || startPage + 49) + 1
+      if (Number(extracted.endPage || 0) < currentPage) break
+      currentPage = Number(extracted.endPage || currentPage + 49) + 1
     }
 
     const assets = []

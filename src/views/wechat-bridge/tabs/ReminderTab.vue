@@ -4,26 +4,25 @@ import { useAppStore } from '@/stores/app'
 import { useWechatBotStore } from '@/stores/wechatBot'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
+import { useI18n } from 'vue-i18n'
 const appStore = useAppStore()
 const botStore = useWechatBotStore()
 const msg = useMessage()
 const mbox = useMessageBox()
+const { t, locale } = useI18n()
 const isDark = computed(() => appStore.isDark)
+const isEnglish = computed(() => locale.value === 'en')
 const reminders = computed(() => botStore.reminders)
 const showAdd = ref(false)
 // 一次性提醒需要 date 字段；type 支持 daily / weekly / onetime
 const form = reactive({ name: '', type: 'daily', time: '20:00', weekdays: [1], date: '', content: '' })
-const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const WEEKDAYS = computed(() => Array.from({ length: 7 }, (_, index) => t(`wechat.reminder.weekdays.${index}`)))
 
 const typeOpen = ref(false)
-const typeOptions = [
-  { value: 'daily', label: '每日提醒' },
-  { value: 'weekly', label: '每周提醒' },
-  { value: 'onetime', label: '一次性提醒' },
-]
+const typeOptions = computed(() => ['daily', 'weekly', 'onetime'].map((value, index) => ({ value, label: t(`wechat.reminder.types.${index}`) })))
 const typeLabel = computed(() => {
-  const opt = typeOptions.find(o => o.value === form.type)
-  return opt ? opt.label : '选择类型'
+  const opt = typeOptions.value.find(o => o.value === form.type)
+  return opt ? opt.label : t('wechat.reminder.selectType')
 })
 const todayStr = computed(() => {
   const d = new Date()
@@ -96,45 +95,45 @@ function toggleWeekday(i) {
 async function saveReminder() {
   normalizeTime()
   if (!form.name.trim()) { form.name = '提醒' }
-  if (!form.content.trim()) { msg.error('请输入提醒内容'); return }
-  if (form.type === 'weekly' && form.weekdays.length === 0) { msg.error('请至少选择一个星期'); return }
+  if (!form.content.trim()) { msg.error(t('wechat.reminder.contentRequired')); return }
+  if (form.type === 'weekly' && form.weekdays.length === 0) { msg.error(t('wechat.reminder.weekdayRequired')); return }
   if (form.type === 'onetime') {
-    if (!form.date) { msg.error('请选择提醒日期'); return }
+    if (!form.date) { msg.error(t('wechat.reminder.dateRequired')); return }
     const target = new Date(form.date + 'T' + form.time + ':00')
-    if (isNaN(target.getTime()) || target.getTime() <= Date.now()) { msg.error('提醒时间不能早于当前时间'); return }
+    if (isNaN(target.getTime()) || target.getTime() <= Date.now()) { msg.error(t('wechat.reminder.futureRequired')); return }
   }
   await botStore.addReminder({ name: form.name.trim(), type: form.type, time: form.time, weekday: form.type === 'weekly' ? form.weekdays : null, date: form.type === 'onetime' ? form.date : null, content: form.content.trim(), enabled: true })
   showAdd.value = false
-  msg.success('提醒已添加')
+  msg.success(t('wechat.reminder.added'))
 }
 async function removeReminder(id) {
   const confirmed = await mbox.confirm({
-    title: '删除提醒',
-    subtitle: '将删除此提醒',
-    message: '删除后无法恢复，可重新添加。',
-    variant: 'warning', confirmText: '删除', cancelText: '取消',
+    title: t('wechat.reminder.deleteTitle'),
+    subtitle: t('wechat.reminder.deleteSubtitle', { name: reminders.value.find(item => item.id === id)?.name || t('wechat.reminder.fallbackName') }),
+    message: t('wechat.reminder.deleteWarning'),
+    variant: 'warning', confirmText: t('wechat.reminder.deleteConfirm'), cancelText: t('common.cancel'),
   })
   if (!confirmed) return
   await botStore.deleteReminder(id)
-  msg.success('提醒已删除')
+  msg.success(t('wechat.reminder.deleted'))
 }
 async function toggleReminder(r) {
   const next = !r.enabled
   await botStore.setReminderEnabled(r.id, next)
-  msg.success(next ? '提醒已继续' : '提醒已暂停')
+  msg.success(next ? t('wechat.reminder.resumed') : t('wechat.reminder.pausedNotice'))
 }
 function scheduleText(r) {
-  const t = r.time || ''
+  const time = r.time || ''
   if (r.type === 'weekly') {
     const days = (Array.isArray(r.weekdays) && r.weekdays.length ? r.weekdays : (r.weekday != null ? [r.weekday] : []))
-      .slice().sort((a, b) => a - b).map(d => WEEKDAYS[d] || '').filter(Boolean)
-    return (days.length ? days.join('、') : '未选') + ' ' + t
+      .slice().sort((a, b) => a - b).map(d => WEEKDAYS.value[d] || '').filter(Boolean)
+    return (days.length ? days.join(locale.value === 'en' ? ', ' : '、') : t('wechat.reminder.notSelected')) + ' ' + time
   }
-  if (r.type === 'onetime') return (r.date || '未设日期') + ' ' + t
-  return '每天 ' + t
+  if (r.type === 'onetime') return (r.date || t('wechat.reminder.noDate')) + ' ' + time
+  return t('wechat.reminder.everyDay', { time })
 }
 function typeIcon(t) { return t === 'weekly' ? 'ri-calendar-line' : t === 'onetime' ? 'ri-calendar-event-line' : 'ri-repeat-line' }
-function typeText(t) { return t === 'weekly' ? '每周' : t === 'onetime' ? '单次' : '每日' }
+function typeText(value) { return t(`wechat.reminder.typeNames.${value === 'weekly' ? 1 : value === 'onetime' ? 2 : 0}`) }
 function typeIconBox(t, enabled) {
   if (!enabled) return isDark.value ? 'bg-white/5 text-wt-dim' : 'bg-l4 text-lt-aux'
   if (t === 'weekly') return isDark.value ? 'bg-blue-400/10 text-blue-400' : 'bg-blue-50 text-blue-500'
@@ -156,12 +155,7 @@ const logPageSize = computed(() => botStore.reminderLogsPageSize)
 const logTotalPages = computed(() => Math.max(1, Math.ceil(logTotal.value / logPageSize.value)))
 const logFilter = ref('all')
 const logsLoading = ref(false)
-const logFilterOptions = [
-  { value: 'all', label: '全部' },
-  { value: 'success', label: '成功' },
-  { value: 'failed', label: '失败' },
-  { value: 'skipped', label: '跳过' },
-]
+const logFilterOptions = computed(() => ['all', 'success', 'failed', 'skipped'].map((value, index) => ({ value, label: t(`wechat.reminder.filters.${index}`) })))
 const filteredLogs = computed(() => {
   if (logFilter.value === 'all') return logs.value
   return logs.value.filter(l => l.status === logFilter.value)
@@ -179,16 +173,16 @@ async function openLogs() {
 async function refreshLogs() { logsLoading.value = true; await botStore.loadReminderLogs(logPage.value || 1).finally(() => { logsLoading.value = false }) }
 async function clearLogs() {
   const confirmed = await mbox.confirm({
-    title: '清空推送记录', subtitle: '将删除所有历史记录',
-    message: '删除后无法恢复。', variant: 'warning', confirmText: '清空', cancelText: '取消',
+    title: t('wechat.reminder.clearTitle'), subtitle: t('wechat.reminder.clearSubtitle'),
+    message: t('wechat.reminder.clearWarning'), variant: 'warning', confirmText: t('wechat.reminder.clear'), cancelText: t('common.cancel'),
   })
   if (!confirmed) return
   await botStore.clearReminderLogs()
-  msg.success('已清空推送记录')
+  msg.success(t('wechat.reminder.cleared'))
 }
 function logPrevPage() { if (logPage.value > 1) botStore.loadReminderLogs(logPage.value - 1) }
 function logNextPage() { if (logPage.value < logTotalPages.value) botStore.loadReminderLogs(logPage.value + 1) }
-function logStatusText(s) { return ({ success: '已推送', failed: '失败', skipped: '跳过', pending: '待发' })[s] || s }
+function logStatusText(s) { return ({ success: t('wechat.reminder.sent'), failed: t('wechat.reminder.failed'), skipped: t('wechat.reminder.skipped'), pending: t('wechat.reminder.pending') })[s] || s }
 function logStatusIcon(s) { return ({ success: 'ri-checkbox-circle-line', failed: 'ri-error-warning-line', skipped: 'ri-arrow-right-double-line' })[s] || 'ri-question-line' }
 function logStatusIconColor(s) {
   if (s === 'success') return isDark.value ? 'text-emerald-400' : 'text-emerald-500'
@@ -206,18 +200,18 @@ function formatLogTime(t) {
   if (!t) return ''
   const d = new Date(String(t).replace(' ', 'T') + 'Z')
   if (isNaN(d.getTime())) return String(t)
-  return d.toLocaleString('zh-CN', { hour12: false })
+  return d.toLocaleString(locale.value, { hour12: false })
 }
-function relativeTime(t) {
-  if (!t) return ''
-  const d = new Date(String(t).replace(' ', 'T') + 'Z')
-  if (isNaN(d.getTime())) return String(t)
+function relativeTime(timestamp) {
+  if (!timestamp) return ''
+  const d = new Date(String(timestamp).replace(' ', 'T') + 'Z')
+  if (isNaN(d.getTime())) return String(timestamp)
   const diff = Date.now() - d.getTime()
-  if (diff < 60000) return '刚刚'
-  if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前'
-  if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前'
-  if (diff < 604800000) return Math.floor(diff / 86400000) + '天前'
-  return d.toLocaleDateString('zh-CN').replace(/\//g, '-')
+  if (diff < 60000) return t('wechat.reminder.justNow')
+  if (diff < 3600000) return t('wechat.reminder.minutesAgo', { count: Math.floor(diff / 60000) })
+  if (diff < 86400000) return t('wechat.reminder.hoursAgo', { count: Math.floor(diff / 3600000) })
+  if (diff < 604800000) return t('wechat.reminder.daysAgo', { count: Math.floor(diff / 86400000) })
+  return d.toLocaleDateString(locale.value).replace(/\//g, '-')
 }
 function logBorderColor(s) {
   if (s === 'success') return isDark.value ? 'border-emerald-400' : 'border-emerald-500'
@@ -237,11 +231,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
     <div class="flex items-center justify-between px-1">
       <div class="flex items-center gap-2">
         <i class="ri-alarm-line text-[16px] text-amber-400" />
-          <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">提醒列表</span><span v-if="reminders.length" class="text-[11.5px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ reminders.length }}</span>
+          <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('wechat.reminder.list') }}</span><span v-if="reminders.length" class="text-[11.5px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ reminders.length }}</span>
       </div>
       <div class="flex items-center gap-2">
-        <button class="h-8 px-3 rounded-md text-[13px] font-semibold flex items-center gap-1.5 transition-colors" :class="isDark ? 'bg-d2 border border-d4 text-wt-sub hover:border-d3' : 'bg-l2 border border-bdrF text-lt-sub'" @click="openLogs"><i class="ri-history-line text-[15px]" />推送记录<span v-if="logTotal" class="px-1.5 py-0.5 rounded text-[9.5px] font-medium" :class="isDark ? 'bg-d4/50 text-wt-dim' : 'bg-l4 text-lt-aux'">{{ logTotal }}</span></button>
-        <button class="h-8 px-3 rounded-md text-[13px] font-semibold text-white bg-brand-500 hover:bg-brand-600 flex items-center gap-1.5" @click="openAdd"><i class="ri-add-line text-16px" />添加提醒</button>
+        <button class="h-8 px-3 rounded-md text-[13px] font-semibold flex items-center gap-1.5 transition-colors" :class="[isDark ? 'bg-d2 border border-d4 text-wt-sub hover:border-d3' : 'bg-l2 border border-bdrF text-lt-sub', isEnglish ? 'whitespace-normal' : '']" @click="openLogs"><i class="ri-history-line text-[15px]" />{{ t('wechat.reminder.history') }}<span v-if="logTotal" class="px-1.5 py-0.5 rounded text-[9.5px] font-medium" :class="isDark ? 'bg-d4/50 text-wt-dim' : 'bg-l4 text-lt-aux'">{{ logTotal }}</span></button>
+        <button class="h-8 px-3 rounded-md text-[13px] font-semibold text-white bg-brand-500 hover:bg-brand-600 flex items-center gap-1.5" :class="isEnglish ? 'whitespace-normal' : ''" @click="openAdd"><i class="ri-add-line text-16px" />{{ t('wechat.reminder.add') }}</button>
       </div>
     </div>
     <div class="rounded-xl overflow-hidden" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
@@ -251,45 +245,45 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
                 <div class="w-8 h-8 rounded-md flex items-center justify-center shrink-0" :class="typeIconBox(r.type, r.enabled)"><i class="text-[15px]" :class="typeIcon(r.type)" /></div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-2">
-                  <span class="text-[13px] font-medium truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ r.name }}</span>
-                  <span v-if="!r.enabled" class="text-[10px] font-medium shrink-0" :class="isDark ? 'text-amber-400' : 'text-amber-600'">已暂停</span>
+                  <span class="text-[13px] font-medium" :title="isEnglish ? r.name : undefined" :class="[isDark ? 'text-wt-main' : 'text-lt-main', isEnglish ? 'break-words' : 'truncate']">{{ r.name }}</span>
+                  <span v-if="!r.enabled" class="text-[10px] font-medium shrink-0" :class="isDark ? 'text-amber-400' : 'text-amber-600'">{{ t('wechat.reminder.paused') }}</span>
                 </div>
                 <div class="text-[11px] mt-0.5 flex items-center gap-1.5 min-w-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
                     <span class="px-1.5 py-px rounded text-[9px] font-medium shrink-0" :class="typeBadgeClass(r.type)">{{ typeText(r.type) }}</span>
                   <span class="tabular-nums shrink-0">{{ scheduleText(r) }}</span>
-                  <span v-if="r.content" class="truncate">· {{ r.content }}</span>
+                <span v-if="r.content" class="truncate" :tabindex="isEnglish ? 0 : undefined" :title="isEnglish ? r.content : undefined">· {{ r.content }}</span>
                 </div>
               </div>
               <div class="flex items-center gap-0.5 shrink-0">
-                <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="r.enabled ? (isDark ? 'hover:bg-white/5 text-wt-aux' : 'hover:bg-black/5 text-lt-aux') : (isDark ? 'hover:bg-emerald-400/10 text-emerald-400' : 'hover:bg-emerald-50 text-emerald-500')" :title="r.enabled ? '暂停' : '继续'" @click="toggleReminder(r)"><i class="text-[14px]" :class="r.enabled ? 'ri-pause-line' : 'ri-play-line'" /></button>
-                <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'hover:bg-red-500/10 text-red-400' : 'hover:bg-red-50 text-red-500'" title="删除" @click="removeReminder(r.id)"><i class="ri-delete-bin-line text-[14px]" /></button>
+                <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="r.enabled ? (isDark ? 'hover:bg-white/5 text-wt-aux' : 'hover:bg-black/5 text-lt-aux') : (isDark ? 'hover:bg-emerald-400/10 text-emerald-400' : 'hover:bg-emerald-50 text-emerald-500')" :title="r.enabled ? t('wechat.reminder.pause') : t('wechat.reminder.resume')" :aria-label="r.enabled ? t('wechat.reminder.pause') : t('wechat.reminder.resume')" @click="toggleReminder(r)"><i class="text-[14px]" :class="r.enabled ? 'ri-pause-line' : 'ri-play-line'" /></button>
+                <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'hover:bg-red-500/10 text-red-400' : 'hover:bg-red-50 text-red-500'" :title="t('wechat.actions.delete')" :aria-label="t('wechat.actions.delete')" @click="removeReminder(r.id)"><i class="ri-delete-bin-line text-[14px]" /></button>
               </div>
             </div>
         </template>
         <div v-else class="text-center py-10">
           <i class="ri-alarm-line text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <div class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">还没有提醒</div>
-          <div class="text-[10.5px] mt-1" :class="isDark ? 'text-wt-dim/70' : 'text-lt-aux/70'">点击右上角「添加提醒」创建</div>
+          <div class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('wechat.reminder.empty') }}</div>
+          <div class="text-[10.5px] mt-1" :class="isDark ? 'text-wt-dim/70' : 'text-lt-aux/70'">{{ t('wechat.reminder.emptyHelp') }}</div>
         </div>
       </div>
     </div>
       <div class="flex items-start gap-2 px-1">
         <i class="ri-information-line text-[12px] mt-px shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <div class="text-[11px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">主动推送需先发过消息建立连接（context_token）。发 <code class="px-1 py-px rounded text-[10px] font-mono" :class="isDark ? 'bg-brand-400/10 text-brand-400' : 'bg-brand-50 text-brand-500'">/status</code> 可查看推送状态。</div>
+        <div class="text-[11px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('wechat.reminder.channelHelp', { command: '/status' }) }}</div>
       </div>
     </div>
     <Teleport to="body">
       <div v-if="showAdd" class="fixed inset-0 z-50 flex items-center justify-center" style="background:rgba(26,26,46,.25);backdrop-filter:blur(2px)" @click.self="showAdd = false">
-        <div class="w-[440px] max-w-[90vw] rounded-2xl overflow-hidden" :class="isDark ? 'bg-d2' : 'bg-l2'">
+        <div class="wechat-reminder-modal w-[440px] max-w-[90vw] rounded-2xl" :class="[isDark ? 'bg-d2' : 'bg-l2', isEnglish ? 'max-h-[90vh] overflow-y-auto' : 'overflow-hidden']">
           <div class="px-5 pt-4 flex items-center justify-between">
-            <h3 class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">添加提醒</h3>
+            <h3 class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('wechat.reminder.add') }}</h3>
             <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'hover:bg-white/5 text-wt-dim' : 'hover:bg-black/5 text-lt-aux'" @click="showAdd = false"><i class="ri-close-line text-[24px]" /></button>
           </div>
           <div class="px-5 py-3 space-y-3.5">
-            <div><label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">名称</label><input v-model="form.name" type="text" placeholder="如：复习数据结构" class="w-full h-8 px-3 rounded-md text-[14px] outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/50' : 'bg-l3 border border-bdrF text-lt-sub focus:border-brand-400/50'" /></div>
+            <div><label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('wechat.reminder.name') }}</label><input v-model="form.name" type="text" :placeholder="t('wechat.reminder.namePlaceholder')" class="w-full h-8 px-3 rounded-md text-[14px] outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/50' : 'bg-l3 border border-bdrF text-lt-sub focus:border-brand-400/50'" /></div>
             <div class="flex gap-3">
               <div class="flex-1 relative">
-  <label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">类型</label>
+  <label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('wechat.reminder.type') }}</label>
   <button type="button" class="w-full h-8 px-3 rounded-md text-[14px] flex items-center justify-between transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-d3' : 'bg-l3 border border-bdrF text-lt-sub'" @click="typeOpen = !typeOpen">
     <span>{{ typeLabel }}</span>
     <i class="ri-arrow-down-s-line text-[15px] transition-transform" :class="typeOpen ? 'rotate-180' : ''" />
@@ -302,7 +296,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
     </button>
   </div>
 </div>
-              <div class="flex-1"><label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">时间</label><div class="flex items-center gap-1">
+              <div class="flex-1"><label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('wechat.reminder.time') }}</label><div class="flex items-center gap-1">
 <div class="relative">
 <input type="text" inputmode="numeric" v-model="hourText" @blur="onHourBlur" class="w-[52px] h-8 pl-2 pr-5 rounded-md text-[14px] text-center outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/50' : 'bg-l3 border border-bdrF text-lt-sub focus:border-brand-400/50'" />
 <button type="button" tabindex="-1" @mousedown.prevent @click="hourOpen = !hourOpen" class="absolute right-0.5 top-1/2 -translate-y-1/2 w-4 h-6 flex items-center justify-center" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
@@ -331,12 +325,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
 </div></div>
             </div>
             <div v-if="form.type === 'weekly'">
-              <label class="block text-[11px] font-semibold mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">星期（可多选）</label>
+              <label class="block text-[11px] font-semibold mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('wechat.reminder.weekdaysLabel') }}</label>
               <div class="flex flex-wrap gap-1.5">
                 <button v-for="(w, i) in WEEKDAYS" :key="i" type="button" class="h-8 px-3 rounded-md text-[12px] transition-colors" :class="form.weekdays.includes(i) ? (isDark ? 'bg-brand-400/15 text-brand-400 border border-brand-400/30 font-bold' : 'bg-brand-50 text-brand-500 border border-brand-200 font-bold') : (isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-d3 font-medium' : 'bg-l3 border border-bdrF text-lt-sub hover:bg-l4 font-medium')" @click="toggleWeekday(i)">{{ w }}</button>
               </div>
             </div>
-            <div v-if="form.type === 'onetime'"><label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">日期</label><div class="flex items-center gap-1">
+            <div v-if="form.type === 'onetime'"><label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('wechat.reminder.date') }}</label><div class="flex items-center gap-1">
 <div class="relative">
 <button type="button" class="h-8 px-2.5 rounded-md text-[14px] flex items-center gap-1 min-w-[60px] justify-center transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-d3' : 'bg-l3 border border-bdrF text-lt-sub'" @click="yearOpen = !yearOpen">
 <span>{{ yearVal }}</span>
@@ -349,7 +343,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
 </button>
 </div>
 </div>
-<span class="text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">年</span>
+<span class="text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('wechat.reminder.year') }}</span>
 <div class="relative">
 <button type="button" class="h-8 px-2.5 rounded-md text-[13px] flex items-center gap-1 min-w-[48px] justify-center transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-d3' : 'bg-l3 border border-bdrF text-lt-sub'" @click="monthOpen = !monthOpen">
 <span>{{ monthVal }}</span>
@@ -362,7 +356,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
 </button>
 </div>
 </div>
-<span class="text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">月</span>
+<span class="text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('wechat.reminder.month') }}</span>
 <div class="relative">
 <button type="button" class="h-8 px-2.5 rounded-md text-[13px] flex items-center gap-1 min-w-[48px] justify-center transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-d3' : 'bg-l3 border border-bdrF text-lt-sub'" @click="dayOpen = !dayOpen">
 <span>{{ dayVal }}</span>
@@ -375,14 +369,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
 </button>
 </div>
 </div>
-<span class="text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">日</span>
+<span class="text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('wechat.reminder.day') }}</span>
 </div>
-              <div class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">提醒时间：{{ form.date }} {{ form.time }}</div></div>
-            <div><label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">提醒内容</label><textarea v-model="form.content" rows="3" placeholder="如：该复习排序算法了，记得看快排和归并" class="w-full px-3 py-2 rounded-md text-[13px] outline-none transition-colors resize-none" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/50' : 'bg-l3 border border-bdrF text-lt-sub focus:border-brand-400/50'"></textarea></div>
+              <div class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('wechat.reminder.scheduledAt', { date: form.date, time: form.time }) }}</div></div>
+            <div><label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('wechat.reminder.content') }}</label><textarea v-model="form.content" rows="3" :placeholder="t('wechat.reminder.contentPlaceholder')" class="w-full px-3 py-2 rounded-md text-[13px] outline-none transition-colors resize-none" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/50' : 'bg-l3 border border-bdrF text-lt-sub focus:border-brand-400/50'"></textarea></div>
           </div>
           <div class="px-5 py-3 flex justify-end gap-2 border-t" :class="isDark ? 'border-d4 bg-d3' : 'border-bdrF bg-l3'">
-            <button class="h-7 px-3 rounded-md text-[13px]" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub' : 'bg-l3 border border-bdrF text-lt-sub'" @click="showAdd = false">取消</button>
-            <button class="h-7 px-3 rounded-md text-[13px] font-semibold text-white bg-brand-500" @click="saveReminder">保存</button>
+            <button class="h-7 px-3 rounded-md text-[13px]" :class="[isDark ? 'bg-d0 border border-d4 text-wt-sub' : 'bg-l3 border border-bdrF text-lt-sub', isEnglish ? 'whitespace-normal' : '']" @click="showAdd = false">{{ t('wechat.reminder.cancel') }}</button>
+            <button class="h-7 px-3 rounded-md text-[13px] font-semibold text-white bg-brand-500" :class="isEnglish ? 'whitespace-normal' : ''" @click="saveReminder">{{ t('wechat.reminder.save') }}</button>
           </div>
         </div>
       </div>
@@ -397,13 +391,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
             <div class="flex items-center justify-between px-5 py-3.5 border-b shrink-0" :class="isDark ? 'border-d4' : 'border-bdrF'">
               <div class="flex items-center gap-2.5">
                 <i class="ri-history-line text-[16px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-                <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">推送记录</span>
-                <span v-if="logTotal" class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ logTotal }} 条</span>
+                <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('wechat.reminder.history') }}</span>
+                <span v-if="logTotal" class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('wechat.log.count', { count: logTotal }) }}</span>
               </div>
               <div class="flex items-center gap-0.5">
-                <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'hover:bg-white/5 text-wt-dim' : 'hover:bg-black/5 text-lt-aux'" title="刷新" @click="refreshLogs"><i class="ri-refresh-line text-[18px]" /></button>
-                <button v-if="logTotal" class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'hover:bg-red-500/10 text-red-400' : 'hover:bg-red-50 text-red-500'" title="清空" @click="clearLogs"><i class="ri-delete-bin-line text-[18px]" /></button>
-                <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'hover:bg-white/5 text-wt-dim' : 'hover:bg-black/5 text-lt-aux'" title="关闭" @click="showLogs = false"><i class="ri-close-line text-[24px]" /></button>
+                <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'hover:bg-white/5 text-wt-dim' : 'hover:bg-black/5 text-lt-aux'" :title="t('wechat.reminder.refresh')" :aria-label="t('wechat.reminder.refresh')" @click="refreshLogs"><i class="ri-refresh-line text-[18px]" /></button>
+                <button v-if="logTotal" class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'hover:bg-red-500/10 text-red-400' : 'hover:bg-red-50 text-red-500'" :title="t('wechat.reminder.clear')" :aria-label="t('wechat.reminder.clear')" @click="clearLogs"><i class="ri-delete-bin-line text-[18px]" /></button>
+                <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'hover:bg-white/5 text-wt-dim' : 'hover:bg-black/5 text-lt-aux'" :title="t('wechat.reminder.close')" :aria-label="t('wechat.reminder.close')" @click="showLogs = false"><i class="ri-close-line text-[24px]" /></button>
               </div>
             </div>
             <!-- filter chips -->
@@ -414,32 +408,33 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onEsc))
             <div class="flex-1 overflow-y-auto">
               <div v-if="logsLoading" class="py-20 flex flex-col items-center gap-2">
                 <i class="ri-loader-4-line text-[22px] animate-spin" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">加载中...</span>
+                <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('wechat.reminder.loading') }}</span>
               </div>
               <div v-else-if="filteredLogs.length" class="rounded-xl mx-4 my-3 overflow-hidden" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
                 <div v-for="(log, idx) in filteredLogs" :key="log.id" class="px-4 py-2.5" :class="[(isDark ? 'border-d4 hover:bg-d3/30' : 'border-bdrF hover:bg-l3/30'), idx === 0 ? '' : 'border-t']">
                   <div class="flex items-center gap-2.5">
                     <i :class="[logStatusIcon(log.status), 'text-[15px] shrink-0', logStatusIconColor(log.status)]" />
-                    <span class="text-[12.5px] font-medium truncate flex-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ log.reminderName || '提醒' }}</span>
+                    <span class="text-[12.5px] font-medium truncate flex-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ log.reminderName || t('wechat.reminder.fallbackName') }}</span>
                     <span class="px-1.5 py-0.5 rounded text-[9.5px] font-medium shrink-0" :class="logStatusClass(log.status)">{{ logStatusText(log.status) }}</span>
                     <span class="text-[10px] shrink-0 tabular-nums" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ relativeTime(log.firedAt) }}</span>
                   </div>
-                  <div v-if="log.content" class="text-[11.5px] mt-1 ml-[23px] break-words leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ log.content }}</div>
-                  <div v-if="log.error" class="mt-1 ml-[23px] text-[11px] flex items-start gap-1 leading-relaxed" :class="isDark ? 'text-red-400/80' : 'text-red-500/80'"><i class="ri-error-warning-line text-[12px] mt-px shrink-0" /><span class="break-words">{{ log.error }}</span></div>
+                  <div v-if="log.content" class="text-[11.5px] mt-1 ml-[23px] leading-relaxed" :class="[isDark ? 'text-wt-dim' : 'text-lt-aux', isEnglish ? 'break-words' : '']">{{ log.content }}</div>
+                  <details v-if="log.error && isEnglish" class="mt-1 ml-[23px] text-[11px] leading-relaxed" :class="isDark ? 'text-red-400/80' : 'text-red-500/80'"><summary class="flex items-start gap-1 cursor-pointer"><i class="ri-error-warning-line text-[12px] mt-px shrink-0" />{{ log.status === 'skipped' ? t('wechat.error.skipped') : t('wechat.error.summary') }}</summary><div class="mt-1 break-words whitespace-pre-wrap" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ log.error }}</div></details>
+                  <div v-else-if="log.error" class="mt-1 ml-[23px] text-[11px] flex items-start gap-1 leading-relaxed" :class="isDark ? 'text-red-400/80' : 'text-red-500/80'"><i class="ri-error-warning-line text-[12px] mt-px shrink-0" /><span class="break-words">{{ log.error }}</span></div>
                   <div v-if="log.targetUserId" class="text-[9.5px] mt-1 ml-[23px] flex items-center gap-1 opacity-60" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"><i class="ri-user-3-line text-[10px]" />{{ shortUserId(log.targetUserId) }}</div>
                 </div>
               </div>
               <div v-else class="py-20 flex flex-col items-center gap-1.5">
                 <i class="ri-inbox-2-line text-[30px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ logFilter === 'all' ? '暂无推送记录' : '该筛选下无记录' }}</span>
-                <span v-if="logFilter === 'all'" class="text-[10px]" :class="isDark ? 'text-wt-dim/70' : 'text-lt-aux/70'">到点推送后这里会显示记录</span>
+                <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ logFilter === 'all' ? t('wechat.reminder.noLogs') : t('wechat.reminder.noMatch') }}</span>
+                <span v-if="logFilter === 'all'" class="text-[10px]" :class="isDark ? 'text-wt-dim/70' : 'text-lt-aux/70'">{{ t('wechat.reminder.logsHelp') }}</span>
               </div>
             </div>
             <!-- footer -->
             <div v-if="logTotalPages > 1" class="flex items-center justify-center gap-3 px-5 py-2.5 border-t shrink-0" :class="isDark ? 'border-d4' : 'border-bdrF'">
-              <button class="h-7 px-2.5 rounded-md text-[11px] flex items-center gap-1 transition-colors" :class="logPage <= 1 ? (isDark ? 'bg-d0/50 border border-d4 text-wt-dim/50' : 'bg-l3/50 border border-bdrF text-lt-aux/50') : (isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-d3' : 'bg-l3 border border-bdrF text-lt-sub hover:border-brand-400/50')" :disabled="logPage <= 1" @click="logPrevPage"><i class="ri-arrow-left-s-line text-[14px]" />上一页</button>
+              <button class="h-7 px-2.5 rounded-md text-[11px] flex items-center gap-1 transition-colors" :class="[logPage <= 1 ? (isDark ? 'bg-d0/50 border border-d4 text-wt-dim/50' : 'bg-l3/50 border border-bdrF text-lt-aux/50') : (isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-d3' : 'bg-l3 border border-bdrF text-lt-sub hover:border-brand-400/50'), isEnglish ? 'whitespace-normal' : '']" :disabled="logPage <= 1" @click="logPrevPage"><i class="ri-arrow-left-s-line text-[14px]" />{{ t('wechat.reminder.prev') }}</button>
               <span class="text-[11px] tabular-nums" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ logPage }} / {{ logTotalPages }}</span>
-              <button class="h-7 px-2.5 rounded-md text-[11px] flex items-center gap-1 transition-colors" :class="logPage >= logTotalPages ? (isDark ? 'bg-d0/50 border border-d4 text-wt-dim/50' : 'bg-l3/50 border border-bdrF text-lt-aux/50') : (isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-d3' : 'bg-l3 border border-bdrF text-lt-sub hover:border-brand-400/50')" :disabled="logPage >= logTotalPages" @click="logNextPage">下一页<i class="ri-arrow-right-s-line text-[14px]" /></button>
+              <button class="h-7 px-2.5 rounded-md text-[11px] flex items-center gap-1 transition-colors" :class="[logPage >= logTotalPages ? (isDark ? 'bg-d0/50 border border-d4 text-wt-dim/50' : 'bg-l3/50 border border-bdrF text-lt-aux/50') : (isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-d3' : 'bg-l3 border border-bdrF text-lt-sub hover:border-brand-400/50'), isEnglish ? 'whitespace-normal' : '']" :disabled="logPage >= logTotalPages" @click="logNextPage">{{ t('wechat.reminder.next') }}<i class="ri-arrow-right-s-line text-[14px]" /></button>
             </div>
           </div>
         </div>

@@ -3,10 +3,12 @@ import { computed } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
 import { useTranslateStore } from '@/stores/translate'
+import { useI18n } from 'vue-i18n'
 
 const appStore = useAppStore()
 const settingsStore = useSettingsStore()
 const store = useTranslateStore()
+const { t } = useI18n()
 const isDark = computed(() => appStore.isDark)
 const accentHex = computed(() => settingsStore.currentAccentHex)
 
@@ -33,8 +35,8 @@ const modelOptionsWithLogo = computed(() => {
         <i class="ri-translate-ai-2 text-[16px]" :style="{ color: accentHex }" />
       </div>
       <div class="flex flex-col">
-        <span class="text-[14px] font-bold leading-tight" :class="isDark ? 'text-wt-main' : 'text-lt-main'">AI 翻译</span>
-        <span class="text-[10px] leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">智能多语言互译</span>
+        <span class="text-[14px] font-bold leading-tight" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('translate.title') }}</span>
+        <span class="text-[10px] leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('translate.subtitle') }}</span>
       </div>
     </div>
     <div class="flex-1" />
@@ -43,13 +45,13 @@ const modelOptionsWithLogo = computed(() => {
       class="h-8 px-2.5 rounded-lg flex items-center gap-1.5 transition-all"
       :class="isDark ? 'bg-d3 text-wt-sub hover:text-wt-main' : 'bg-l3 text-lt-aux'">
       <i class="ri-history-line text-[15px]" />
-      <span class="text-[14px]">历史</span>
+      <span class="text-[14px]">{{ t('translate.history') }}</span>
     </button>
     <!-- Model selector — logo inside the selector prefix -->
     <div class="flex items-center gap-1.5">
       <NSelect :value="store.selectedModelId" @update:value="v => store.selectedModelId = v"
         :options="modelOptionsWithLogo" size="small"
-        placeholder="选择模型" style="min-width:180px" />
+        :placeholder="t('translate.selectModel')" style="min-width:180px" />
     </div>
     <!-- Settings -->
     <button @click="store.showSettingsModal = true"

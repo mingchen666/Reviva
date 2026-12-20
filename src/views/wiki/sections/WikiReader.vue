@@ -1,4 +1,5 @@
 <script setup>
+import { resolvedLocale, t } from '@/i18n'
 import { computed, ref, useId, watch } from 'vue'
 import md from '@/utils/markdown'
 import { toFileUrl } from '@/utils/fileUrl'
@@ -64,12 +65,12 @@ const pageMetadata = computed(() => {
 })
 
 const pageTypeLabel = computed(() => ({
-  index: '索引', overview: '概览', summary: '摘要', concept: '概念', entity: '实体', question: '问题', comparison: '对比',
-})[pageMetadata.value?.type] || pageMetadata.value?.type || '知识页')
+  index: t('knowledge.wiki.sections.wiki-reader.index'), overview: t('knowledge.wiki.sections.wiki-reader.overview'), summary: t('knowledge.wiki.sections.wiki-reader.summary'), concept: t('knowledge.wiki.sections.wiki-reader.concepts'), entity: t('knowledge.wiki.sections.wiki-reader.entities'), question: t('knowledge.wiki.sections.wiki-reader.issue'), comparison: t('knowledge.wiki.sections.wiki-reader.comparisons'),
+})[pageMetadata.value?.type] || pageMetadata.value?.type || t('knowledge.wiki.sections.wiki-reader.knowledge-pages'))
 
 const pageStatusLabel = computed(() => ({
-  active: '正常', stale: '待更新', unsupported: '不支持', review_required: '待完善',
-})[pageMetadata.value?.status] || pageMetadata.value?.status || '未知')
+  active: t('knowledge.wiki.sections.wiki-reader.current'), stale: t('knowledge.wiki.sections.wiki-reader.needs-update'), unsupported: t('knowledge.wiki.sections.wiki-reader.unsupported'), review_required: t('knowledge.wiki.sections.wiki-reader.needs-completion'),
+})[pageMetadata.value?.status] || pageMetadata.value?.status || t('knowledge.wiki.sections.wiki-reader.unknown'))
 
 const pageStatusClasses = computed(() => {
   const status = pageMetadata.value?.status
@@ -81,7 +82,7 @@ const pageStatusClasses = computed(() => {
 function formatDate(value) {
   if (!value) return '-'
   try {
-    return new Date(value).toLocaleString()
+    return new Date(value).toLocaleString(resolvedLocale.value)
   } catch {
     return value
   }
@@ -166,7 +167,7 @@ function preprocessSourceRefs(markdown) {
     const clean = String(sourceId || '').trim()
     const label = clean.replace(/[\[\]\\`*_<>]/g, '\\$&')
     const encodedSourceId = encodeURIComponent(clean).replace(/\(/g, '%28').replace(/\)/g, '%29')
-    return clean ? `[来源：${label}](wiki-source:${encodedSourceId})` : match
+    return clean ? t('knowledge.wiki.sections.wiki-reader.source-value-wiki-source-value', { value1: (label), value2: (encodedSourceId) }) : match
   })
 }
 
@@ -232,7 +233,7 @@ function handleMarkdownClick(event) {
           {{ wiki?.name || 'LLM Wiki' }}
         </h1>
         <p v-if="wiki" class="text-[11.5px] truncate font-mono leading-tight mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          {{ wiki.id }} · 更新于 {{ formatDate(wiki.updated_at) }}
+          {{ wiki.id }} {{ $t('knowledge.wiki.sections.wiki-reader.updated') }} {{ formatDate(wiki.updated_at) }}
         </p>
       </div>
 
@@ -248,32 +249,32 @@ function handleMarkdownClick(event) {
         <button
           class="reader-btn reader-btn--ghost h-7 px-2.5 rounded-lg text-[13px] font-medium border"
           :class="isDark ? 'bg-transparent text-wt-sub border-bdr hover:bg-d2 hover:text-wt-main hover:border-d3' : 'bg-transparent text-lt-sub border-bdrF hover:bg-l3 hover:text-lt-main'"
-          title="知识库状态"
+          :title="$t('knowledge.wiki.sections.wiki-reader.knowledge-base-status')"
           @click="emit('open-status')">
           <i class="ri-dashboard-3-line text-[14.5px]" />
-          <span class="reader-btn__label">状态</span>
+          <span class="reader-btn__label">{{ $t('knowledge.wiki.sections.wiki-reader.status') }}</span>
         </button>
         <button
           class="reader-btn reader-btn--ghost h-7 px-2.5 rounded-lg text-[13px] font-medium border"
           :class="isDark ? 'bg-transparent text-agent-400 border-agent-400/30 hover:bg-agent-400/12 hover:border-agent-400/50' : 'bg-transparent text-agent-500 border-agent-400/25 hover:bg-agent-50 hover:border-agent-400/40'"
-          title="配置 WikiAgent"
+          :title="$t('knowledge.wiki.sections.wiki-reader.configure-wikiagent')"
           @click="emit('configure-agent')">
           <i class="ri-robot-2-line text-[14.5px]" />
-          <span class="reader-btn__label">Agent 配置</span>
+          <span class="reader-btn__label">{{ $t('knowledge.wiki.sections.wiki-reader.agent-settings') }}</span>
         </button>
         <button
           class="reader-btn reader-btn--primary h-7 px-2.5 rounded-lg text-[13px] font-semibold border"
           :class="isDark ? 'bg-brand-400/12 text-brand-400 border-brand-400/35 hover:bg-brand-400/20 hover:border-brand-400/55' : 'bg-brand-50 text-brand-600 border-brand-400/30 hover:bg-brand-100 hover:border-brand-400/45'"
-          title="添加来源"
+          :title="$t('knowledge.wiki.sections.wiki-reader.add-source')"
           @click="emit('add-source')">
           <i class="ri-file-add-line text-[14.5px]" />
-          <span class="reader-btn__label">添加来源</span>
+          <span class="reader-btn__label">{{ $t('knowledge.wiki.sections.wiki-reader.add-source') }}</span>
         </button>
       </div>
     </div>
 
-    <div v-if="wiki" class="reader-mode-switch" role="tablist" aria-label="阅读模式" @keydown="moveMode">
-      <button v-for="mode in [{ value: 'page', label: '知识页', icon: 'ri-file-text-line' }, { value: 'source', label: '来源摘录', icon: 'ri-file-search-line' }]" :id="`${modeId}-${mode.value}-tab`" :key="mode.value" :data-reader-mode="mode.value" type="button" role="tab" :aria-selected="readerMode === mode.value" :aria-controls="`${modeId}-${mode.value}-panel`" :tabindex="readerMode === mode.value ? 0 : -1" :class="{ active: readerMode === mode.value }" @click="emit('change-mode', mode.value)"><i :class="mode.icon" />{{ mode.label }}</button>
+    <div v-if="wiki" class="reader-mode-switch" role="tablist" :aria-label="$t('knowledge.wiki.sections.wiki-reader.reading-mode')" @keydown="moveMode">
+      <button v-for="mode in [{ value: 'page', label: t('knowledge.wiki.sections.wiki-reader.knowledge-pages'), icon: 'ri-file-text-line' }, { value: 'source', label: t('knowledge.wiki.sections.wiki-reader.source-excerpt'), icon: 'ri-file-search-line' }]" :id="`${modeId}-${mode.value}-tab`" :key="mode.value" :data-reader-mode="mode.value" type="button" role="tab" :aria-selected="readerMode === mode.value" :aria-controls="`${modeId}-${mode.value}-panel`" :tabindex="readerMode === mode.value ? 0 : -1" :class="{ active: readerMode === mode.value }" @click="emit('change-mode', mode.value)"><i :class="mode.icon" />{{ mode.label }}</button>
     </div>
 
     <div v-show="readerMode === 'page'" :id="`${modeId}-page-panel`" role="tabpanel" :aria-labelledby="wiki ? `${modeId}-page-tab` : undefined" class="reader-content-panel">
@@ -302,20 +303,20 @@ function handleMarkdownClick(event) {
                 <span class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ pageMetadata.title || page.path }}</span>
                 <span class="wiki-page-meta__chip" :class="isDark ? 'bg-white/5 text-wt-dim' : 'bg-l3 text-lt-aux'">{{ pageTypeLabel }}</span>
                 <span class="wiki-page-meta__chip" :class="pageStatusClasses">{{ pageStatusLabel }}</span>
-                <span class="text-[12px] ml-auto shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">更新于 {{ formatDate(pageMetadata.updatedAt) }}</span>
+                <span class="text-[12px] ml-auto shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-reader.updated-2') }} {{ formatDate(pageMetadata.updatedAt) }}</span>
               </div>
               <div class="flex items-center gap-4 flex-wrap mt-2 text-[12.5px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                <span><i class="ri-links-line mr-1" />{{ pageMetadata.sourceIds.length }} 个来源</span>
-                <span v-if="pageMetadata.verifiedAt"><i class="ri-shield-check-line mr-1" />已验证 {{ formatDate(pageMetadata.verifiedAt) }}</span>
-                <span v-else><i class="ri-shield-line mr-1" />尚未验证</span>
+                <span><i class="ri-links-line mr-1" />{{ pageMetadata.sourceIds.length }} {{ $t('knowledge.wiki.sections.wiki-reader.sources') }}</span>
+                <span v-if="pageMetadata.verifiedAt"><i class="ri-shield-check-line mr-1" />{{ $t('knowledge.wiki.sections.wiki-reader.verified') }} {{ formatDate(pageMetadata.verifiedAt) }}</span>
+                <span v-else><i class="ri-shield-line mr-1" />{{ $t('knowledge.wiki.sections.wiki-reader.not-verified') }}</span>
               </div>
               <details class="wiki-page-meta__details mt-2">
-                <summary :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">查看页面元数据</summary>
+                <summary :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-reader.view-page-metadata') }}</summary>
                 <div class="wiki-page-meta__grid mt-2" :class="isDark ? 'bg-black/10' : 'bg-l3/70'">
-                  <div><span>页面 ID</span><code>{{ pageMetadata.id || '-' }}</code></div>
+                  <div><span>{{ $t('knowledge.wiki.sections.wiki-reader.page-id') }}</span><code>{{ pageMetadata.id || '-' }}</code></div>
                   <div><span>Schema</span><code>v{{ pageMetadata.schemaVersion || '-' }}</code></div>
-                  <div><span>创建时间</span><code>{{ formatDate(pageMetadata.createdAt) }}</code></div>
-                  <div><span>来源 ID</span><span v-if="pageMetadata.sourceIds.length"><button v-for="sourceId in pageMetadata.sourceIds" :key="sourceId" class="source-ref-button" :aria-label="`查看来源摘录 ${sourceId}`" @click="emit('open-source-extract', { sourceId })">{{ sourceId }} <i class="ri-file-search-line" /></button></span><code v-else>无</code></div>
+                  <div><span>{{ $t('knowledge.wiki.sections.wiki-reader.created') }}</span><code>{{ formatDate(pageMetadata.createdAt) }}</code></div>
+                  <div><span>{{ $t('knowledge.wiki.sections.wiki-reader.source-id') }}</span><span v-if="pageMetadata.sourceIds.length"><button v-for="sourceId in pageMetadata.sourceIds" :key="sourceId" class="source-ref-button" :aria-label="t('knowledge.wiki.sections.wiki-reader.view-source-excerpt-value', { value1: (sourceId) })" @click="emit('open-source-extract', { sourceId })">{{ sourceId }} <i class="ri-file-search-line" /></button></span><code v-else>{{ $t('knowledge.wiki.sections.wiki-reader.none') }}</code></div>
                 </div>
               </details>
             </div>
@@ -338,28 +339,28 @@ function handleMarkdownClick(event) {
           </div>
           <div class="flex-1 min-w-0">
             <h1 class="text-[19px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              {{ wiki ? wiki.name : '准备建立本地 Wiki知识库' }}
+              {{ wiki ? wiki.name : t('knowledge.wiki.sections.wiki-reader.set-up-a-local-wiki-knowledge-base') }}
             </h1>
             <p class="text-[13px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-              从文档列表或笔记列表选择来源，Wiki 会记录引用，并让 WikiAgent 维护可阅读的 Markdown 知识页。
+              {{ $t('knowledge.wiki.sections.wiki-reader.select-sources-from-documents-or-notes-wiki-tracks-cit') }}
             </p>
           </div>
         </div>
 
         <div class="rounded-xl p-4 mb-5" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-          <div class="section-title mb-3" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">工作机制</div>
+          <div class="section-title mb-3" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-reader.how-it-works') }}</div>
           <div class="space-y-2.5">
             <div class="flex items-center gap-2.5 text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
               <i class="ri-file-add-line text-brand-400 text-[14px] shrink-0" />
-              <span>添加文档或笔记作为来源，系统自动解析、必要时 OCR</span>
+              <span>{{ $t('knowledge.wiki.sections.wiki-reader.add-documents-or-notes-as-sources-they-are-parsed-auto') }}</span>
             </div>
             <div class="flex items-center gap-2.5 text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
               <i class="ri-robot-2-line text-agent-400 text-[14px] shrink-0" />
-              <span>WikiAgent 依据已解析来源维护正式 Markdown 知识页</span>
+              <span>{{ $t('knowledge.wiki.sections.wiki-reader.wikiagent-maintains-canonical-markdown-knowledge-pages') }}</span>
             </div>
             <div class="flex items-center gap-2.5 text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
               <i class="ri-links-line text-emerald-400 text-[14px] shrink-0" />
-              <span>页面之间用 [[Wiki 链接]] 互联，点击即可跳转</span>
+              <span>{{ $t('knowledge.wiki.sections.wiki-reader.connect-pages-with-wiki-links-and-select-a-link-to-nav') }}</span>
             </div>
           </div>
         </div>
@@ -370,10 +371,10 @@ function handleMarkdownClick(event) {
           :class="isDark ? 'bg-brand-400/12 text-brand-400 border-brand-400/35 hover:bg-brand-400/20 hover:border-brand-400/55' : 'bg-brand-50 text-brand-600 border-brand-400/30 hover:bg-brand-100 hover:border-brand-400/45'"
           @click="emit('add-source')">
           <i class="ri-file-add-line text-[14px]" />
-          添加来源
+          {{ $t('knowledge.wiki.sections.wiki-reader.add-source') }}
         </button>
         <p v-else class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          <i class="ri-arrow-left-line text-[12px] mr-1" />先在左侧选择或创建一个 Wiki
+          <i class="ri-arrow-left-line text-[12px] mr-1" />{{ $t('knowledge.wiki.sections.wiki-reader.select-or-create-a-wiki-on-the-left-first') }}
         </p>
       </div>
     </div>

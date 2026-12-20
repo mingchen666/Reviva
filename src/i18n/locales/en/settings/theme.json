@@ -1,0 +1,207 @@
+{
+  "sections": {
+    "appearance": "Appearance",
+    "theme": "Interface theme",
+    "chooseTheme": "Choose a theme",
+    "colorMode": "Color mode",
+    "accentColor": "Accent color",
+    "fontDisplay": "Typography",
+    "fontDisplayHint": "Global scale and key text sizes (px)",
+    "fontScale": "Global scale",
+    "fontScaleDescription": "Scales inherited text and body content",
+    "customCss": "Custom CSS",
+    "cssEditor": "Custom CSS editor",
+    "preview": "Live preview",
+    "default": "Default"
+  },
+  "groups": {
+    "builtin": "Built-in themes",
+    "user": "Your themes"
+  },
+  "themes": {
+    "default": { "name": "Classic", "description": "Reviva's default theme" },
+    "clarity": { "name": "Fir", "description": "A calm, compact workspace" },
+    "serene": { "name": "Dusk Blossom", "description": "A soft, spacious reading view" },
+    "contrast": { "name": "Graphite", "description": "High readability with clear boundaries" },
+    "neon-protocol": { "name": "Neon Protocol", "description": "A crisp terminal look with dual accent glow" },
+    "vermilion-archive": { "name": "Vermilion Archive", "description": "Layered paper tones with vermilion accents" },
+    "amber-terminal": { "name": "Amber Terminal", "description": "A retro computer console" }
+  },
+  "modes": {
+    "dark": "Dark",
+    "light": "Light",
+    "system": "System",
+    "unsupported": "This theme does not support {mode} mode"
+  },
+  "accents": {
+    "theme": "Use theme color",
+    "custom": "Custom",
+    "brand": "Indigo",
+    "violet": "Violet",
+    "emerald": "Emerald",
+    "rose": "Rose",
+    "amber": "Amber",
+    "sky": "Sky blue",
+    "teal": "Teal",
+    "orange": "Orange",
+    "lime": "Lime",
+    "pink": "Pink"
+  },
+  "actions": {
+    "switchModeFailed": "Couldn't change the color mode",
+    "importFailed": "Couldn't import the theme",
+    "imported": "Imported and applied “{name}”",
+    "switchThemeFailed": "Couldn't change the theme",
+    "reloadFailed": "Couldn't reload themes",
+    "reloaded": "Themes reloaded",
+    "openDirectoryFailed": "Couldn't open the theme folder",
+    "deleteFailed": "Couldn't delete the theme",
+    "deleted": "Theme deleted",
+    "deleteTitle": "Delete this theme?",
+    "deleteMessage": "Delete “{name}”? The current interface will immediately return to the Classic theme.",
+    "deleteConfirm": "Delete theme",
+    "cancel": "Cancel",
+    "errorCount": "{count} user themes couldn't be loaded"
+  },
+  "fontScale": {
+    "small": "Compact",
+    "medium": "Standard",
+    "large": "Comfortable",
+    "reset": "Reset to default"
+  },
+  "fontMetrics": {
+    "fontPxDialog": { "label": "Dialog title", "description": "Modal and page titles, such as “Create a presentation” or “Import”" },
+    "fontPxTitle": { "label": "Section title", "description": "Section headings on settings pages" },
+    "fontPxContent": { "label": "Conversation", "description": "Chat messages and rendered Markdown" },
+    "fontPxBody": { "label": "Body text", "description": "Card names, option labels, and other primary text" },
+    "fontPxLabel": { "label": "Labels and buttons", "description": "Form labels, buttons, and menu options" },
+    "fontPxCaption": { "label": "Supporting text", "description": "Hints and descriptive text" }
+  },
+  "fontPreview": {
+    "dialogTitle": "Example dialog title",
+    "sectionTitle": "Example section title",
+    "conversation": "Example conversation text rendered as Markdown.",
+    "body": "Example body text at the selected size.",
+    "label": "Example label · button text",
+    "caption": "Example supporting text and description."
+  },
+  "customCss": {
+    "status": {
+      "previewing": "Previewing · rolls back in {seconds}s",
+      "unapplied": "Unapplied changes",
+      "applied": "Applied",
+      "unset": "Not set"
+    },
+    "errors": {
+      "apply": "Couldn't apply custom CSS",
+      "save": "Couldn't save custom CSS",
+      "restore": "Couldn't restore the previous custom CSS",
+      "reset": "Couldn't reset custom CSS"
+    },
+    "messages": {
+      "saved": "Custom CSS saved",
+      "restored": "Previous styles restored",
+      "resetComplete": "Current theme restored",
+      "busy": "Wait for the current CSS operation to finish"
+    },
+    "previewCountdown": "Rolls back in {seconds}s",
+    "saveStyle": "Save style",
+    "revertNow": "Revert now",
+    "limitHint": "1 MB max · 5-second preview after applying",
+    "reset": "Reset",
+    "apply": "Apply",
+    "placeholder": "/* Insert an example below, adjust a value, then select Apply */",
+    "resetDialog": {
+      "title": "Reset custom CSS?",
+      "message": "This clears all custom CSS and immediately restores the current theme's original styles.",
+      "confirm": "Reset styles",
+      "cancel": "Cancel"
+    },
+    "leaveDialog": {
+      "title": "Discard unapplied styles?",
+      "message": "Custom CSS has unapplied changes. Leaving will discard them.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    },
+    "reference": {
+      "title": "Custom CSS guide",
+      "summary": "Variables, examples, overrides, and limits",
+      "tabs": {
+        "start": "Quick start",
+        "vars": "Variables",
+        "advanced": "Advanced overrides",
+        "limits": "Limits and safety"
+      },
+      "start": {
+        "intro": "Enter CSS here to adjust the interface. No theme-development experience needed—change a few values and preview the result.",
+        "stepWrite": "Write CSS",
+        "stepApply": "Select Apply",
+        "stepPreview": "Preview for 5 seconds",
+        "stepKeep": "Select Save style",
+        "rollback": "If you don't like the result, do nothing and it will roll back after 5 seconds. You can also select Reset to clear custom CSS.",
+        "examples": "Try an example (select to insert it)",
+        "unchanged": "Themes and custom CSS don't override application status colors (success, warning, and error), file-type colors, code highlighting, or styles in content you create."
+      },
+      "examples": {
+        "radius": { "title": "Round the interface", "description": "Adjust cards, buttons, and dialogs with a few variables." },
+        "sidebar": { "title": "Add a sidebar divider", "description": "Add a subtle dashed divider to the left navigation." },
+        "code": { "title": "Outline code blocks", "description": "Give Markdown code blocks a clear boundary." }
+      },
+      "variables": {
+        "background": "Background",
+        "text": "Text",
+        "border": "Borders",
+        "brand": "Brand color",
+        "secondary": "Secondary accent",
+        "radius": "Corners",
+        "shadow": "Shadows",
+        "motion": "Motion",
+        "hintBefore": "Select a variable to insert",
+        "hintBetween": "at the cursor. For transparency, use its",
+        "hintAfterRgb": "variant, such as",
+        "hintBeforeRgba": "with",
+        "hintEnd": ".",
+        "insert": "Insert var({variable})",
+        "accentHint": "Accent color changes interactive elements such as buttons and links. It doesn't change the background, corners, borders, shadows, or motion variables above."
+      },
+      "advanced": {
+        "loadingOrderTitle": "Load order",
+        "loadingOrder": "Classic theme styles → built-in theme overrides (for non-Classic themes only) → custom CSS. Custom CSS loads last and can override earlier styles.",
+        "scopeTitle": "Selector scope",
+        "scopeBefore": "Start selectors with a theme-specific class such as",
+        "scopeMiddle": "to keep overrides from affecting other themes. Internal component classes may change between releases;",
+        "scopeAfter": "variables are the stable interface.",
+        "componentTitle": "Override UI components",
+        "componentBefore": "Some shared component variables use",
+        "componentMiddle": ". If a regular selector isn't enough, use the full root selector with",
+        "componentEnd": ":",
+        "importantHintBefore": "Use this only when a regular selector doesn't work. Avoid a global",
+        "importantHintAfter": "override.",
+        "supportedTitle": "Built-in override coverage",
+        "supported": "Built-in overrides cover the app shell, shared forms and dialogs, and main views including Workchat, Settings, Docs, Wiki, and Notes. Page classes are advanced hooks and may change between releases. If an override stops working after an update, check the affected element's class."
+      },
+      "limits": {
+        "syntaxTitle": "Syntax and size",
+        "maxSize": "1 MB maximum",
+        "cssOnly": "CSS only",
+        "noImportBefore": "The",
+        "noImportAfter": "at-rule is not supported.",
+        "noRemote": "Script URLs and remote resources are not allowed",
+        "noRelative": "Relative images and fonts in theme folders aren't resolved",
+        "filesTitle": "Files",
+        "savedFile": "Confirmed styles; kept after restart",
+        "pendingFile": "Preview only; not loaded after restart",
+        "recoveryTitle": "Emergency recovery",
+        "resetRecovery": "Select Reset",
+        "themeRecovery": "Switch back to Classic",
+        "warningTitle": "Important",
+        "warningBefore": "Preview rollback and emergency recovery don't restrict CSS selectors or properties. Selectors like",
+        "warningAfterApp": ",",
+        "warningAfterHtml": ",",
+        "warningAfterBody": ", a global",
+        "warningAfterStar": ", or",
+        "warningAfterDisplay": "can still change or hide the entire interface."
+      }
+    }
+  }
+}

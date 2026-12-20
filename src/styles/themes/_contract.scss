@@ -69,6 +69,8 @@
   --brand: var(--ui-brand-500);
   --brand-hover: var(--ui-brand-600);
   --brand-rgb: var(--ui-brand-500-rgb);
+  --ui-on-accent: #ffffff;
+  --ui-on-accent-rgb: 255, 255, 255;
   --agent-color: var(--ui-agent-500);
   --output-color: var(--ui-output-500);
   --success: #22c55e;
@@ -105,7 +107,12 @@
   --ui-motion-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Existing components consume these names while the UI migrates gradually. */
+/*
+ * Existing components consume these names while the UI migrates gradually.
+ * Content teleported to body can sit inside a bare `.theme-light` or
+ * `.theme-dark` wrapper, so this block may only alias variables. A literal
+ * colour here would reset the active theme's value inside dialogs and menus.
+ */
 .theme-light,
 .theme-dark {
   --bg-l0: var(--ui-bg-0);
@@ -134,10 +141,55 @@
   --ui-control-bg: rgba(var(--ui-text-main-rgb), 0.04);
   --ui-control-bg-strong: var(--ui-bg-2);
   --ui-popover-bg: var(--ui-bg-2);
-  --ui-on-accent: #ffffff;
-  --ui-on-accent-rgb: 255, 255, 255;
   --ui-scrollbar: rgba(var(--ui-text-main-rgb), 0.24);
   --ui-scrollbar-hover: rgba(var(--ui-text-main-rgb), 0.38);
+}
+
+/*
+ * Accent pairs. Fill and label, accent text, selected surface and focus ring.
+ * Themes may override any of them; a user accent overrides all of them from
+ * the generated `#reviva-accent` stylesheet.
+ */
+:root,
+.theme-light,
+.theme-dark {
+  --ui-accent: var(--ui-brand-500);
+  --ui-accent-hover: var(--ui-brand-600);
+  --ui-accent-pressed: var(--ui-brand-600);
+  --ui-accent-soft: rgba(var(--ui-brand-500-rgb), 0.1);
+  --ui-accent-soft-strong: rgba(var(--ui-brand-500-rgb), 0.16);
+  --ui-accent-soft-border: rgba(var(--ui-brand-500-rgb), 0.38);
+}
+
+:root,
+.theme-light {
+  --ui-accent-text: var(--ui-brand-600);
+  --ui-accent-soft-text: var(--ui-brand-600);
+  --ui-focus-ring: var(--ui-brand-600);
+}
+
+.theme-dark {
+  --ui-accent-text: var(--ui-brand-400);
+  --ui-accent-soft-text: var(--ui-brand-400);
+  --ui-focus-ring: var(--ui-brand-400);
+}
+
+/* Horizontal application chrome. Resolve against the active theme, not root colors. */
+:root,
+.theme-light,
+.theme-dark {
+  --ui-nav-bg: var(--ui-bg-1);
+  --ui-nav-bg: color-mix(in srgb, var(--ui-bg-1) 94%, var(--ui-text-main) 6%);
+  --ui-nav-border: var(--ui-border-panel);
+  --ui-nav-border: color-mix(in srgb, var(--ui-border-panel) 80%, var(--ui-text-main) 20%);
+  --ui-nav-active-bg: var(--ui-bg-2);
+  --ui-nav-active-border: var(--ui-border-card);
+  --ui-nav-active-border: color-mix(in srgb, var(--ui-border-card) 80%, var(--ui-text-main) 20%);
+}
+
+.theme-dark {
+  --ui-nav-active-bg: var(--ui-bg-3);
+  --ui-nav-active-bg: color-mix(in srgb, var(--ui-bg-3) 88%, var(--ui-text-main) 12%);
 }
 
 /* Bridge existing utility classes only when a non-default theme is active. */

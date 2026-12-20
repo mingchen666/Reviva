@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAgentsStore } from '@/stores/agents'
 import { useSettingsStore } from '@/stores/settings'
 import IconPicker from '@/components/IconPicker.vue'
@@ -13,6 +14,7 @@ const props = defineProps({
 const emit = defineEmits(['cancel', 'save'])
 const store = useAgentsStore()
 const ss = useSettingsStore()
+const { t, locale } = useI18n()
 
 const toolSearch = ref('')
 const skillSearch = ref('')
@@ -77,12 +79,12 @@ const unavailableReviewerModelName = computed(() =>
 
 const legacyModelWarning = computed(() => {
   if (!props.editAgent.model || parseModelRef(props.editAgent.model).scoped) return ''
-  return selectedModelInfo.value ? '旧配置仅保存了模型名，保存时建议重新选择一次以绑定服务商。' : ''
+  return selectedModelInfo.value ? t('capabilities.agents.editor.legacyModel') : ''
 })
 
 const reviewerModelWarning = computed(() => {
   if (!props.editAgent.reviewerModel || parseModelRef(props.editAgent.reviewerModel).scoped) return ''
-  return selectedReviewerModelInfo.value ? '旧配置仅保存了模型名，保存时建议重新选择一次以绑定服务商。' : ''
+  return selectedReviewerModelInfo.value ? t('capabilities.agents.editor.legacyModel') : ''
 })
 
 // Only agents whose sub-agents require visual review (e.g. PPT generator) show
@@ -155,15 +157,15 @@ const agentIconOptions = [
 ]
 
 const colorOptions = ['#6C8AFF', '#A78BFA', '#4ADE80', '#FACC15', '#F87171', '#3B82F6', '#EC4899', '#8B5CF6', '#38BDF8', '#F472B6', '#FB923C', '#14B8A6']
-const permList = [
-  { key: 'fileRead', label: '文件读取', icon: 'ri-eye-line', desc: '读取授权目录内的文件内容' },
-  { key: 'fileWrite', label: '文件写入', icon: 'ri-edit-line', desc: '在授权目录内创建或修改文件' },
-  { key: 'fileDelete', label: '文件删除', icon: 'ri-delete-bin-line', desc: '删除授权目录内 outputs/ 下的文件' },
-  { key: 'fileRename', label: '文件重命名', icon: 'ri-price-tag-3-line', desc: '在授权目录内重命名文件' },
-  { key: 'noteRead', label: '笔记读取', icon: 'ri-sticky-note-line', desc: '读取 Reviva 笔记和笔记目录' },
-  { key: 'noteWrite', label: '笔记写入', icon: 'ri-sticky-note-add-line', desc: '创建、更新、移动笔记或将笔记移入回收站' },
-  { key: 'execCommand', label: '执行命令', icon: 'ri-terminal-box-line', desc: '在沙盒环境中执行 shell 命令' },
-]
+const permList = computed(() => [
+  { key: 'fileRead', label: t('capabilities.agents.editor.permissionsList.fileRead'), icon: 'ri-eye-line', desc: t('capabilities.agents.editor.permissionsList.fileReadDesc') },
+  { key: 'fileWrite', label: t('capabilities.agents.editor.permissionsList.fileWrite'), icon: 'ri-edit-line', desc: t('capabilities.agents.editor.permissionsList.fileWriteDesc') },
+  { key: 'fileDelete', label: t('capabilities.agents.editor.permissionsList.fileDelete'), icon: 'ri-delete-bin-line', desc: t('capabilities.agents.editor.permissionsList.fileDeleteDesc') },
+  { key: 'fileRename', label: t('capabilities.agents.editor.permissionsList.fileRename'), icon: 'ri-price-tag-3-line', desc: t('capabilities.agents.editor.permissionsList.fileRenameDesc') },
+  { key: 'noteRead', label: t('capabilities.agents.editor.permissionsList.noteRead'), icon: 'ri-sticky-note-line', desc: t('capabilities.agents.editor.permissionsList.noteReadDesc') },
+  { key: 'noteWrite', label: t('capabilities.agents.editor.permissionsList.noteWrite'), icon: 'ri-sticky-note-add-line', desc: t('capabilities.agents.editor.permissionsList.noteWriteDesc') },
+  { key: 'execCommand', label: t('capabilities.agents.editor.permissionsList.execCommand'), icon: 'ri-terminal-box-line', desc: t('capabilities.agents.editor.permissionsList.execCommandDesc') },
+])
 
 const permToolMap = { file_read: 'fileRead', file_write: 'fileWrite', office_write: 'fileWrite', pptx_export_local: 'fileWrite', file_rename: 'fileRename', file_list: 'fileRead', file_delete: 'fileDelete', note_tool: ['noteRead', 'noteWrite'], exec_command: 'execCommand', 'ffmpeg:*': 'fileRead', 'pandoc:*': 'fileRead', 'manim:*': 'fileRead' }
 const isBuiltinAgent = computed(() => props.editAgent?.builtin === true || props.editAgent?.builtin === 1)
@@ -277,7 +279,7 @@ function sanitizeEnglishName() {
     try {
       const excludeId = props.editAgent.id || ''
       const isUnique = await window.electronAPI.db.agents.isEnglishNameUnique(val, excludeId)
-      englishNameError.value = isUnique ? '' : `"${val}" 已被其他智能体使用`
+      englishNameError.value = isUnique ? '' : t('capabilities.agents.editor.englishNameTaken', { name: val })
     } catch { englishNameError.value = '' }
   }, 400)
 }
@@ -300,10 +302,10 @@ function toggleSubAgentEnabled() {
 
         <!-- Header -->
         <div class="px-5 py-3 flex justify-between items-center shrink-0"
-          :class="isDark ? 'border-b border-d4 bg-d4/30' : 'border-b border-bdrL bg-l4/30'">
+          :class="[isDark ? 'border-b border-d4 bg-d4/30' : 'border-b border-bdrL bg-l4/30', locale === 'en' ? 'agent-editor-header--english' : '']">
           <div class="flex items-center gap-2">
             <i class="ri-sparkling-2-line text-agent-400 text-[14px]" />
-            <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ editAgent.name ? '编辑 · ' + editAgent.name : '新建智能体' }}</span>
+            <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ editAgent.name ? t('capabilities.agents.editor.edit', { name: editAgent.name }) : t('capabilities.agents.editor.create') }}</span>
           </div>
           <button @click="emit('cancel')" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">
             <i class="ri-close-line text-[20px]" />
@@ -317,26 +319,26 @@ function toggleSubAgentEnabled() {
             <!-- Basic Info -->
             <div class="rounded-xl p-3" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
               <div class="flex items-center justify-between gap-3 mb-4">
-                <div class="flex items-center gap-2"><i class="ri-profile-line text-agent-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">基础信息</span></div>
-                <span v-if="isBuiltinAgent" class="ctx-pill text-[9px]" :class="isDark ? 'bg-blue-400/10 text-blue-400 border border-blue-400/20' : 'bg-blue-50 text-blue-600 border border-blue-100'"><i class="ri-lock-line text-[8px]" /> 系统内置</span>
+                <div class="flex items-center gap-2"><i class="ri-profile-line text-agent-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.basic') }}</span></div>
+                <span v-if="isBuiltinAgent" class="ctx-pill text-[9px]" :class="isDark ? 'bg-blue-400/10 text-blue-400 border border-blue-400/20' : 'bg-blue-50 text-blue-600 border border-blue-100'"><i class="ri-lock-line text-[8px]" /> {{ t('capabilities.agents.editor.systemBuiltin') }}</span>
               </div>
               <div class="space-y-3">
                 <div>
-                  <label class="block text-[11px] font-medium mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">名称 <span class="text-red-400">*</span></label>
-                  <input v-model="editAgent.name" type="text" placeholder="输入智能体名称，用于展示" :readonly="isBuiltinAgent" class="w-full h-9 px-3 rounded-lg text-[12px] outline-none transition-colors" :class="[isBuiltinAgent ? 'cursor-not-allowed opacity-75' : '', isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400']">
+                  <label class="block text-[11px] font-medium mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.name') }} <span class="text-red-400">*</span></label>
+                  <input v-model="editAgent.name" type="text" :placeholder="t('capabilities.agents.editor.namePlaceholder')" :readonly="isBuiltinAgent" class="w-full h-9 px-3 rounded-lg text-[12px] outline-none transition-colors" :class="[isBuiltinAgent ? 'cursor-not-allowed opacity-75' : '', isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400']">
                 </div>
                 <div>
-                  <label class="block text-[11px] font-medium mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">英文名称 <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" class="font-normal">(用于隔离目录，全局唯一，禁止包含空格)</span></label>
-                  <input v-model="editAgent.englishName" type="text" placeholder="如: study-assistant" :readonly="isBuiltinAgent" class="w-full h-9 px-3 rounded-lg text-[12px] outline-none transition-colors" :class="[englishNameError ? 'border-red-400/60' : '', isBuiltinAgent ? 'cursor-not-allowed opacity-75' : '', isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400']" @input="sanitizeEnglishName">
+                  <label class="block text-[11px] font-medium mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.englishName') }} <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" class="font-normal">{{ t('capabilities.agents.editor.englishNameHint') }}</span></label>
+                  <input v-model="editAgent.englishName" type="text" :placeholder="t('capabilities.agents.editor.englishNamePlaceholder')" :readonly="isBuiltinAgent" class="w-full h-9 px-3 rounded-lg text-[12px] outline-none transition-colors" :class="[englishNameError ? 'border-red-400/60' : '', isBuiltinAgent ? 'cursor-not-allowed opacity-75' : '', isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400']" @input="sanitizeEnglishName">
                   <div v-if="englishNameError" class="text-[10px] mt-1 text-red-400">{{ englishNameError }}</div>
                 </div>
                 <div>
-                  <label class="block text-[11px] font-medium mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">描述</label>
-                  <textarea v-model="editAgent.desc" rows="2" placeholder="简单描述智能体功能..." :readonly="isBuiltinAgent" class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none transition-colors" :class="[isBuiltinAgent ? 'cursor-not-allowed opacity-75' : '', isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400']"></textarea>
+                  <label class="block text-[11px] font-medium mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.description') }}</label>
+                  <textarea v-model="editAgent.desc" rows="2" :placeholder="t('capabilities.agents.editor.descriptionPlaceholder')" :readonly="isBuiltinAgent" class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none transition-colors" :class="[isBuiltinAgent ? 'cursor-not-allowed opacity-75' : '', isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400']"></textarea>
                 </div>
                 <div class="flex gap-6">
                   <div class="w-[330px]">
-                    <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">图标</label>
+                    <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.icon') }}</label>
                     <div
                       v-if="isBuiltinAgent"
                       class="h-9 px-3 rounded-lg flex items-center gap-2 cursor-not-allowed opacity-75"
@@ -351,7 +353,7 @@ function toggleSubAgentEnabled() {
                       :icons="agentIconOptions" />
                   </div>
                   <div>
-                    <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">颜色</label>
+                    <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.color') }}</label>
                     <div class="flex items-center gap-1.5">
                       <button v-for="c in colorOptions" :key="c" @click="!isBuiltinAgent && (editAgent.color = c)" :disabled="isBuiltinAgent" class="w-6 h-6 rounded-full transition-all disabled:cursor-not-allowed disabled:opacity-70" :class="editAgent.color === c ? 'ring-2 ring-offset-2 scale-110' : ''" :style="'background-color:' + c + ';' + (editAgent.color === c ? (isDark ? '--tw-ring-offset-color:#252530;--tw-ring-color:rgba(255,255,255,0.4)' : '--tw-ring-offset-color:#f5f4f3;--tw-ring-color:rgba(255,255,255,0.8)') : '')" />
                       <label class="relative" :class="isBuiltinAgent ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'">
@@ -369,37 +371,37 @@ function toggleSubAgentEnabled() {
 
             <!-- System Prompt -->
             <div class="rounded-xl p-3" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-              <div class="flex items-center gap-2 mb-2"><i class="ri-double-quotes-l text-agent-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">系统提示词</span></div>
-              <textarea v-model="editAgent.prompt" rows="4" placeholder="定义智能体的行为逻辑、人设和工作流程..." class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-y transition-colors leading-relaxed font-mono" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400'"></textarea>
+              <div class="flex items-center gap-2 mb-2"><i class="ri-double-quotes-l text-agent-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.prompt') }}</span></div>
+              <textarea v-model="editAgent.prompt" rows="4" :placeholder="t('capabilities.agents.editor.promptPlaceholder')" class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-y transition-colors leading-relaxed font-mono" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400'"></textarea>
             </div>
 
             <!-- Runtime limits -->
             <div class="rounded-xl p-3" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-              <div class="flex items-center gap-2 mb-3"><i class="ri-timer-line text-agent-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">运行限制</span></div>
+              <div class="flex items-center gap-2 mb-3"><i class="ri-timer-line text-agent-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.runtime') }}</span></div>
               <div class="flex items-center gap-3">
                 <div class="flex items-center gap-1.5">
                   <i class="ri-repeat-line text-[11px]" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-                  <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">最大迭代次数</label>
+                  <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.maxIterations') }}</label>
                 </div>
                 <input v-model.number="editAgent.maxIter" type="number" min="0" max="200" class="w-16 h-7 px-2 rounded-md text-[12px] text-center outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub focus:border-agent-400'">
-                <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">0 = 不限制</span>
+                <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.unlimited') }}</span>
               </div>
               <div class="mt-2.5 pt-2.5 space-y-2" :class="isDark ? 'border-t border-d4' : 'border-t border-bdrF'">
                 <div class="flex items-center gap-3">
                   <div class="flex items-center gap-1.5">
                     <i class="ri-tools-line text-[11px]" :class="isDark ? 'text-amber-400' : 'text-amber-600'" />
-                    <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">工具调用上限</label>
+                    <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.toolCallLimit') }}</label>
                   </div>
                   <input v-model.number="editAgent.toolCallLimit" type="number" min="0" max="200" class="w-16 h-7 px-2 rounded-md text-[12px] text-center outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub focus:border-agent-400'">
-                  <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">0 = 不限制</span>
+                  <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.unlimited') }}</span>
                 </div>
                 <div class="flex items-center gap-3">
                   <div class="flex items-center gap-1.5">
                     <i class="ri-robot-2-line text-[11px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-                    <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型调用上限</label>
+                    <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.modelCallLimit') }}</label>
                   </div>
                   <input v-model.number="editAgent.modelCallLimit" type="number" min="0" max="200" class="w-16 h-7 px-2 rounded-md text-[12px] text-center outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub focus:border-agent-400'">
-                  <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">0 = 不限制</span>
+                  <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.unlimited') }}</span>
                 </div>
               </div>
             </div>
@@ -407,15 +409,15 @@ function toggleSubAgentEnabled() {
             <!-- Model Config -->
             <div class="rounded-xl p-3" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
               <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center gap-2"><i class="ri-robot-2-line text-brand-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型配置</span></div>
+                <div class="flex items-center gap-2"><i class="ri-robot-2-line text-brand-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.modelConfig') }}</span></div>
                 <button @click="editAgent.showAdvanced = !editAgent.showAdvanced" class="text-[10px] font-medium flex items-center gap-1 transition-colors" :class="isDark ? 'text-wt-aux hover:text-brand-400' : 'text-lt-aux hover:text-brand-500'">
                   <i :class="editAgent.showAdvanced ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" class="text-[12px]" />
-                  {{ editAgent.showAdvanced ? '收起高级参数' : '展开高级参数' }}
+                  {{ editAgent.showAdvanced ? t('capabilities.agents.editor.advancedHide') : t('capabilities.agents.editor.advancedShow') }}
                 </button>
               </div>
               <!-- Model select -->
               <div class="mb-3 relative">
-                <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">LLM 模型 <span class="text-[9px] font-normal" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">留空则使用全局默认</span></label>
+                <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.model') }} <span class="text-[9px] font-normal" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.globalDefaultHint') }}</span></label>
                 <button @click="showModelPicker = !showModelPicker" data-model-trigger class="w-full h-9 px-3 rounded-lg flex items-center gap-2 text-[12px] transition-colors cursor-pointer"
                   :class="[isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-brand-400/30' : 'bg-l2 border border-bdrF text-lt-sub hover:border-brand-400', showModelPicker ? (isDark ? 'border-brand-400/40' : 'border-brand-400') : '']">
                   <i v-if="!editAgent.model" class="ri-robot-2-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
@@ -427,10 +429,10 @@ function toggleSubAgentEnabled() {
                   </template>
                   <template v-else-if="unavailableModelName">
                     <span class="font-medium">{{ unavailableModelName }}</span>
-                    <span class="ctx-pill shrink-0 text-[9px]" :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/15' : 'bg-amber-50 text-amber-600 border border-amber-100'">不可用</span>
+                    <span class="ctx-pill shrink-0 text-[9px]" :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/15' : 'bg-amber-50 text-amber-600 border border-amber-100'">{{ t('capabilities.agents.editor.unavailable') }}</span>
                   </template>
                   <template v-if="!editAgent.model">
-                    <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">全局默认模型</span>
+                    <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.globalDefault') }}</span>
                   </template>
                   <i class="ri-arrow-down-s-line text-[12px] ml-auto" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
                 </button>
@@ -441,11 +443,11 @@ function toggleSubAgentEnabled() {
                     class="w-full flex items-center gap-2.5 px-3 py-2 text-[12px] transition-colors"
                     :class="!editAgent.model ? (isDark ? 'bg-brand-400/8 text-brand-400' : 'bg-brand-50 text-brand-500') : (isDark ? 'text-wt-aux hover:bg-white/5' : 'text-lt-aux hover:bg-l4')">
                     <i class="ri-robot-2-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                    <span>全局默认模型</span>
+                    <span>{{ t('capabilities.agents.editor.globalDefault') }}</span>
                     <i v-if="!editAgent.model" class="ri-check-line text-[12px] ml-auto text-brand-400" />
                   </button>
                   <div v-if="!hasSelectableModels" class="px-3 py-3 text-[11px] leading-relaxed" :class="isDark ? 'text-wt-dim border-t border-d4' : 'text-lt-aux border-t border-bdrF'">
-                    无可用模型。请先在设置中启用并配置服务商，同时确保模型已启用。
+                    {{ t('capabilities.agents.editor.noModels') }}
                   </div>
                   <template v-for="g in modelOptions" :key="g.group">
                     <div class="text-[10px] font-bold uppercase tracking-wider px-3 py-1.5" :class="isDark ? 'text-wt-dim border-t border-d4' : 'text-lt-aux border-t border-bdrF'">{{ g.group }}</div>
@@ -464,13 +466,13 @@ function toggleSubAgentEnabled() {
               <div v-if="needsReviewerModel" class="mb-3 flex items-center justify-between py-1.5">
                 <div class="flex items-center gap-1.5">
                   <i class="ri-merge-cells-horizontal text-[12px]" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-                  <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">审查模型与执行模型相同</label>
+                  <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.sameReviewer') }}</label>
                 </div>
                 <div class="toggle shrink-0" :class="editAgent.useSameModel ? 'on' : (isDark ? 'off' : 'light-off')" @click="editAgent.useSameModel = !editAgent.useSameModel" />
               </div>
               <!-- Reviewer model select -->
               <div v-if="needsReviewerModel && !editAgent.useSameModel" class="mb-3 relative">
-                <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">审查模型（视觉） <span class="text-[9px] font-normal" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">建议选择带视觉能力的模型</span></label>
+                <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.reviewerModel') }} <span class="text-[9px] font-normal" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.visualModelHint') }}</span></label>
                 <button @click="showReviewerModelPicker = !showReviewerModelPicker" data-reviewer-trigger class="w-full h-9 px-3 rounded-lg flex items-center gap-2 text-[12px] transition-colors cursor-pointer"
                   :class="[isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-brand-400/30' : 'bg-l2 border border-bdrF text-lt-sub hover:border-brand-400', showReviewerModelPicker ? (isDark ? 'border-brand-400/40' : 'border-brand-400') : '']">
                   <i v-if="!editAgent.reviewerModel" class="ri-eye-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
@@ -482,10 +484,10 @@ function toggleSubAgentEnabled() {
                   </template>
                   <template v-else-if="unavailableReviewerModelName">
                     <span class="font-medium">{{ unavailableReviewerModelName }}</span>
-                    <span class="ctx-pill shrink-0 text-[9px]" :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/15' : 'bg-amber-50 text-amber-600 border border-amber-100'">不可用</span>
+                    <span class="ctx-pill shrink-0 text-[9px]" :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/15' : 'bg-amber-50 text-amber-600 border border-amber-100'">{{ t('capabilities.agents.editor.unavailable') }}</span>
                   </template>
                   <template v-if="!editAgent.reviewerModel">
-                    <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">纯代码审查（无视觉模型）</span>
+                    <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.codeReviewModel') }}{{ t('capabilities.agents.detailLabels.noVisionModelSuffix') }}</span>
                   </template>
                   <i class="ri-arrow-down-s-line text-[12px] ml-auto" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
                 </button>
@@ -496,11 +498,11 @@ function toggleSubAgentEnabled() {
                     class="w-full flex items-center gap-2.5 px-3 py-2 text-[12px] transition-colors"
                     :class="!editAgent.reviewerModel ? (isDark ? 'bg-brand-400/8 text-brand-400' : 'bg-brand-50 text-brand-500') : (isDark ? 'text-wt-aux hover:bg-white/5' : 'text-lt-aux hover:bg-l4')">
                     <i class="ri-code-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                    <span>纯代码审查</span>
+                    <span>{{ t('capabilities.agents.editor.codeReviewModel') }}</span>
                     <i v-if="!editAgent.reviewerModel" class="ri-check-line text-[12px] ml-auto text-brand-400" />
                   </button>
                   <div v-if="!hasSelectableReviewerModels" class="px-3 py-3 text-[11px] leading-relaxed" :class="isDark ? 'text-wt-dim border-t border-d4' : 'text-lt-aux border-t border-bdrF'">
-                    无可用审查模型。请先在设置中启用并配置服务商。
+                    {{ t('capabilities.agents.editor.noReviewerModels') }}
                   </div>
                   <template v-for="g in reviewerModelOptions" :key="g.group">
                     <div class="text-[10px] font-bold uppercase tracking-wider px-3 py-1.5" :class="isDark ? 'text-wt-dim border-t border-d4' : 'text-lt-aux border-t border-bdrF'">{{ g.group }}</div>
@@ -520,24 +522,24 @@ function toggleSubAgentEnabled() {
               <div v-if="needsReviewerModel && !editAgent.useSameModel && !editAgent.reviewerModel" class="rounded-md px-3 py-1.5 mb-3" :class="isDark ? 'bg-d0' : 'bg-l2'">
                 <div class="flex items-start gap-1.5">
                   <i class="ri-information-line text-[10px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                  <p class="text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">未配置审查模型时，视觉审查子 Agent 将降级为纯代码审查模式（基于 HTML/CSS 代码分析布局和配色）。</p>
+                  <p class="text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.reviewerFallback') }}</p>
                 </div>
               </div>
               <!-- Temperature -->
               <div class="mb-3">
                 <div class="flex items-center justify-between mb-1.5">
-                  <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">温度 (Temperature)</label>
+                  <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.temperature') }}</label>
                   <span class="text-[11px] font-mono" :class="isDark ? 'text-brand-400' : 'text-brand-500'">{{ editAgent.temperature }}</span>
                 </div>
                 <input v-model.number="editAgent.temperature" type="range" min="0" max="2" step="0.1" class="w-full h-1.5 rounded-full appearance-none cursor-pointer" :class="isDark ? 'bg-d4 accent-brand-400' : 'bg-l4 accent-brand-500'">
                 <div class="flex justify-between mt-0.5">
-                  <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">精确</span>
-                  <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">创意</span>
+                  <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.precise') }}</span>
+                  <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.creative') }}</span>
                </div>
              </div>
              <!-- Advanced params -->
               <div v-show="editAgent.showAdvanced" class="space-y-3 pt-3" :class="isDark ? 'border-t border-d4' : 'border-t border-bdrF'">
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-2 gap-3" :class="locale === 'en' ? 'agent-parameter-grid--english' : ''">
                   <div>
                     <div class="flex items-center justify-between mb-1.5">
                       <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">Top P</label>
@@ -546,21 +548,21 @@ function toggleSubAgentEnabled() {
                     <input v-model.number="editAgent.topP" type="range" min="0" max="1" step="0.05" class="w-full h-1.5 rounded-full appearance-none cursor-pointer" :class="isDark ? 'bg-d4 accent-brand-400' : 'bg-l4 accent-brand-500'">
                   </div>
                   <div>
-                    <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">最大输出 Tokens</label>
+                    <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('common.maxTokens') }}</label>
                     <input v-model.number="editAgent.maxTokens" type="number" min="256" max="128000" step="256" class="w-full h-8 px-2.5 rounded-lg text-[12px] outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/40' : 'bg-l2 border border-bdrF text-lt-sub focus:border-brand-400'">
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-2 gap-3" :class="locale === 'en' ? 'agent-parameter-grid--english' : ''">
                   <div>
                     <div class="flex items-center justify-between mb-1.5">
-                      <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">存在惩罚</label>
+                      <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('common.presencePenalty') }}</label>
                       <span class="text-[11px] font-mono" :class="isDark ? 'text-brand-400' : 'text-brand-500'">{{ editAgent.presencePenalty }}</span>
                     </div>
                     <input v-model.number="editAgent.presencePenalty" type="range" min="-2" max="2" step="0.1" class="w-full h-1.5 rounded-full appearance-none cursor-pointer" :class="isDark ? 'bg-d4 accent-brand-400' : 'bg-l4 accent-brand-500'">
                   </div>
                   <div>
                     <div class="flex items-center justify-between mb-1.5">
-                      <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">频率惩罚</label>
+                      <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('common.frequencyPenalty') }}</label>
                       <span class="text-[11px] font-mono" :class="isDark ? 'text-brand-400' : 'text-brand-500'">{{ editAgent.frequencyPenalty }}</span>
                     </div>
                     <input v-model.number="editAgent.frequencyPenalty" type="range" min="-2" max="2" step="0.1" class="w-full h-1.5 rounded-full appearance-none cursor-pointer" :class="isDark ? 'bg-d4 accent-brand-400' : 'bg-l4 accent-brand-500'">
@@ -569,7 +571,7 @@ function toggleSubAgentEnabled() {
                 <div class="rounded-md px-3 py-2" :class="isDark ? 'bg-d0' : 'bg-l2'">
                   <div class="flex items-start gap-2">
                     <i class="ri-information-line text-[12px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                    <p class="text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"><b>温度</b>越低输出越确定，越高越多样。<b>Top P</b> 控制候选词范围。<b>存在惩罚</b>鼓励引入新话题，<b>频率惩罚</b>降低重复用词。</p>
+                    <p class="text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.parameterHelp') }}</p>
                   </div>
                 </div>
               </div>
@@ -577,11 +579,11 @@ function toggleSubAgentEnabled() {
 
             <!-- Permissions -->
             <div class="rounded-xl p-3" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-              <div class="flex items-center gap-2 mb-3"><i class="ri-shield-check-line text-emerald-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">权限与能力</span></div>
+              <div class="flex items-center gap-2 mb-3"><i class="ri-shield-check-line text-emerald-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.permissions') }}</span></div>
               <div class="rounded-md px-3 py-2 mb-3" :class="isDark ? 'bg-d0' : 'bg-l2'">
                 <div class="flex items-center gap-2">
                   <i class="ri-information-line text-[12px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                  <p class="text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">启用对应工具时将自动开启所需权限</p>
+                  <p class="text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.toolPermissionsAuto') }}</p>
                 </div>
               </div>
               <div class="space-y-1">
@@ -598,31 +600,31 @@ function toggleSubAgentEnabled() {
             <!-- Tools -->
             <div class="rounded-xl p-3" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
               <div class="flex items-center justify-between mb-3">
-                <div class="flex items-center gap-2"><i class="ri-tools-line text-emerald-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">工具</span></div>
-                <span class="text-[10px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">已选 {{ selectedToolCount }} / {{ store.toolList.length }}</span>
+                <div class="flex items-center gap-2"><i class="ri-tools-line text-emerald-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.editor.tools') }}</span></div>
+                <span class="text-[10px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.selected') }} {{ selectedToolCount }} / {{ store.toolList.length }}</span>
               </div>
               <div class="relative mb-2">
                 <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                <input v-model="toolSearch" type="text" placeholder="搜索工具名称、说明、分类或 MCP 服务器" class="w-full h-8 pl-8 pr-7 rounded-lg text-[11px] outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-emerald-400/35' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-emerald-300'">
+                <input v-model="toolSearch" type="text" :placeholder="t('capabilities.agents.editor.toolSearch')" class="w-full h-8 pl-8 pr-7 rounded-lg text-[11px] outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-emerald-400/35' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-emerald-300'">
                 <button v-if="toolSearch" @click="toolSearch = ''" class="absolute right-2 top-1/2 -translate-y-1/2" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'">
                   <i class="ri-close-circle-line text-[12px]" />
                 </button>
               </div>
               <div class="space-y-1 max-h-[180px] overflow-y-auto">
-                <div v-if="!filteredTools.length" class="text-[11px] py-3 text-center" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">没有匹配的工具</div>
+                <div v-if="!filteredTools.length" class="text-[11px] py-3 text-center" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.noTools') }}</div>
                 <div v-for="t in filteredTools" :key="t.id" class="flex items-center gap-2.5 py-1.5 px-2 rounded-lg transition-colors" :class="[t.alwaysEnabled || t.runtimeDisabled ? 'cursor-default' : 'cursor-pointer', t.runtimeDisabled ? 'opacity-60' : '', hasTool(t.id) && !t.runtimeDisabled ? (isDark ? 'bg-emerald-400/6' : 'bg-emerald-50/50') : (isDark ? 'hover:bg-white/3' : 'hover:bg-l4')]" @click="toggleTool(t.id)">
                   <input type="checkbox" class="agent-pick-checkbox" :class="isDark ? 'checkbox' : 'light-checkbox'" :checked="hasTool(t.id) && !t.runtimeDisabled" :disabled="t.alwaysEnabled || t.runtimeDisabled" @click.stop="toggleTool(t.id)">
                   <i :class="t.icon + ' text-[13px] ' + (hasTool(t.id) ? 'opacity-100' : 'opacity-50')" :style="'color:' + t.color" />
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="text-[11px] font-medium" :class="hasTool(t.id) ? (isDark ? 'text-wt-sub' : 'text-lt-sub') : (isDark ? 'text-wt-aux' : 'text-lt-aux')">{{ t.name }}</span>
-                      <span v-if="t.alwaysEnabled" class="ctx-pill text-[9px]" :class="isDark ? 'bg-blue-400/10 text-blue-400 border border-blue-400/20' : 'bg-blue-50 text-blue-600 border border-blue-100'"><i class="ri-shield-check-line text-[8px]" /> 系统默认</span>
-                      <span v-if="t.source === 'mcp'" class="ctx-pill text-[9px]" :class="isDark ? 'bg-emerald-400/10 text-emerald-400 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'" :title="`MCP 远程服务器 · 启用后包含未禁用工具，并允许 Agent 读取该服务器资源/提示`"><i class="ri-plug-line text-[8px]" /> MCP · {{ t.toolCount }} 工具 · {{ t.resourceCount || 0 }} 资源 · {{ t.promptCount || 0 }} 提示</span>
-                      <span v-else-if="t.type === 'router'" class="ctx-pill text-[9px]" :class="isDark ? 'bg-cyan-400/10 text-cyan-400 border border-cyan-400/20' : 'bg-cyan-50 text-cyan-600 border border-cyan-100'"><i class="ri-route-line text-[8px]" /> 路由工具</span>
-                      <span v-else-if="!t.builtin" class="ctx-pill text-[9px]" :class="isDark ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-100'">自定义</span>
-                      <span v-if="t.runtimeDisabled" class="ctx-pill text-[9px]" :class="isDark ? 'bg-d4 text-wt-dim border border-d4' : 'bg-l4 text-lt-aux border border-bdrF'">暂未支持</span>
-                      <span v-if="hasTool(t.id) && !t.runtimeDisabled && t.permReq && !editAgent.permissions[t.permReq]" class="text-[9px] font-medium px-1.5 py-[1px] rounded" :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/20' : 'bg-amber-50 text-amber-600 border border-amber-100'">需开启权限</span>
-                      <span v-if="hasTool(t.id) && !t.runtimeDisabled && t.permReq && editAgent.permissions[t.permReq]" class="text-[9px] font-medium px-1.5 py-[1px] rounded" :class="isDark ? 'bg-emerald-400/8 text-emerald-400 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'"><i class="ri-link text-[8px]" /> 已联动</span>
+                      <span v-if="t.alwaysEnabled" class="ctx-pill text-[9px]" :class="isDark ? 'bg-blue-400/10 text-blue-400 border border-blue-400/20' : 'bg-blue-50 text-blue-600 border border-blue-100'"><i class="ri-shield-check-line text-[8px]" /> {{ $t('capabilities.agents.editor.systemDefault') }}</span>
+                      <span v-if="t.source === 'mcp'" class="ctx-pill text-[9px]" :class="isDark ? 'bg-emerald-400/10 text-emerald-400 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'" :title="$t('capabilities.agents.editor.remoteMcp')"><i class="ri-plug-line text-[8px]" /> MCP · {{ t.toolCount }} {{ $t('capabilities.agents.editor.tools') }} · {{ t.resourceCount || 0 }} {{ $t('capabilities.agents.editor.resources') }} · {{ t.promptCount || 0 }} {{ $t('capabilities.agents.editor.prompts') }}</span>
+                      <span v-else-if="t.type === 'router'" class="ctx-pill text-[9px]" :class="isDark ? 'bg-cyan-400/10 text-cyan-400 border border-cyan-400/20' : 'bg-cyan-50 text-cyan-600 border border-cyan-100'"><i class="ri-route-line text-[8px]" /> {{ $t('capabilities.agents.editor.routeTool') }}</span>
+                      <span v-else-if="!t.builtin" class="ctx-pill text-[9px]" :class="isDark ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-100'">{{ $t('capabilities.agents.detail.customType') }}</span>
+                      <span v-if="t.runtimeDisabled" class="ctx-pill text-[9px]" :class="isDark ? 'bg-d4 text-wt-dim border border-d4' : 'bg-l4 text-lt-aux border border-bdrF'">{{ $t('capabilities.tools.page.unsupported') }}</span>
+                      <span v-if="hasTool(t.id) && !t.runtimeDisabled && t.permReq && !editAgent.permissions[t.permReq]" class="text-[9px] font-medium px-1.5 py-[1px] rounded" :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/20' : 'bg-amber-50 text-amber-600 border border-amber-100'">{{ $t('capabilities.agents.editor.needsPermission') }}</span>
+                      <span v-if="hasTool(t.id) && !t.runtimeDisabled && t.permReq && editAgent.permissions[t.permReq]" class="text-[9px] font-medium px-1.5 py-[1px] rounded" :class="isDark ? 'bg-emerald-400/8 text-emerald-400 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'"><i class="ri-link text-[8px]" /> {{ $t('capabilities.agents.editor.linked') }}</span>
                     </div>
                     <div v-if="t.desc" class="text-[10px] leading-snug line-clamp-2 mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" :title="t.desc">{{ t.desc }}</div>
                   </div>
@@ -635,17 +637,17 @@ function toggleSubAgentEnabled() {
             <div class="rounded-xl p-3" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
               <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-2"><i class="ri-flashlight-line text-brand-400 text-[14px]" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">Skills</span></div>
-                <span class="text-[10px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">已选 {{ editAgent.skills.length }} / {{ store.skillList.length }}</span>
+                 <span class="text-[10px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.selected') }} {{ editAgent.skills.length }} / {{ store.skillList.length }}</span>
               </div>
               <div class="relative mb-2">
                 <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                <input v-model="skillSearch" type="text" placeholder="搜索 Skill 名称、说明或 ID" class="w-full h-8 pl-8 pr-7 rounded-lg text-[11px] outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/35' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-brand-300'">
+                <input v-model="skillSearch" type="text" :placeholder="t('capabilities.agents.editor.skillSearch')" class="w-full h-8 pl-8 pr-7 rounded-lg text-[11px] outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/35' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-brand-300'">
                 <button v-if="skillSearch" @click="skillSearch = ''" class="absolute right-2 top-1/2 -translate-y-1/2" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'">
                   <i class="ri-close-circle-line text-[12px]" />
                 </button>
               </div>
               <div class="space-y-1 max-h-[180px] overflow-y-auto">
-                <div v-if="!filteredSkills.length" class="text-[11px] py-3 text-center" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">没有匹配的 Skill</div>
+                <div v-if="!filteredSkills.length" class="text-[11px] py-3 text-center" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.noSkills') }}</div>
                 <div v-for="s in filteredSkills" :key="s.id" class="flex items-start gap-2.5 py-1.5 px-2 rounded-lg cursor-pointer transition-colors" :class="hasSkill(s.id) ? (isDark ? 'bg-brand-400/6' : 'bg-brand-50/50') : (isDark ? 'hover:bg-white/3' : 'hover:bg-l4')" @click="toggleSkill(s.id)">
                   <input type="checkbox" class="agent-pick-checkbox mt-0.5" :class="isDark ? 'checkbox' : 'light-checkbox'" :checked="hasSkill(s.id)" @click.stop="toggleSkill(s.id)">
                   <i :class="s.icon + ' text-[13px] mt-0.5 ' + (hasSkill(s.id) ? 'opacity-100' : 'opacity-50')" :style="'color:' + s.color" />
@@ -653,7 +655,7 @@ function toggleSubAgentEnabled() {
                     <div class="text-[11px] font-medium" :class="hasSkill(s.id) ? (isDark ? 'text-wt-sub' : 'text-lt-sub') : (isDark ? 'text-wt-aux' : 'text-lt-aux')">{{ s.name }}</div>
                     <div v-if="s.desc" class="text-[10px] leading-snug line-clamp-2 mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" :title="s.desc">{{ s.desc }}</div>
                   </div>
-                  <span v-if="!s.builtin" class="ctx-pill shrink-0 text-[9px] mt-0.5" :class="isDark ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-100'">自定义</span>
+                  <span v-if="!s.builtin" class="ctx-pill shrink-0 text-[9px] mt-0.5" :class="isDark ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-100'">{{ t('capabilities.agents.detail.customType') }}</span>
                 </div>
               </div>
             </div>
@@ -667,7 +669,7 @@ function toggleSubAgentEnabled() {
               <div class="rounded-md px-3 py-2 mb-3" :class="isDark ? 'bg-d0' : 'bg-l2'">
                 <div class="flex items-center gap-2">
                   <i class="ri-information-line text-[12px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                  <p class="text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">子智能体可以独立执行子任务，上下文与主智能体隔离，完成后将结果回传</p>
+                  <p class="text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.delegateHint') }}</p>
                 </div>
               </div>
               <div v-if="editAgent.subAgentEnabled" class="space-y-1 max-h-[180px] overflow-y-auto pr-1">
@@ -681,7 +683,7 @@ function toggleSubAgentEnabled() {
                   <span v-if="hasSubAgent(sa)" class="ctx-pill shrink-0 text-[9px] max-w-[160px] truncate" :title="sa.abilities.join(', ')" :class="isDark ? 'bg-amber-400/10 text-amber-400 border border-amber-400/20' : 'bg-amber-50 text-amber-600 border border-amber-100'">{{ sa.abilities.join(', ') }}</span>
                 </div>
               </div>
-              <div v-if="!editAgent.subAgentEnabled" class="text-[11px] py-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">未启用子智能体委派</div>
+               <div v-if="!editAgent.subAgentEnabled" class="text-[11px] py-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.editor.subDisabled') }}</div>
             </div>
 
           </div>
@@ -690,8 +692,8 @@ function toggleSubAgentEnabled() {
         <!-- Footer -->
         <div class="px-5 py-3 flex justify-end gap-2 shrink-0"
           :class="isDark ? 'border-t border-d4 bg-d4/30' : 'border-t border-bdrL bg-l4/30'">
-          <button @click="emit('cancel')" class="px-4 py-2 rounded-lg text-[12px] font-medium transition-colors" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
-          <button @click="emit('save')" class="px-4 py-2 rounded-lg text-[12px] font-semibold flex items-center gap-1 transition-colors" :class="isDark ? 'bg-agent-400 text-d0 hover:bg-agent-500' : 'bg-agent-500 text-white hover:bg-agent-600'"><i class="ri-check-line text-[12px]" /> 保存</button>
+          <button @click="emit('cancel')" class="px-4 py-2 rounded-lg text-[12px] font-medium transition-colors" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ t('capabilities.agents.editor.cancel') }}</button>
+          <button @click="emit('save')" class="px-4 py-2 rounded-lg text-[12px] font-semibold flex items-center gap-1 transition-colors" :class="isDark ? 'bg-agent-400 text-d0 hover:bg-agent-500' : 'bg-agent-500 text-white hover:bg-agent-600'"><i class="ri-check-line text-[12px]" /> {{ t('capabilities.agents.editor.save') }}</button>
         </div>
       </div>
     </div>
@@ -716,6 +718,12 @@ function toggleSubAgentEnabled() {
     border-color 140ms cubic-bezier(0.25, 1, 0.5, 1),
     box-shadow 140ms cubic-bezier(0.25, 1, 0.5, 1);
 }
+
+@media (max-width: 560px) {
+  .agent-parameter-grid--english { grid-template-columns: minmax(0, 1fr); }
+}
+
+.agent-editor-header--english { flex-wrap: wrap; gap: 0.5rem; }
 
 .agent-pick-checkbox.checkbox {
   border: 1px solid rgba(255, 255, 255, 0.18);

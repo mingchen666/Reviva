@@ -3,9 +3,9 @@ defineProps({
   isDark: Boolean,
   items: { type: Array, default: () => [] },
   activeIndex: { type: Number, default: 0 },
-  title: { type: String, default: '斜杠命令' },
+  title: { type: String, default: '' },
   menuIcon: { type: String, default: 'ri-command-line' },
-  emptyText: { type: String, default: '无匹配命令' },
+  emptyText: { type: String, default: '' },
   maxHeight: { type: Number, default: 280 },
 })
 
@@ -26,7 +26,7 @@ function isRemixIcon(icon) {
       class="h-8 px-2.5 flex items-center gap-1.5"
       :class="isDark ? 'border-b border-d4 text-wt-main' : 'border-b border-bdrL text-lt-sub'">
       <i :class="[menuIcon, 'text-[12px]', isDark ? 'text-agent-400' : 'text-agent-500']" />
-      <span class="text-[11px] font-semibold">{{ title }}</span>
+      <span class="text-[11px] font-semibold">{{ title || $t('workchat.input.slashCommands') }}</span>
     </div>
 
     <div class="overflow-y-auto thin-scroll p-1.5" :style="{ maxHeight: `${maxHeight}px` }">
@@ -77,7 +77,7 @@ function isRemixIcon(icon) {
       </button>
 
       <div v-if="!items.length" class="px-3 py-5 text-center text-[11px]" :class="isDark ? 'text-wt-sub' : 'text-lt-aux'">
-        {{ emptyText }}
+        {{ emptyText || $t('workchat.input.noSlashCommands') }}
       </div>
     </div>
   </div>

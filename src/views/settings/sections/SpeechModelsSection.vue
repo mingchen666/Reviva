@@ -2,7 +2,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
 import {
-  ALIYUN_ASR_MODELS,
   createDefaultSpeechSettings,
   normalizeSpeechSettings,
   SPEECH_PROVIDER_DEFINITIONS,
@@ -12,15 +11,99 @@ import {
 import { useMessage } from '@/components/MsMessage/useMessage'
 import { checkSpeechProvider } from '@/apis/media'
 import { fetchSpeechModels } from '@/apis/media'
-import { formatAliyunAsrLimit, getAliyunAsrModelCapability, getAliyunAsrModelTypeLabel } from '@/constants/aliyunAsrModels'
+import { ALIYUN_ASR_PROTOCOLS, getAliyunAsrModelCapability } from '@/constants/aliyunAsrModels'
 import SpeechOptionSelect from './SpeechOptionSelect.vue'
 import { encodeModelRef, parseModelRef } from '@/utils/modelRef'
 import { useSettingsStore } from '@/stores/settings'
 import { resolveProviderModelConfig } from '@/utils/speechModelResolver'
+import { getSpeechInputMode } from '@/utils/speechInputMode'
+import { t } from '@/i18n'
 
 const appStore = useAppStore()
 const mediaStore = useMediaStore()
 const msg = useMessage()
+const copy = (key, params) => t(`settings.speechModels.${key}`, params)
+
+const providerKeys = Object.freeze({
+  local_asr: 'localAsr',
+  openai_whisper_compatible: 'openai',
+  siliconflow_asr: 'siliconflow',
+  aliyun_bailian_asr: 'aliyun',
+})
+const presetKeys = Object.freeze({
+  'local_asr:whisper-1': 'localWhisper',
+  'openai_whisper_compatible:gpt-transcribe': 'gptTranscribe',
+  'openai_whisper_compatible:whisper-1': 'whisperFallback',
+  'siliconflow_asr:XingChenAGI/XingChenASR-V3.2': 'xingchenV32',
+  'siliconflow_asr:XingChenAGI/XingChenASR-V3.2-Ultra': 'xingchenUltra',
+  'siliconflow_asr:XingChenAGI/XingChenASR-Diarize-V3.0': 'xingchenDiarize',
+  'aliyun_bailian_asr:qwen-audio-3.1-asr-flash': 'qwenAudio31',
+  'aliyun_bailian_asr:qwen-audio-3.1-asr-flash-streaming': 'qwenStreaming',
+  'aliyun_bailian_asr:qwen-audio-3.1-asr-flash-filetrans': 'qwenFiletrans',
+  'aliyun_bailian_asr:fun-asr': 'funAsr',
+  'aliyun_bailian_asr:qwen3-asr-flash-filetrans': 'qwen3Filetrans',
+  'aliyun_bailian_asr:paraformer-v2': 'paraformerV2',
+  'aliyun_bailian_asr:qwen3-asr-flash': 'qwen3Flash',
+  'aliyun_bailian_asr:fun-asr-flash-2026-06-15': 'funAsrFlash',
+  'aliyun_bailian_asr:paraformer-realtime-v2': 'paraformerRealtimeV2',
+  'aliyun_bailian_asr:qwen-audio-3.0-asr-flash-streaming': 'qwenAudio30Streaming',
+  'aliyun_bailian_asr:paraformer-realtime-v1': 'paraformerRealtimeV1',
+  'aliyun_bailian_asr:fun-asr-realtime': 'funAsrRealtime',
+  'aliyun_bailian_asr:qwen3-asr-flash-realtime': 'qwen3Realtime',
+  'aliyun_bailian_asr:gummy-realtime-v1': 'gummyRealtime',
+})
+
+function providerName(providerId) {
+  const key = providerKeys[providerId]
+  return key ? copy(`providers.${key}`) : SPEECH_PROVIDER_DEFINITIONS.find(item => item.id === providerId)?.name || providerId
+}
+
+function providerDescription(providerId) {
+  const key = providerKeys[providerId]
+  return key ? copy(`providers.descriptions.${key}`) : ''
+}
+
+function speechModelName(model) {
+  const key = presetKeys[`${selectedProviderId.value}:${model.id}`]
+  return key && model.addedBy === 'default' ? copy(`presetNames.${key}`) : model.name
+}
+
+function speechModelDescription(model) {
+  const key = presetKeys[`${selectedProviderId.value}:${model.id}`]
+  return key ? copy(`presetDescriptions.${key}`) : ''
+}
+
+function speechInputLabel(model) {
+  const mode = getSpeechInputMode(selectedProviderId.value, model.id)
+  if (mode === 'realtime') return copy('inputModes.realtime')
+  if (mode === 'batch') return copy(model.capabilities?.streaming ? 'inputModes.streaming' : 'inputModes.batch')
+  return copy('inputModes.unsupported')
+}
+
+function aliyunTypeLabel(modelId) {
+  const protocol = getAliyunAsrModelCapability(modelId)?.protocol
+  if ([ALIYUN_ASR_PROTOCOLS.ASYNC_FILE_URLS, ALIYUN_ASR_PROTOCOLS.ASYNC_FILE_URL].includes(protocol)) {
+    return copy('modelTypes.asyncFile')
+  }
+  if (protocol === ALIYUN_ASR_PROTOCOLS.QWEN_FLASH_CHAT) return copy('modelTypes.shortAudio')
+  return ''
+}
+
+function aliyunModelLimit(capability) {
+  if (!capability) return copy('limits.unverified')
+  if (capability.inputModes?.includes('realtime_stream')) {
+    return capability.maxDurationMs
+      ? copy('limits.realtime', { minutes: Math.round(capability.maxDurationMs / 60000) })
+      : copy('limits.realtimeUncapped')
+  }
+  const size = capability.maxFileBytes >= 1024 ** 3
+    ? `${Math.round(capability.maxFileBytes / (1024 ** 3))} GB`
+    : `${Math.round(capability.maxFileBytes / (1024 ** 2))} MB`
+  const duration = capability.maxDurationMs >= 3600000
+    ? `${Math.round(capability.maxDurationMs / 3600000)} ${copy('limits.hours')}`
+    : `${Math.round(capability.maxDurationMs / 60000)} ${copy('limits.minutes')}`
+  return copy('limits.file', { size, duration })
+}
 
 const isDark = computed(() => appStore.isDark)
 const activeCapability = ref('stt')
@@ -36,12 +119,11 @@ const checkingProviderId = ref('')
 const checkResults = ref({})
 const REFRESH_ROTATION_MS = 600
 
-const selectedDefinition = computed(() => SPEECH_PROVIDER_DEFINITIONS.find(item => item.id === selectedProviderId.value) || SPEECH_PROVIDER_DEFINITIONS[0])
 const selectedForm = computed(() => draft.value.providers[selectedProviderId.value])
 const configuredCount = computed(() => SPEECH_PROVIDER_DEFINITIONS.filter(item => speechProviderReady(item.id, draft.value)).length)
 const settingsStore = useSettingsStore()
 const accentHex = computed(() => settingsStore.currentAccentHex)
-// 额外参数输入框：用内联 style 设边框（绕过 CSS 优先级问题，与卡片边框一致）
+// Keep custom parameter borders aligned with their cards.
 const paramInputCls = computed(() =>
   isDark.value
     ? 'bg-d2 text-wt-main placeholder-wt-dim outline-none transition-colors'
@@ -61,7 +143,7 @@ const defaultModelOptions = computed(() => {
     for (const m of provider.models || []) {
       if (!m.enabled) continue
       const cap = def.id === 'aliyun_bailian_asr' ? getAliyunAsrModelCapability(m.id) : null
-      list.push({ value: encodeModelRef(def.id, m.id), label: cap?.name || m.name || m.id, description: def.name })
+      list.push({ value: encodeModelRef(def.id, m.id), label: cap?.name || m.name || m.id, description: providerName(def.id) })
     }
   }
   return list
@@ -91,7 +173,7 @@ function confirmAddModel() {
   if (!form.models) form.models = []
   const id = newModel.value.id || ('model-' + Date.now())
   if (form.models.find(m => m.id === id)) {
-    msg.error('模型 ID 已存在')
+    msg.error(copy('validation.modelIdExists'))
     return
   }
   form.models.push({
@@ -100,6 +182,7 @@ function confirmAddModel() {
     enabled: true,
     capabilities: {
       streaming: newModel.value.streaming,
+      realtime: getSpeechInputMode(selectedProviderId.value, id) === 'realtime',
       timestamps: newModel.value.timestamps,
       diarization: newModel.value.diarization,
     },
@@ -123,7 +206,7 @@ async function fetchModelList() {
   if (fetchingModels.value) return
   const form = selectedForm.value
   if (!form.baseUrl?.trim()) {
-    msg.error('请先填写 Base URL')
+    msg.error(copy('validation.baseUrlRequired'))
     return
   }
   fetchingModels.value = true
@@ -132,13 +215,13 @@ async function fetchModelList() {
       baseUrl: form.baseUrl,
       apiKey: form.apiKey || '',
     })
-    if (!result?.success) throw new Error(result?.error || result?.message || '获取失败')
+    if (!result?.success) throw new Error(result?.error || result?.message || copy('validation.fetchFailed'))
     fetchedModels.value = Array.isArray(result.models) ? result.models : []
     fetchSelectedIds.value = []
     fetchSearchQuery.value = ''
     showFetchModal.value = true
   } catch (error) {
-    msg.error(error?.message || '获取模型列表失败')
+    msg.error(error?.message || copy('validation.fetchFailed'))
   } finally {
     fetchingModels.value = false
   }
@@ -170,7 +253,7 @@ function confirmFetchAdd() {
     added++
   }
   showFetchModal.value = false
-  if (added) msg.success(`已添加 ${added} 个模型，点击保存生效`)
+  if (added) msg.success(copy('messages.modelsAdded', { count: added }))
 }
 
 function isDefaultModel(modelId) { return draft.value.defaultModelRef === encodeModelRef(selectedProviderId.value, modelId) }
@@ -182,23 +265,16 @@ const providerIcons = Object.freeze({
   aliyun_bailian_asr: 'bailian',
 })
 
-const languageOptions = [
-  { value: 'auto', label: '自动识别', description: '由服务商判断音频中的主要语言' },
-  { value: 'zh', label: '中文', description: '优先按中文语音进行识别' },
-  { value: 'en', label: '英文', description: '优先按英文语音进行识别' },
-  { value: 'ja', label: '日文', description: '优先按日文语音进行识别' },
-]
+const languageOptions = computed(() => ['auto', 'zh', 'en', 'ja'].map(value => ({ value, ...i18nOption('languageOptions', value) })))
+const timestampOptions = computed(() => ['none', 'segment', 'word'].map(value => ({ value, ...i18nOption('timestampOptions', value) })))
+const regionOptions = computed(() => [
+  { value: 'cn-beijing', ...i18nOption('regionOptions', 'cnBeijing') },
+  { value: 'ap-southeast-1', ...i18nOption('regionOptions', 'singapore') },
+])
 
-const timestampOptions = [
-  { value: 'none', label: '不支持', description: '只返回整段转录文本' },
-  { value: 'segment', label: '句段级', description: '返回句段开始与结束时间' },
-  { value: 'word', label: '词级', description: '返回更细粒度的词语时间戳' },
-]
-
-const regionOptions = [
-  { value: 'cn-beijing', label: '中国大陆（北京）', description: '适用于中国大陆百炼工作空间' },
-  { value: 'ap-southeast-1', label: '国际（新加坡）', description: '适用于国际站百炼工作空间' },
-]
+function i18nOption(group, key) {
+  return { label: copy(`${group}.${key}.label`), description: copy(`${group}.${key}.description`) }
+}
 
 onMounted(loadSettings)
 
@@ -220,7 +296,7 @@ async function loadSettings() {
     selectedProviderId.value = defaultPid || 'local_asr'
     dirty.value = false
   } catch (error) {
-    msg.error(error?.message || '加载语音模型配置失败')
+    msg.error(error?.message || copy('messages.settingsLoadFailed'))
   } finally {
     hydrated.value = true
     loading.value = false
@@ -261,8 +337,8 @@ function providerReady(id) {
 
 function providerStatus(id) {
   const form = draft.value.providers[id]
-  if (!form?.enabled) return '未启用'
-  return providerReady(id) ? '可用' : '待完善'
+  if (!form?.enabled) return copy('status.disabled')
+  return providerReady(id) ? copy('status.ready') : copy('status.incomplete')
 }
 
 function selectProvider(id) {
@@ -291,13 +367,13 @@ function validate() {
     const form = draft.value.providers[provider.id]
     if (!form.enabled) continue
     if (provider.id === 'local_asr' && !form.baseUrl?.trim())
-      throw new Error('本地 ASR 需要填写 Base URL。')
+      throw new Error(copy('validation.localBaseUrl'))
     if (provider.id === 'openai_whisper_compatible' && !form.baseUrl?.trim())
-      throw new Error('Whisper Compatible 需要填写 Base URL。')
+      throw new Error(copy('validation.whisperBaseUrl'))
     if (provider.id === 'aliyun_bailian_asr' && (!form.apiKey?.trim() || !form.workspaceId?.trim()))
-      throw new Error('阿里百炼需要填写 API Key 和 Workspace ID。')
+      throw new Error(copy('validation.aliyunCredentials'))
     if (!form.models?.some(m => m.enabled && m.id?.trim()))
-      throw new Error(`${provider.name} 至少需要启用一个模型`)
+      throw new Error(copy('validation.enabledModel', { provider: providerName(provider.id) }))
   }
 }
 
@@ -310,9 +386,9 @@ async function saveSettings() {
     if (!result.success) throw new Error(result.error)
     draft.value = normalizeSpeechSettings(result.data)
     dirty.value = false
-    msg.success('语音模型配置已保存')
+    msg.success(copy('messages.settingsSaved'))
   } catch (error) {
-    msg.error(error.message || '保存失败')
+    msg.error(error.message || copy('messages.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -328,7 +404,7 @@ function toggleCapability(model, capability) {
 function addModel() {
   const form = selectedForm.value
   if (!form.models) form.models = []
-  form.models.push({ id: 'model-' + Date.now(), name: '新模型', enabled: true, capabilities: { streaming: false, realtime: false, timestamps: 'segment', diarization: false }, language: 'auto', customParams: {}, addedBy: 'user' })
+  form.models.push({ id: 'model-' + Date.now(), name: copy('actions.newModel'), enabled: true, capabilities: { streaming: false, realtime: false, timestamps: 'segment', diarization: false }, language: 'auto', customParams: {}, addedBy: 'user' })
 }
 function removeModel(modelId) {
   const form = selectedForm.value
@@ -362,11 +438,11 @@ async function checkSelectedProvider() {
   checkResults.value = { ...checkResults.value, [providerId]: null }
   try {
     const result = await checkSpeechProvider(providerId, resolveProviderModelConfig(selectedForm.value, draft.value.defaultModelRef, providerId))
-    if (!result?.success) throw new Error(result?.message || '配置检查失败')
-    checkResults.value = { ...checkResults.value, [providerId]: { success: true, message: result.message || '配置可用' } }
-    msg.success(result.message || '配置检查通过')
+    if (!result?.success) throw new Error(result?.message || copy('validation.providerCheckFailed'))
+    checkResults.value = { ...checkResults.value, [providerId]: { success: true, message: result.message || copy('messages.configurationAvailable') } }
+    msg.success(result.message || copy('messages.configurationCheckPassed'))
   } catch (error) {
-    const message = error?.message || '配置检查失败'
+    const message = error?.message || copy('validation.providerCheckFailed')
     checkResults.value = { ...checkResults.value, [providerId]: { success: false, message } }
     msg.error(message)
   } finally {
@@ -385,14 +461,14 @@ async function checkSelectedProvider() {
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2 flex-wrap">
-          <h2 :class="isDark ? 'text-wt-main' : 'text-lt-main'">语音模型配置</h2>
-          <span class="speech-count">{{ configuredCount }} 个语音识别服务可用</span>
+          <h2 :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('page.title') }}</h2>
+          <span class="speech-count">{{ copy('page.providerCount', { count: configuredCount }) }}</span>
         </div>
         <p :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-          统一管理语音相关模型与服务商。当前支持为音视频解析配置语音转文字服务，文本转语音即将支持。
+        {{ copy('page.intro') }}
         </p>
       </div>
-      <button class="ghost-button refresh-button" :class="isDark ? 'ghost-button--dark' : 'ghost-button--light'" :disabled="loading || refreshing" :aria-busy="refreshing" aria-label="重新加载配置" title="重新加载配置" @click="refreshSettings">
+      <button class="ghost-button refresh-button" :class="isDark ? 'ghost-button--dark' : 'ghost-button--light'" :disabled="loading || refreshing" :aria-busy="refreshing" :aria-label="copy('page.refresh')" :title="copy('page.refresh')" @click="refreshSettings">
         <i class="ri-refresh-line refresh-icon" :class="{ 'refresh-icon--spinning': refreshing }" />
       </button>
     </section>
@@ -400,13 +476,13 @@ async function checkSelectedProvider() {
     <div class="capability-tabs" :class="isDark ? 'capability-tabs--dark' : 'capability-tabs--light'">
       <button :class="{ active: activeCapability === 'stt' }" @click="activeCapability = 'stt'">
         <i class="ri-speech-to-text-line text-[16px]" />
-        <span class="text-[15px]">语音转文本</span>
-        <span class="available-badge">可配置</span>
+        <span class="text-[15px]">{{ copy('page.speechToText') }}</span>
+        <span class="available-badge">{{ copy('page.configurable') }}</span>
       </button>
       <button :class="{ active: activeCapability === 'tts' }" @click="activeCapability = 'tts'">
        <i class="ri-text-to-speech-line text-[16px]"></i>
-        <span class="text-[15px]">文本转语音</span>
-        <span class="future-badge">即将支持</span>
+        <span class="text-[15px]">{{ copy('page.textToSpeech') }}</span>
+        <span class="future-badge">{{ copy('page.comingSoon') }}</span>
       </button>
     </div>
 
@@ -415,8 +491,8 @@ async function checkSelectedProvider() {
         <aside class="provider-rail rounded-md" :class="isDark ? 'panel-dark' : 'panel-light'">
           <div class="rail-heading">
             <div>
-              <span :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">语音识别服务商</span>
-              <small :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">可同时配置多个；单次只使用媒体解析中明确选择的服务，选择“自动”时才使用默认项</small>
+              <span :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('page.providerTitle') }}</span>
+              <small :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('page.providerHint') }}</small>
             </div>
           </div>
 
@@ -435,7 +511,7 @@ async function checkSelectedProvider() {
             <span class="provider-card__copy">
               <span class="provider-card__name">
                 {{ provider.name }}
-                <i v-if="isDefaultProvider(provider.id)" class="ri-star-fill default-star" title="默认服务商" />
+                <i v-if="isDefaultProvider(provider.id)" class="ri-star-fill default-star" :title="copy('status.defaultProvider')" />
               </span>
             </span>
             <span
@@ -453,17 +529,17 @@ async function checkSelectedProvider() {
             </div>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap">
-                <h3 :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ selectedDefinition.name }}</h3>
-                <span v-if="isDefaultProvider(selectedProviderId)" class="default-pill">默认</span>
+                <h3 :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ providerName(selectedProviderId) }}</h3>
+                <span v-if="isDefaultProvider(selectedProviderId)" class="default-pill">{{ copy('status.default') }}</span>
               </div>
-              <p :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ selectedDefinition.description }}</p>
+              <p :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ providerDescription(selectedProviderId) }}</p>
             </div>
             <button
               type="button"
               class="switch-control"
               role="switch"
               :aria-checked="selectedForm.enabled"
-              :aria-label="`${selectedDefinition.name}${selectedForm.enabled ? '已启用' : '未启用'}`"
+              :aria-label="`${providerName(selectedProviderId)} ${copy(selectedForm.enabled ? 'status.enabled' : 'status.disabled')}`"
               :class="{ on: selectedForm.enabled }"
               @click="toggleProvider">
               <span />
@@ -474,21 +550,21 @@ async function checkSelectedProvider() {
             <!-- Connection settings -->
             <template v-if="selectedProviderId === 'aliyun_bailian_asr'">
               <div class="field-grid two-col">
-                <div class="field-block"><span>地域</span><SpeechOptionSelect v-model="selectedForm.region" :options="regionOptions" :is-dark="isDark" aria-label="选择百炼地域" /><small>API Key、Workspace 与地域需要保持一致。</small></div>
-                <label class="field-block"><span>Workspace ID</span><input v-model="selectedForm.workspaceId" placeholder="输入百炼 Workspace ID" /></label>
+              <div class="field-block"><span>{{ copy('fields.region') }}</span><SpeechOptionSelect v-model="selectedForm.region" :options="regionOptions" :is-dark="isDark" :aria-label="copy('select.chooseRegion')" /><small>{{ copy('hints.regionMatch') }}</small></div>
+                <label class="field-block"><span>{{ copy('fields.workspaceId') }}</span><input v-model="selectedForm.workspaceId" :placeholder="`${copy('fields.workspaceId')}`" /></label>
               </div>
-              <label class="field-block"><span>API Key</span><div class="secret-input"><input v-model="selectedForm.apiKey" :type="showSecrets.aliyun_bailian_asr ? 'text' : 'password'" placeholder="输入百炼 API Key" /><button @click="toggleSecret('aliyun_bailian_asr')"><i :class="showSecrets.aliyun_bailian_asr ? 'ri-eye-off-line' : 'ri-eye-line'" /></button></div></label>
+              <label class="field-block"><span>{{ copy('fields.apiKey') }}</span><div class="secret-input"><input v-model="selectedForm.apiKey" :type="showSecrets.aliyun_bailian_asr ? 'text' : 'password'" :placeholder="copy('providers.aliyunAsr') + ' API Key'" /><button @click="toggleSecret('aliyun_bailian_asr')"><i :class="showSecrets.aliyun_bailian_asr ? 'ri-eye-off-line' : 'ri-eye-line'" /></button></div></label>
             </template>
             <template v-else>
-              <label class="field-block"><span>Base URL</span><div class="input-with-icon"><i class="ri-links-line" /><input v-model="selectedForm.baseUrl" :placeholder="selectedProviderId === 'local_asr' ? 'http://127.0.0.1:8000/v1' : 'https://api.example.com/v1'" /></div><small>请求固定发送到 /audio/transcriptions。</small></label>
-              <label class="field-block"><span>API Key <em v-if="selectedProviderId === 'local_asr'">可选</em></span><div class="secret-input"><input v-model="selectedForm.apiKey" :type="showSecrets[selectedProviderId] ? 'text' : 'password'" :placeholder="selectedProviderId === 'local_asr' ? '本地服务不鉴权时留空' : '输入服务商 API Key'" /><button @click="toggleSecret(selectedProviderId)"><i :class="showSecrets[selectedProviderId] ? 'ri-eye-off-line' : 'ri-eye-line'" /></button></div></label>
+              <label class="field-block"><span>{{ copy('fields.baseUrl') }}</span><div class="input-with-icon"><i class="ri-links-line" /><input v-model="selectedForm.baseUrl" :placeholder="selectedProviderId === 'local_asr' ? 'http://127.0.0.1:8000/v1' : 'https://api.example.com/v1'" /></div><small>{{ copy('hints.fixedEndpoint') }}</small></label>
+              <label class="field-block"><span>{{ copy('fields.apiKey') }} <em v-if="selectedProviderId === 'local_asr'">{{ copy('fields.optional') }}</em></span><div class="secret-input"><input v-model="selectedForm.apiKey" :type="showSecrets[selectedProviderId] ? 'text' : 'password'" :placeholder="selectedProviderId === 'local_asr' ? copy('hints.localNoAuth') : copy('hints.serviceApiKey')" /><button @click="toggleSecret(selectedProviderId)"><i :class="showSecrets[selectedProviderId] ? 'ri-eye-off-line' : 'ri-eye-line'" /></button></div></label>
             </template>
 
             <!-- Model cards -->
             <div>
               <div class="flex flex-wrap items-center gap-2 mb-3">
                 <i class="ri-stack-line text-[14px] text-sky-400" />
-                <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">模型列表</span>
+                <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('fields.modelList') }}</span>
                 <span class="text-[11px] px-1.5 py-0.5 rounded"
                   :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">{{ selectedForm.models?.length || 0 }}</span>
                 <div class="flex-1" />
@@ -498,13 +574,13 @@ async function checkSelectedProvider() {
                   :class="isDark ? 'text-wt-sub bg-white/5 hover:bg-white/8' : 'text-lt-sub bg-brand-50 hover:bg-brand-100'"
                   :disabled="fetchingModels"
                   @click="fetchModelList">
-                  <i :class="fetchingModels ? 'ri-loader-4-line animate-spin' : 'ri-download-cloud-line'" class="text-[13px]" /> {{ fetchingModels ? '获取中' : '获取模型' }}
+                  <i :class="fetchingModels ? 'ri-loader-4-line animate-spin' : 'ri-download-cloud-line'" class="text-[13px]" /> {{ fetchingModels ? copy('actions.fetching') : copy('actions.fetchModels') }}
                 </button>
                 <button
                   class="flex items-center gap-1 px-2.5 py-1 rounded-sm text-[11px] font-medium text-white transition-opacity"
                   :style="{ background: accentHex }"
                   @click="openAddModel">
-                  <i class="ri-add-line text-[13px]" /> 添加模型
+                  <i class="ri-add-line text-[13px]" /> {{ copy('actions.addModel') }}
                 </button>
               </div>
               <div class="space-y-2.5">
@@ -532,74 +608,74 @@ async function checkSelectedProvider() {
                     <button class="w-5 h-5 grid place-items-center shrink-0 transition-colors"
                       :class="isDark ? 'text-wt-dim hover:text-wt-main' : 'text-lt-aux hover:text-lt-main'"
                       :style="isDefaultModel(model.id) ? { color: accentHex } : null"
-                      @click.stop="setThisAsDefault(model.id)" title="设为默认">
+                      @click.stop="setThisAsDefault(model.id)" :title="copy('actions.setDefault')">
                       <i :class="isDefaultModel(model.id) ? 'ri-star-fill' : 'ri-star-line'" class="text-[14px]" />
                    </button>
-                    <span class="text-[13px] font-medium truncate min-w-0" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ model.name }}</span>
+                    <span class="text-[13px] font-medium truncate min-w-0" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ speechModelName(model) }}</span>
                     <span class="text-[10.5px] font-mono px-1.5 py-0.5 rounded shrink-0"
                       :class="isDark ? 'bg-d4 text-wt-sub' : 'bg-l4 text-lt-aux'">{{ model.id }}</span>
-                    <span v-if="selectedProviderId === 'aliyun_bailian_asr' && getAliyunAsrModelTypeLabel(model.id)" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-cyan-400 bg-cyan-400/8" :title="`${getAliyunAsrModelTypeLabel(model.id)}调用`">{{ getAliyunAsrModelTypeLabel(model.id) }}</span>
-                    <span v-if="model.capabilities?.streaming" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-emerald-400 bg-emerald-400/8">流式</span>
-                    <span v-if="model.capabilities?.realtime" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-amber-400 bg-amber-400/8">实时</span>
-                    <span v-if="model.capabilities?.timestamps && model.capabilities.timestamps !== 'none'" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-sky-400 bg-sky-400/8">{{ model.capabilities.timestamps === 'word' ? '词级' : '句级' }}</span>
-                    <span v-if="model.capabilities?.diarization" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-violet-400 bg-violet-400/8">分离</span>
+                    <span v-if="selectedProviderId === 'aliyun_bailian_asr' && aliyunTypeLabel(model.id)" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-cyan-400 bg-cyan-400/8">{{ aliyunTypeLabel(model.id) }}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium"
+                      :class="isDark ? 'bg-d4 text-wt-sub' : 'bg-l4 text-lt-sub'">{{ speechInputLabel(model) }}</span>
+                    <span v-if="model.capabilities?.timestamps && model.capabilities.timestamps !== 'none'" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-sky-400 bg-sky-400/8">{{ copy(model.capabilities.timestamps === 'word' ? 'timestampBadge.word' : 'timestampBadge.segment') }}</span>
+                    <span v-if="model.capabilities?.diarization" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-violet-400 bg-violet-400/8">{{ copy('fields.speakerDiarization') }}</span>
                     <div class="flex-1" />
                     <label class="mc-switch shrink-0" :class="model.enabled ? 'on' : ''" @click.stop>
                       <input type="checkbox" :checked="model.enabled" @change="model.enabled = !model.enabled">
                       <span class="slider" :style="model.enabled ? { background: accentHex } : null" />
                     </label>
                     <button class="w-7 h-7 rounded grid place-items-center text-red-400 hover:bg-red-400/8 shrink-0 transition-colors"
-                      @click.stop="removeModel(model.id)" title="删除">
+                      @click.stop="removeModel(model.id)" :title="copy('actions.delete')">
                       <i class="ri-delete-bin-line text-[13px]" />
                     </button>
                   </div>
+                  <p v-if="speechModelDescription(model)" class="px-3.5 pb-2.5 text-[11px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ speechModelDescription(model) }}</p>
                   <div v-show="expandedModels[model.id]" class="px-3.5 pb-3.5 pt-1 space-y-3 border-t" :class="isDark ? 'border-d4' : 'border-bdrL'">
                     <div class="grid grid-cols-2 model-fields-2col gap-x-5 gap-y-3 pt-3">
                       <div>
-                        <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">名称</label>
+                        <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.name') }}</label>
                         <input v-model="model.name"
                           class="speech-param-input w-full h-8 px-2.5 text-[13px]"
-                          :class="paramInputCls" :style="paramInputStyle" placeholder="显示名称" />
+                          :class="paramInputCls" :style="paramInputStyle" :placeholder="copy('fields.displayName')" />
                       </div>
                       <div>
-                        <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型 ID</label>
+                        <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.modelId') }}</label>
                         <input v-model="model.id"
                           class="speech-param-input w-full h-8 px-2.5 text-[13px] font-mono"
                           :class="paramInputCls" :style="paramInputStyle"
-                          :placeholder="selectedProviderId === 'aliyun_bailian_asr' ? '百炼模型 ID' : 'whisper-1'" />
+                          :placeholder="selectedProviderId === 'aliyun_bailian_asr' ? copy('hints.aliyunModelId') : copy('hints.compatibleModelId')" />
                       </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-x-5 gap-y-2.5 pt-3 border-t" :class="isDark ? 'border-d4' : 'border-bdrL'">
-                      <div class="flex items-center gap-2">
-                        <span class="text-[12px] font-medium shrink-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">是否开始流式</span>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.inputMode') }}</span>
+                        <span class="text-[12px]" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ speechInputLabel(model) }}</span>
+                        <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('hints.inputModeProtocol') }}</span>
+                      </div>
+                      <div v-if="getSpeechInputMode(selectedProviderId, model.id) === 'batch'" class="flex flex-wrap items-center gap-2">
+                        <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.streamingText') }}</span>
                         <label class="mc-switch" :class="model.capabilities.streaming ? 'on' : ''">
-                          <input type="checkbox" :checked="model.capabilities.streaming" @change="toggleCapability(model, 'streaming')">
+                          <input type="checkbox" :aria-label="copy('hints.streamingAfterRecord')" :checked="model.capabilities.streaming" @change="toggleCapability(model, 'streaming')">
                           <span class="slider" :style="model.capabilities.streaming ? { background: accentHex } : null" />
                         </label>
+                        <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('hints.streamingAfterRecord') }}</span>
                       </div>
                       <div class="flex items-center gap-2">
-                        <span class="text-[12px] font-medium shrink-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">实时流式</span>
-                        <label class="mc-switch" :class="model.capabilities.realtime ? 'on' : ''">
-                          <input type="checkbox" :checked="model.capabilities.realtime" @change="toggleCapability(model, 'realtime')">
-                          <span class="slider" :style="model.capabilities.realtime ? { background: accentHex } : null" />
-                        </label>
-                      </div>
-                      <div class="flex items-center gap-2">
-                        <span class="text-[11px] font-medium shrink-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">时间戳</span>
+                        <span class="text-[11px] font-medium shrink-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.timestamp') }}</span>
                         <div class="w-[200px] mc-select-wrap">
                           <SpeechOptionSelect v-model="model.capabilities.timestamps" :options="timestampOptions" :is-dark="isDark" compact drop-up menu-min-width="200px" />
                         </div>
                       </div>
                       <template v-if="selectedProviderId === 'aliyun_bailian_asr'">
                         <div class="flex items-center gap-2">
-                          <span class="text-[12px] font-medium shrink-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">是否开始分离</span>
+                          <span class="text-[12px] font-medium shrink-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.speakerDiarization') }}</span>
                           <label class="mc-switch" :class="model.capabilities.diarization ? 'on' : ''">
                             <input type="checkbox" :checked="model.capabilities.diarization" @change="toggleCapability(model, 'diarization')">
                             <span class="slider" :style="model.capabilities.diarization ? { background: accentHex } : null" />
                           </label>
                         </div>
                         <div class="flex items-center gap-2">
-                          <span class="text-[12px] font-medium shrink-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">语言</span>
+                          <span class="text-[12px] font-medium shrink-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.language') }}</span>
                           <div class="w-[200px] mc-select-wrap">
                             <SpeechOptionSelect v-model="model.language" :options="languageOptions" :is-dark="isDark" compact drop-up menu-min-width="220px" />
                           </div>
@@ -610,14 +686,14 @@ async function checkSelectedProvider() {
                       class="flex items-center gap-1.5 text-[12px] px-2.5 py-1.5 rounded-lg"
                       :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">
                       <i class="ri-information-line" />
-                      <span>{{ getAliyunAsrModelCapability(model.id).description }} · {{ formatAliyunAsrLimit(getAliyunAsrModelCapability(model.id)) }}</span>
+                      <span>{{ speechModelDescription(model) }} · {{ aliyunModelLimit(getAliyunAsrModelCapability(model.id)) }}</span>
                     </div>
                     <div class="pt-3 border-t" :class="isDark ? 'border-d4' : 'border-bdrL'">
                       <div class="flex items-center gap-1.5 mb-1.5">
-                        <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">额外参数</span>
+                        <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.extraParams') }}</span>
                         <button class="text-[11px] px-1.5 py-0.5 rounded border transition-colors"
                           :class="isDark ? 'border-d4 hover:bg-d3' : 'border-bdrL hover:bg-l3'" :style="{ color: accentHex }"
-                          @click="addParamToModel(model)"><i class="ri-add-line" /> 添加</button>
+                          @click="addParamToModel(model)"><i class="ri-add-line" /> {{ copy('actions.addParam') }}</button>
                      </div>
                       <div v-for="(pv, pk) in model.customParams" :key="pk" class="flex flex-wrap items-center gap-2 mb-1.5">
                         <input :value="pk" @change="e => renameParam(model, pk, e)"
@@ -631,7 +707,7 @@ async function checkSelectedProvider() {
                       </div>
                       <p v-if="!model.customParams || !Object.keys(model.customParams).length" class="text-[11px]"
                         :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                        暂无。可添加覆盖该模型的请求参数。
+                        {{ copy('hints.customParams') }}
                       </p>
                     </div>
                   </div>
@@ -644,15 +720,15 @@ async function checkSelectedProvider() {
           <footer class="config-footer">
             <div class="config-footer__status">
               <strong :class="providerReady(selectedProviderId) ? 'text-emerald-500' : isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                {{ providerReady(selectedProviderId) ? '配置完整，可以用于转录' : selectedForm.enabled ? '已启用，但配置尚未完整' : '当前服务商未启用' }}
+                {{ providerReady(selectedProviderId) ? copy('status.configuredForTranscription') : selectedForm.enabled ? copy('status.enabledIncomplete') : copy('status.providerDisabled') }}
               </strong>
-              <small v-if="!isDefaultProvider(selectedProviderId) && defaultModelOptions.length" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">当前默认：{{ defaultModelOptions.find(o => o.value === draft.defaultModelRef)?.label || '未设置' }}</small>
+              <small v-if="!isDefaultProvider(selectedProviderId) && defaultModelOptions.length" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('status.currentDefault', { model: defaultModelOptions.find(o => o.value === draft.defaultModelRef)?.label || copy('status.notSet') }) }}</small>
               <small v-if="checkResults[selectedProviderId]" :class="checkResults[selectedProviderId].success ? 'check-result--success' : 'check-result--error'">{{ checkResults[selectedProviderId].message }}</small>
             </div>
             <div class="config-footer__actions">
-              <button v-if="!isDefaultProvider(selectedProviderId)" class="secondary-button" :class="isDark ? 'secondary-button--dark' : 'secondary-button--light'" @click="setDefaultProvider()"><i class="ri-star-line" />设为默认</button>
-              <button class="secondary-button" :class="isDark ? 'secondary-button--dark' : 'secondary-button--light'" :disabled="Boolean(checkingProviderId)" @click="checkSelectedProvider"><i :class="checkingProviderId === selectedProviderId ? 'ri-loader-4-line animate-spin' : 'ri-pulse-line'" />{{ checkingProviderId === selectedProviderId ? '检查中' : '检查配置' }}</button>
-              <button class="primary-button" :disabled="saving || !dirty" @click="saveSettings"><i :class="saving ? 'ri-loader-4-line animate-spin' : 'ri-save-3-line'" />{{ saving ? '保存中' : '保存配置' }}</button>
+              <button v-if="!isDefaultProvider(selectedProviderId)" class="secondary-button" :class="isDark ? 'secondary-button--dark' : 'secondary-button--light'" @click="setDefaultProvider()"><i class="ri-star-line" />{{ copy('actions.setDefault') }}</button>
+              <button class="secondary-button" :class="isDark ? 'secondary-button--dark' : 'secondary-button--light'" :disabled="Boolean(checkingProviderId)" @click="checkSelectedProvider"><i :class="checkingProviderId === selectedProviderId ? 'ri-loader-4-line animate-spin' : 'ri-pulse-line'" />{{ checkingProviderId === selectedProviderId ? copy('actions.checking') : copy('actions.checkConfig') }}</button>
+              <button class="primary-button" :disabled="saving || !dirty" @click="saveSettings"><i :class="saving ? 'ri-loader-4-line animate-spin' : 'ri-save-3-line'" />{{ saving ? copy('actions.saving') : copy('actions.save') }}</button>
             </div>
 
           </footer>
@@ -662,8 +738,8 @@ async function checkSelectedProvider() {
 
     <section v-else class="tts-future" :class="isDark ? 'panel-dark' : 'panel-light'">
       <div class="tts-future__mark"><i class="ri-volume-up-line" /></div>
-      <span class="future-label">即将支持</span>
-      <h3 :class="isDark ? 'text-wt-main' : 'text-lt-main'">文本转语音配置将在后续开放</h3>
+      <span class="future-label">{{ copy('page.comingSoon') }}</span>
+      <h3 :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('page.ttsTitle') }}</h3>
     </section>
   </div>
 
@@ -671,42 +747,47 @@ async function checkSelectedProvider() {
       <div v-if="showAddModel" class="modal-overlay" @click.self="showAddModel = false">
         <div class="modal-dialog" :class="isDark ? 'modal-dialog--dark' : 'modal-dialog--light'">
           <div class="modal-head">
-            <h3 :class="isDark ? 'text-wt-main' : 'text-lt-main'">添加模型</h3>
+            <h3 :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('actions.addModel') }}</h3>
             <button class="modal-close" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'" @click="showAddModel = false"><i class="ri-close-line" /></button>
           </div>
           <div class="modal-body">
             <div class="grid grid-cols-2 gap-x-5 gap-y-3">
               <div>
-                <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">名称</label>
+                <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.name') }}</label>
                 <input v-model="newModel.name"
                   class="speech-param-input w-full h-8 px-2.5 text-[12px]"
-                  :class="paramInputCls" :style="paramInputStyle" placeholder="显示名称" />
+                  :class="paramInputCls" :style="paramInputStyle" :placeholder="copy('fields.displayName')" />
               </div>
               <div>
-                <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型 ID</label>
+                <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.modelId') }}</label>
                 <input v-model="newModel.id"
                   class="speech-param-input w-full h-8 px-2.5 text-[12px] font-mono"
                   :class="paramInputCls" :style="paramInputStyle"
-                  :placeholder="selectedProviderId === 'aliyun_bailian_asr' ? '百炼模型 ID' : 'whisper-1'" />
+                  :placeholder="selectedProviderId === 'aliyun_bailian_asr' ? copy('hints.aliyunModelId') : copy('hints.compatibleModelId')" />
               </div>
               <div>
-                <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">是否开始流式</label>
-                <div class="h-8 flex items-center">
+                <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.inputMode') }}</label>
+                <div class="min-h-8 flex items-center text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ speechInputLabel(newModel) }}</div>
+              </div>
+              <div v-if="getSpeechInputMode(selectedProviderId, newModel.id) === 'batch'">
+                <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.streamingText') }}</label>
+                <div class="min-h-8 flex items-center gap-2">
                   <label class="mc-switch" :class="newModel.streaming ? 'on' : ''">
-                    <input type="checkbox" :checked="newModel.streaming" @change="newModel.streaming = !newModel.streaming">
+                    <input v-model="newModel.streaming" type="checkbox" :aria-label="copy('hints.streamingAfterRecord')">
                     <span class="slider" :style="newModel.streaming ? { background: accentHex } : null" />
                   </label>
+                  <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('hints.streamingAfterRecord') }}</span>
                 </div>
               </div>
               <div>
-                <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">时间戳</label>
+                <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.timestamp') }}</label>
                 <div class="w-[200px] mc-select-wrap">
                   <SpeechOptionSelect v-model="newModel.timestamps" :options="timestampOptions" :is-dark="isDark" compact menu-min-width="200px" />
                 </div>
               </div>
               <template v-if="selectedProviderId === 'aliyun_bailian_asr'">
                 <div>
-                  <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">是否开始分离</label>
+                  <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.speakerDiarization') }}</label>
                   <div class="h-8 flex items-center">
                     <label class="mc-switch" :class="newModel.diarization ? 'on' : ''">
                       <input type="checkbox" :checked="newModel.diarization" @change="newModel.diarization = !newModel.diarization">
@@ -715,7 +796,7 @@ async function checkSelectedProvider() {
                   </div>
                 </div>
                 <div>
-                  <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">语言</label>
+                  <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.language') }}</label>
                   <div class="w-[200px] mc-select-wrap">
                     <SpeechOptionSelect v-model="newModel.language" :options="languageOptions" :is-dark="isDark" compact menu-min-width="220px" />
                   </div>
@@ -725,8 +806,8 @@ async function checkSelectedProvider() {
           </div>
 
           <div class="modal-footer">
-            <button class="secondary-button" :class="isDark ? 'secondary-button--dark' : 'secondary-button--light'" @click="showAddModel = false">取消</button>
-            <button class="primary-button" @click="confirmAddModel"><i class="ri-add-line" />确认添加</button>
+            <button class="secondary-button" :class="isDark ? 'secondary-button--dark' : 'secondary-button--light'" @click="showAddModel = false">{{ copy('actions.cancel') }}</button>
+            <button class="primary-button" @click="confirmAddModel"><i class="ri-add-line" />{{ copy('actions.confirmAdd') }}</button>
           </div>
         </div>
       </div>
@@ -735,17 +816,17 @@ async function checkSelectedProvider() {
       <div v-if="showFetchModal" class="modal-overlay" @click.self="showFetchModal = false">
         <div class="modal-dialog" :class="isDark ? 'modal-dialog--dark' : 'modal-dialog--light'">
           <div class="modal-head">
-            <h3 :class="isDark ? 'text-wt-main' : 'text-lt-main'">获取模型列表</h3>
+            <h3 :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('messages.modelListTitle') }}</h3>
             <button class="modal-close" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'" @click="showFetchModal = false"><i class="ri-close-line" /></button>
           </div>
           <div class="modal-body">
             <div class="space-y-3">
               <p class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-                从 {{ selectedDefinition.name }} 获取到 {{ fetchedModels.length }} 个模型，选择要添加的模型：
+                {{ copy('messages.modelListDescription', { provider: providerName(selectedProviderId), count: fetchedModels.length }) }}
               </p>
               <div class="relative">
                 <i class="ri-search-line absolute left-2.5 top-[8px] text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                <input v-model="fetchSearchQuery" type="text" placeholder="搜索模型..."
+                <input v-model="fetchSearchQuery" type="text" :placeholder="copy('actions.searchModels')"
                   class="w-full h-8 rounded-lg py-0 pl-7 pr-2 text-[12px] outline-none transition-colors"
                   :class="paramInputCls" :style="paramInputStyle" />
               </div>
@@ -770,21 +851,21 @@ async function checkSelectedProvider() {
                   </div>
                   <span class="flex-1 min-w-0 truncate text-[12px] font-mono" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ model.id }}</span>
                   <span v-if="existingModelIds.includes(model.id)" class="text-[10px] px-1.5 py-0.5 rounded shrink-0"
-                    :class="isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux'">已添加</span>
+                    :class="isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux'">{{ copy('actions.existing') }}</span>
                 </div>
                 <div v-if="filteredFetchedModels.length === 0" class="text-center py-6">
-                  <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">无匹配模型</span>
+                  <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('actions.noMatch') }}</span>
                 </div>
               </div>
             </div>
           </div>
           <div class="modal-footer">
             <div class="flex-1 text-[11px]" :style="{ color: accentHex }">
-              <span v-if="fetchSelectedIds.length > 0">已选择 {{ fetchSelectedIds.length }} 个模型</span>
+              <span v-if="fetchSelectedIds.length > 0">{{ copy('actions.selectedModels', { count: fetchSelectedIds.length }) }}</span>
             </div>
-            <button class="secondary-button" :class="isDark ? 'secondary-button--dark' : 'secondary-button--light'" @click="showFetchModal = false">取消</button>
+            <button class="secondary-button" :class="isDark ? 'secondary-button--dark' : 'secondary-button--light'" @click="showFetchModal = false">{{ copy('actions.cancel') }}</button>
             <button class="primary-button" :disabled="fetchSelectedIds.length === 0" @click="confirmFetchAdd">
-              <i class="ri-add-line text-[16px]"/>添加选中 ({{ fetchSelectedIds.length }})
+              {{ copy('actions.addSelected', { count: fetchSelectedIds.length }) }}
             </button>
           </div>
         </div>
@@ -992,7 +1073,7 @@ async function checkSelectedProvider() {
 
 @media (prefers-reduced-motion: reduce) { .mc-switch .slider, .mc-switch .slider::before { transition: none; } }
 
-/* 响应式：窄屏时堆叠布局，服务商列表限高+滚动 */
+/* Stack the provider rail and configuration panel at narrow widths. */
 @container (max-width: 680px) {
   .speech-layout {
     grid-template-columns: 1fr;
@@ -1015,7 +1096,7 @@ async function checkSelectedProvider() {
   .config-body { padding: 12px; gap: 10px; }
 }
 
-/* 极窄屏：进一步压缩间距 */
+/* Reduce spacing further on very narrow layouts. */
 @container (max-width: 480px) {
   .speech-page { padding: 8px; }
   .speech-layout { gap: 8px; }

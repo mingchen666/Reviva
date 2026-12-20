@@ -689,6 +689,31 @@
   font-size: 9.7px;
   line-height: 1.4;
 }
+:lang(en) .web-provider-trigger,
+:lang(en) .web-provider-option,
+:lang(en) .media-option-row {
+  align-items: flex-start;
+  min-height: 0;
+}
+:lang(en) .web-provider-trigger > .flex-1,
+:lang(en) .web-provider-option > .flex-1,
+:lang(en) .web-provider-option .truncate,
+:lang(en) .compact-select__option,
+:lang(en) .media-option-row__copy,
+:lang(en) .media-option-row__copy strong,
+:lang(en) .media-option-row__copy small {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+:lang(en) .compact-select__option {
+  height: auto;
+  min-height: 56px;
+}
+:lang(en) .web-settings-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 150px);
+}
 .media-switch {
   width: 36px;
   height: 21px;

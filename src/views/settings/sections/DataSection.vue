@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
 import { useMessage } from '@/components/MsMessage/useMessage'
@@ -11,6 +12,7 @@ const ss = useSettingsStore()
 const isDark = computed(() => appStore.isDark)
 const msg = useMessage()
 const mbox = useMessageBox()
+const { t } = useI18n({ useScope: 'global' })
 
 const cacheSize = ref('--')
 const tempSize = ref('--')
@@ -27,6 +29,25 @@ const backupResult = ref(null)
 const backupError = ref('')
 const restoreLoading = ref(false)
 const configLoadingMode = ref('')
+const transferModal = ref(false)
+const transferLoading = ref(false)
+const transferError = ref('')
+const transferSummary = ref(null)
+const transferResult = ref(null)
+const includeTransferCredentials = ref(true)
+const selectedTransferCategories = ref(['providers', 'settings', 'conversations', 'notes', 'memories', 'usage'])
+const transferCategories = computed(() => [
+  { id: 'providers', icon: 'ri-cloud-line', iconClass: 'text-brand-400' },
+  { id: 'settings', icon: 'ri-settings-3-line', iconClass: 'text-violet-400' },
+  { id: 'conversations', icon: 'ri-chat-3-line', iconClass: 'text-sky-400' },
+  { id: 'notes', icon: 'ri-sticky-note-line', iconClass: 'text-emerald-400' },
+  { id: 'memories', icon: 'ri-lightbulb-line', iconClass: 'text-amber-400' },
+  { id: 'usage', icon: 'ri-bar-chart-2-line', iconClass: 'text-cyan-400' },
+].map(item => ({
+  ...item,
+  label: t(`settings.data.categories.${item.id}.label`),
+  description: t(`settings.data.categories.${item.id}.description`),
+})))
 
 function fmtSize(bytes) {
   if (bytes < 1024) return bytes + ' B'
@@ -38,10 +59,10 @@ function fmtSize(bytes) {
 async function loadDataMetrics() {
   const api = window.electronAPI
   if (!api?.getDataSize || !api?.getCacheSize || !api?.getTempSize) {
-    sizeError.value = '当前版本不支持存储空间统计，请重启应用后重试'
-    dataSize.value = '获取失败'
-    cacheSize.value = '获取失败'
-    tempSize.value = '获取失败'
+    sizeError.value = t('settings.data.metrics.unsupported')
+    dataSize.value = t('settings.data.metrics.failed')
+    cacheSize.value = t('settings.data.metrics.failed')
+    tempSize.value = t('settings.data.metrics.failed')
     sizeLoading.value = false
     return
   }
@@ -53,17 +74,17 @@ async function loadDataMetrics() {
       api.getCacheSize(),
       api.getTempSize(),
     ])
-    if (!dataResult?.success) throw new Error(dataResult?.error || '数据目录大小获取失败')
-    if (!cacheResult?.success) throw new Error(cacheResult?.error || '系统缓存大小获取失败')
-    if (!tempResult?.success) throw new Error(tempResult?.error || '临时文件大小获取失败')
+    if (!dataResult?.success) throw new Error(dataResult?.error || t('settings.data.metrics.dataFailed'))
+    if (!cacheResult?.success) throw new Error(cacheResult?.error || t('settings.data.metrics.cacheFailed'))
+    if (!tempResult?.success) throw new Error(tempResult?.error || t('settings.data.metrics.tempFailed'))
     dataSize.value = dataResult.data.total
     cacheSize.value = cacheResult.data.formatted
     tempSize.value = tempResult.data.formatted
   } catch (err) {
-    sizeError.value = err.message || '获取失败'
-    dataSize.value = '获取失败'
-    cacheSize.value = '获取失败'
-    tempSize.value = '获取失败'
+    sizeError.value = err.message || t('settings.data.metrics.failed')
+    dataSize.value = t('settings.data.metrics.failed')
+    cacheSize.value = t('settings.data.metrics.failed')
+    tempSize.value = t('settings.data.metrics.failed')
   } finally {
     sizeLoading.value = false
   }
@@ -81,16 +102,16 @@ async function clearCache() {
   cacheClearConfirm.value = false
   cacheClearLoading.value = true
   try {
-    if (!window.electronAPI?.clearCache) throw new Error('当前版本不支持清理 系统缓存')
+    if (!window.electronAPI?.clearCache) throw new Error(t('settings.data.metrics.cacheUnsupported'))
     const result = await window.electronAPI.clearCache()
-    if (!result?.success) throw new Error(result?.error || '清理 系统缓存失败')
+    if (!result?.success) throw new Error(result?.error || t('settings.data.metrics.cacheClearFailed'))
     await loadDataMetrics()
-    msg.success(`已清理 ${fmtSize(result.data?.clearedBytes || 0)} 系统缓存`, {
-      title: '缓存清理完成',
+    msg.success(t('settings.data.metrics.cacheCleared', { size: fmtSize(result.data?.clearedBytes || 0) }), {
+      title: t('settings.data.metrics.cacheClearComplete'),
       duration: 3200,
     })
   } catch (err) {
-    msg.error(err.message || '清理 系统缓存失败', { title: '清理失败', duration: 5000 })
+    msg.error(err.message || t('settings.data.metrics.cacheClearFailed'), { title: t('settings.data.metrics.clearFailed'), duration: 5000 })
   } finally {
     cacheClearLoading.value = false
   }
@@ -100,16 +121,16 @@ async function clearTempFiles() {
   tempClearConfirm.value = false
   tempClearLoading.value = true
   try {
-    if (!window.electronAPI?.clearTempFiles) throw new Error('当前版本不支持清理临时文件')
+    if (!window.electronAPI?.clearTempFiles) throw new Error(t('settings.data.metrics.tempUnsupported'))
     const result = await window.electronAPI.clearTempFiles()
-    if (!result?.success) throw new Error(result?.error || '清理临时文件失败')
+    if (!result?.success) throw new Error(result?.error || t('settings.data.metrics.tempClearFailed'))
     await loadDataMetrics()
-    msg.success(`已清理 ${fmtSize(result.data?.clearedBytes || 0)} 临时文件`, {
-      title: '临时文件清理完成',
+    msg.success(t('settings.data.metrics.tempCleared', { size: fmtSize(result.data?.clearedBytes || 0) }), {
+      title: t('settings.data.metrics.tempClearComplete'),
       duration: 3200,
     })
   } catch (err) {
-    msg.error(err.message || '清理临时文件失败', { title: '清理失败', duration: 5000 })
+    msg.error(err.message || t('settings.data.metrics.tempClearFailed'), { title: t('settings.data.metrics.clearFailed'), duration: 5000 })
   } finally {
     tempClearLoading.value = false
   }
@@ -131,14 +152,80 @@ async function exportConfig() {
   configLoadingMode.value = 'export'
   try {
     const result = await window.electronAPI.exportSettings()
-    if (!result?.success) throw new Error(result?.error || '导出配置失败')
+    if (!result?.success) throw new Error(result?.error || t('settings.data.config.exportFailed'))
     downloadJson(result.data, `reviva-settings-${new Date().toISOString().slice(0, 10)}.json`)
-    msg.success('配置文件已导出', { title: '导出完成', duration: 3200 })
+    msg.success(t('settings.data.config.exported'), { title: t('settings.data.config.exportComplete'), duration: 3200 })
   } catch (err) {
-    msg.error(err.message || '导出配置失败', { title: '导出失败', duration: 5000 })
+    msg.error(err.message || t('settings.data.config.exportFailed'), { title: t('settings.data.transfer.titleFailed'), duration: 5000 })
   } finally {
     configLoadingMode.value = ''
   }
+}
+
+async function openTransferModal() {
+  transferModal.value = true
+  transferError.value = ''
+  transferResult.value = null
+  transferSummary.value = null
+  includeTransferCredentials.value = true
+  selectedTransferCategories.value = transferCategories.value.map(item => item.id)
+  if (!window.electronAPI?.dataTransfer?.getSummary) return
+  try {
+    const result = await window.electronAPI.dataTransfer.getSummary()
+    if (!result?.success) throw new Error(result?.error || t('settings.data.transfer.summaryFailed'))
+    transferSummary.value = result.data
+  } catch (err) {
+    transferError.value = err.message || t('settings.data.transfer.summaryFailed')
+  }
+}
+
+function toggleTransferCategory(id) {
+  const selected = new Set(selectedTransferCategories.value)
+  if (selected.has(id)) selected.delete(id)
+  else selected.add(id)
+  selectedTransferCategories.value = transferCategories.value.map(item => item.id).filter(item => selected.has(item))
+}
+
+function transferCount(id) {
+  const summary = transferSummary.value?.[id]
+  if (!summary) return t('settings.data.transfer.countLoading')
+  return t('settings.data.transfer.count', { count: summary.count ?? 0 })
+}
+
+async function exportToApp() {
+  if (!selectedTransferCategories.value.length) {
+    transferError.value = t('settings.data.transfer.selectOne')
+    return
+  }
+  if (!window.electronAPI?.dataTransfer?.export) return
+  transferLoading.value = true
+  transferError.value = ''
+  try {
+    const result = await window.electronAPI.dataTransfer.export({
+      // Refs deeply proxy arrays; Electron IPC cannot structured-clone a Vue Proxy.
+      categories: [...selectedTransferCategories.value],
+      includeCredentials: includeTransferCredentials.value,
+    })
+    if (result?.canceled) return
+    if (!result?.success) throw new Error(result?.error || t('settings.data.transfer.exportFailed'))
+    transferResult.value = result.data
+    transferModal.value = false
+    if (result.data.credentialCount > 0) {
+      msg.warning(t('settings.data.transfer.exportedWithCredentials', { fileName: result.data.fileName, count: result.data.credentialCount }), { title: t('settings.data.transfer.titleDone'), duration: 6500 })
+    } else {
+      msg.success(t('settings.data.transfer.exported', { fileName: result.data.fileName }), { title: t('settings.data.transfer.titleDone'), duration: 4500 })
+    }
+  } catch (err) {
+    transferError.value = err.message || t('settings.data.transfer.exportFailed')
+    msg.error(transferError.value, { title: t('settings.data.transfer.titleFailed'), duration: 5200 })
+  } finally {
+    transferLoading.value = false
+  }
+}
+
+async function revealTransfer() {
+  const filePath = transferResult.value?.path
+  if (filePath && window.electronAPI?.showItemInFolder) await window.electronAPI.showItemInFolder(filePath)
 }
 
 async function applyImportedRuntimeSettings(importedKeys = []) {
@@ -154,7 +241,7 @@ async function applyImportedRuntimeSettings(importedKeys = []) {
     enqueue(async () => {
       const shortcutBindings = await api.db.settings.get('shortcutBindings')
       if (!shortcutBindings || typeof shortcutBindings !== 'object') {
-        return { ok: false, error: '快捷键配置不可用' }
+        return { ok: false, error: t('settings.data.config.shortcutUnavailable') }
       }
       const result = await api.shortcuts.register(shortcutBindings)
       // Keep renderer shortcuts (app actions and input bindings) in sync with
@@ -182,25 +269,25 @@ async function importConfig() {
       const data = JSON.parse(text)
       if (!window.electronAPI?.importSettings) return
       const result = await window.electronAPI.importSettings(data)
-      if (!result?.success) throw new Error(result?.error || '导入配置失败')
+      if (!result?.success) throw new Error(result?.error || t('settings.data.config.importFailed'))
       await ss.loadFromDb()
       ss.applyAccentColor()
       ss.applyThemeMode()
       const hasRuntimeWarning = await applyImportedRuntimeSettings(result.data?.importedKeys || [])
       if (hasRuntimeWarning) {
-        msg.warning('配置已导入，部分系统设置或快捷键将在重启后生效', {
-          title: '配置导入完成',
+        msg.warning(t('settings.data.config.importRuntimeWarning'), {
+          title: t('settings.data.config.importComplete'),
           duration: 5200,
         })
       } else {
-        msg.success(`已导入 ${result.data?.importedCount ?? 0} 项配置`, {
-          title: result.data?.legacy ? '旧版配置导入完成' : '配置导入完成',
+        msg.success(t('settings.data.config.importedCount', { count: result.data?.importedCount ?? 0 }), {
+          title: result.data?.legacy ? t('settings.data.config.legacyImportComplete') : t('settings.data.config.importComplete'),
           duration: 3800,
         })
       }
     } catch (err) {
       console.error('Import failed:', err)
-      msg.error(err.message || '导入配置失败', { title: '导入失败', duration: 5200 })
+      msg.error(err.message || t('settings.data.config.importFailed'), { title: t('settings.data.transfer.titleFailed'), duration: 5200 })
     } finally {
       configLoadingMode.value = ''
     }
@@ -216,17 +303,17 @@ async function createBackup(mode) {
   try {
     const result = await window.electronAPI.backup.create({ mode })
     if (result?.canceled) return
-    if (!result?.success) throw new Error(result?.error || '备份失败')
+    if (!result?.success) throw new Error(result?.error || t('settings.data.backup.failed'))
     backupResult.value = result.data
-    msg.success(`已创建 ${result.data.fileName}`, {
-      title: '备份完成',
+    msg.success(t('settings.data.backup.createdToast', { fileName: result.data.fileName }), {
+      title: t('settings.data.backup.complete'),
       duration: 4200,
     })
     await loadDataMetrics()
   } catch (err) {
-    backupError.value = err.message || '备份失败'
+    backupError.value = err.message || t('settings.data.backup.failed')
     msg.error(backupError.value, {
-      title: '备份失败',
+      title: t('settings.data.backup.failed'),
       duration: 5200,
     })
   } finally {
@@ -242,12 +329,12 @@ async function revealBackup() {
 
 async function restoreBackup() {
   const confirmed = await mbox.confirm({
-    title: '恢复本地数据',
-    subtitle: '应用会先校验备份并创建当前数据的安全备份',
-    message: '恢复将替换当前数据库，并覆盖备份包中包含的工作区文件。准备完成后应用会立即重启。',
+    title: t('settings.data.backup.restoreTitle'),
+    subtitle: t('settings.data.backup.restoreSubtitle'),
+    message: t('settings.data.backup.restoreWarning'),
     variant: 'warning',
-    confirmText: '选择备份并恢复',
-    cancelText: '取消',
+    confirmText: t('settings.data.backup.restoreConfirm'),
+    cancelText: t('settings.data.backup.restoreCancel'),
   })
   if (!confirmed) return
   restoreLoading.value = true
@@ -255,12 +342,12 @@ async function restoreBackup() {
   try {
     const result = await window.electronAPI?.backup?.prepareRestore?.()
     if (result?.canceled) return
-    if (!result?.success) throw new Error(result?.error || '恢复准备失败')
-    msg.success('备份已校验，正在重启并恢复数据', { title: '恢复准备完成', duration: 3000 })
+    if (!result?.success) throw new Error(result?.error || t('settings.data.backup.restoreFailed'))
+    msg.success(t('settings.data.backup.restoreValidated'), { title: t('settings.data.backup.restoreReady'), duration: 3000 })
     await window.electronAPI?.relaunch?.()
   } catch (err) {
-    backupError.value = err?.message || '恢复准备失败'
-    msg.error(backupError.value, { title: '恢复失败', duration: 6000 })
+    backupError.value = err?.message || t('settings.data.backup.restoreFailed')
+    msg.error(backupError.value, { title: t('settings.data.backup.restoreErrorTitle'), duration: 6000 })
   } finally {
     restoreLoading.value = false
   }
@@ -289,9 +376,9 @@ onMounted(async () => {
   loadDataMetrics()
   const result = await window.electronAPI?.backup?.getRestoreResult?.()
   if (result?.data?.success) {
-    msg.success(`已从 ${result.data.sourceFileName || '备份包'} 恢复数据`, { title: '数据恢复完成', duration: 6000 })
+    msg.success(t('settings.data.backup.restored', { fileName: result.data.sourceFileName || t('settings.data.backup.archive') }), { title: t('settings.data.backup.restoredTitle'), duration: 6000 })
   } else if (result?.data && result.data.success === false) {
-    msg.error(result.data.error || '数据恢复失败', { title: '恢复未完成', duration: 8000 })
+    msg.error(result.data.error || t('settings.data.backup.restoreFailedTitle'), { title: t('settings.data.backup.restoreNotComplete'), duration: 8000 })
   }
 })
 </script>
@@ -302,21 +389,21 @@ onMounted(async () => {
     <div class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
       <div class="flex items-center gap-2 mb-3">
         <i class="ri-hard-drive-2-line text-emerald-400 text-[14px]" />
-        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">本地数据</span>
+        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.metrics.localData') }}</span>
       </div>
       <div class="grid grid-cols-3 gap-3 mb-3">
         <div class="rounded-lg p-3" :class="isDark ? 'bg-d0 border border-d4' : 'bg-l2 border border-bdrF'">
-          <div class="text-[10px] font-medium mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">数据目录大小</div>
+          <div class="text-[10px] font-medium mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.metrics.dataSize') }}</div>
           <div v-if="sizeLoading" class="h-4 w-20 rounded animate-pulse" :class="isDark ? 'bg-d4' : 'bg-l4'" />
           <div v-else class="text-[16px] font-bold leading-none" :class="sizeError ? (isDark ? 'text-red-400' : 'text-red-500') : (isDark ? 'text-wt-main' : 'text-lt-main')">{{ dataSize }}</div>
         </div>
         <div class="rounded-lg p-3" :class="isDark ? 'bg-d0 border border-d4' : 'bg-l2 border border-bdrF'">
-          <div class="text-[10px] font-medium mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">缓存大小</div>
+          <div class="text-[10px] font-medium mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.metrics.cache') }}</div>
           <div v-if="sizeLoading" class="h-4 w-16 rounded animate-pulse" :class="isDark ? 'bg-d4' : 'bg-l4'" />
           <div v-else class="text-[16px] font-bold leading-none" :class="sizeError ? (isDark ? 'text-red-400' : 'text-red-500') : (isDark ? 'text-wt-main' : 'text-lt-main')">{{ cacheSize }}</div>
         </div>
         <div class="rounded-lg p-3" :class="isDark ? 'bg-d0 border border-d4' : 'bg-l2 border border-bdrF'">
-          <div class="text-[10px] font-medium mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">临时文件</div>
+          <div class="text-[10px] font-medium mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.metrics.temp') }}</div>
           <div v-if="sizeLoading" class="h-4 w-12 rounded animate-pulse" :class="isDark ? 'bg-d4' : 'bg-l4'" />
           <div v-else class="text-[16px] font-bold leading-none" :class="sizeError ? (isDark ? 'text-red-400' : 'text-red-500') : (isDark ? 'text-wt-main' : 'text-lt-main')">{{ tempSize }}</div>
         </div>
@@ -329,16 +416,16 @@ onMounted(async () => {
         <button @click="openDataDir" :disabled="!ss.workDirRoot" class="row w-full flex items-center gap-3 py-2.5 px-2 rounded-lg text-left transition-colors disabled:opacity-45 disabled:cursor-not-allowed" :class="isDark ? 'hover:bg-white/4' : 'hover:bg-l4'">
           <i class="ri-folder-open-line text-[14px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">打开授权根目录</div>
-            <div class="text-[10px] font-mono truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ ss.workDirRoot || '未配置' }}</div>
+            <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.metrics.openRoot') }}</div>
+            <div class="text-[10px] font-mono truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ ss.workDirRoot || t('settings.data.metrics.notConfigured') }}</div>
           </div>
           <i class="ri-arrow-right-up-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
         </button>
         <button @click="cacheClearConfirm = true" :disabled="cacheClearLoading" class="row w-full flex items-center gap-3 py-2.5 px-2 rounded-lg text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed" :class="isDark ? 'hover:bg-white/4' : 'hover:bg-l4'">
           <i class="ri-delete-bin-line text-[14px] text-amber-400" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">清理系统缓存</div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">清理网页请求缓存，不影响知识库与对话</div>
+            <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.metrics.clearCache') }}</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.metrics.clearCacheDescription') }}</div>
           </div>
           <i v-if="cacheClearLoading" class="ri-loader-4-line text-[12px] animate-spin" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <span v-else class="ctx-pill" :class="isDark ? 'bg-d4 text-wt-dim border border-bdr' : 'bg-l4 text-lt-aux border border-bdrF'">{{ cacheSize }}</span>
@@ -346,8 +433,8 @@ onMounted(async () => {
         <button @click="tempClearConfirm = true" :disabled="tempClearLoading" class="row w-full flex items-center gap-3 py-2.5 px-2 rounded-lg text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed" :class="isDark ? 'hover:bg-white/4' : 'hover:bg-l4'">
           <i class="ri-folder-reduce-line text-[14px] text-cyan-400" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">清理临时文件</div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">清理工作区 /tmp，不影响解析缓存与正式文件</div>
+            <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.metrics.clearTemp') }}</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.metrics.clearTempDescription') }}</div>
           </div>
           <i v-if="tempClearLoading" class="ri-loader-4-line text-[12px] animate-spin" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <span v-else class="ctx-pill" :class="isDark ? 'bg-d4 text-wt-dim border border-bdr' : 'bg-l4 text-lt-aux border border-bdrF'">{{ tempSize }}</span>
@@ -359,15 +446,15 @@ onMounted(async () => {
     <div class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
       <div class="flex items-center gap-2 mb-1">
         <i class="ri-download-cloud-line text-brand-400 text-[14px]" />
-        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">导出与备份</span>
+        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.config.title') }}</span>
       </div>
-      <p class="text-[11px] mb-3" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">迁移偏好、模型服务商、网络、沙箱、通知与快捷键配置</p>
+      <p class="text-[11px] mb-3" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.config.description') }}</p>
       <div class="grid grid-cols-2 gap-2">
         <button @click="exportConfig" :disabled="!!configLoadingMode" class="row flex items-center gap-3 py-3 px-3 rounded-lg text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed" :class="isDark ? 'bg-d0 border border-d4 hover:border-brand-400/30' : 'bg-l2 border border-bdrF hover:border-brand-200'">
           <i class="ri-archive-line text-[16px] text-brand-400" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">导出应用配置</div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">偏好 / 服务商与模型 / 网络 / 沙箱</div>
+            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.config.export') }}</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.config.exportDescription') }}</div>
           </div>
           <i v-if="configLoadingMode === 'export'" class="ri-loader-4-line text-[12px] animate-spin" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <i v-else class="ri-download-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
@@ -375,8 +462,8 @@ onMounted(async () => {
         <button @click="importConfig" :disabled="!!configLoadingMode" class="row flex items-center gap-3 py-3 px-3 rounded-lg text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed" :class="isDark ? 'bg-d0 border border-d4 hover:border-emerald-400/30' : 'bg-l2 border border-bdrF hover:border-emerald-200'">
           <i class="ri-upload-cloud-line text-[16px] text-emerald-400" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">导入应用配置</div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">校验 JSON 后覆盖对应配置项</div>
+            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.config.import') }}</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.config.importDescription') }}</div>
           </div>
           <i v-if="configLoadingMode === 'import'" class="ri-loader-4-line text-[12px] animate-spin" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <i v-else class="ri-folder-open-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
@@ -384,7 +471,29 @@ onMounted(async () => {
       </div>
       <div class="mt-3 pt-3 flex items-center gap-2 text-[10px]" :class="isDark ? 'text-wt-dim border-t border-d4' : 'text-lt-aux border-t border-bdrF'">
         <i class="ri-error-warning-line text-amber-400 text-[11px]" />
-        <span>导出文件可能包含 API Key 与代理凭据，请妥善保管，不要公开分享</span>
+        <span>{{ t('settings.data.config.credentialWarning') }}</span>
+      </div>
+    </div>
+
+    <!-- Cross-device export -->
+    <div class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
+      <div class="flex items-center gap-2 mb-1">
+        <i class="ri-smartphone-line text-violet-400 text-[14px]" />
+        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.transfer.title') }}</span>
+      </div>
+      <p class="text-[11px] mb-3" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.transfer.description') }}</p>
+      <button @click="openTransferModal" :disabled="!!transferLoading" class="row w-full flex items-center gap-3 py-3 px-3 rounded-lg text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed" :class="isDark ? 'bg-d0 border border-d4 hover:border-violet-400/30' : 'bg-l2 border border-bdrF hover:border-violet-200'">
+        <i class="ri-export-line text-[16px] text-violet-400" />
+        <div class="flex-1 min-w-0">
+          <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.transfer.button') }}</div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.transfer.buttonDescription') }}</div>
+        </div>
+        <i class="ri-arrow-right-line text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
+      </button>
+      <div v-if="transferResult" class="mt-3 pt-3 flex items-center gap-2 text-[10px]" :class="isDark ? 'text-wt-dim border-t border-d4' : 'text-lt-aux border-t border-bdrF'">
+        <i class="ri-checkbox-circle-line text-emerald-400 text-[11px]" />
+        <span class="flex-1 min-w-0 truncate">{{ t('settings.data.transfer.generated', { fileName: transferResult.fileName, size: fmtSize(transferResult.size) }) }}</span>
+        <button @click="revealTransfer" class="px-2 py-1 rounded-md font-medium" :class="isDark ? 'bg-d4 text-wt-sub hover:bg-white/8' : 'bg-l4 text-lt-sub hover:bg-l5'">{{ t('settings.data.transfer.locate') }}</button>
       </div>
     </div>
 
@@ -392,15 +501,15 @@ onMounted(async () => {
     <div class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
       <div class="flex items-center gap-2 mb-1">
         <i class="ri-safe-2-line text-cyan-400 text-[14px]" />
-        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">数据备份</span>
+        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.backup.title') }}</span>
       </div>
-      <p class="text-[11px] mb-3" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">创建本地备份包；配置 JSON 导入导出仍保留在上方</p>
+      <p class="text-[11px] mb-3" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.backup.description') }}</p>
       <div class="grid gap-2" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));">
         <button @click="createBackup('full')" :disabled="!!backupLoadingMode" class="row flex items-center gap-3 py-3 px-3 rounded-lg text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed" :class="isDark ? 'bg-d0 border border-d4 hover:border-cyan-400/30' : 'bg-l2 border border-bdrF hover:border-cyan-200'">
           <i class="ri-database-2-line text-[16px] text-cyan-400" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">完整数据备份</div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">数据库 / 文档 / 笔记 / 知识库 / 产物</div>
+            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.backup.full') }}</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.backup.fullDescription') }}</div>
           </div>
           <i v-if="backupLoadingMode === 'full'" class="ri-loader-4-line text-[12px] animate-spin" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <i v-else class="ri-download-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
@@ -408,8 +517,8 @@ onMounted(async () => {
         <button @click="createBackup('compact')" :disabled="!!backupLoadingMode" class="row flex items-center gap-3 py-3 px-3 rounded-lg text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed" :class="isDark ? 'bg-d0 border border-d4 hover:border-emerald-400/30' : 'bg-l2 border border-bdrF hover:border-emerald-200'">
           <i class="ri-filter-3-line text-[16px] text-emerald-400" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">精简备份</div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">保留核心文字资料，不含原片与大型附件</div>
+            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.backup.compact') }}</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.backup.compactDescription') }}</div>
           </div>
           <i v-if="backupLoadingMode === 'compact'" class="ri-loader-4-line text-[12px] animate-spin" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <i v-else class="ri-download-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
@@ -417,8 +526,8 @@ onMounted(async () => {
         <button @click="createBackup('database')" :disabled="!!backupLoadingMode" class="row flex items-center gap-3 py-3 px-3 rounded-lg text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed" :class="isDark ? 'bg-d0 border border-d4 hover:border-amber-400/30' : 'bg-l2 border border-bdrF hover:border-amber-200'">
           <i class="ri-hard-drive-line text-[16px] text-amber-400" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">数据库备份</div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">仅 SQLite 快照，高级用途</div>
+            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.backup.database') }}</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.backup.databaseDescription') }}</div>
           </div>
           <i v-if="backupLoadingMode === 'database'" class="ri-loader-4-line text-[12px] animate-spin" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <i v-else class="ri-download-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
@@ -426,8 +535,8 @@ onMounted(async () => {
         <button @click="restoreBackup" :disabled="restoreLoading || !!backupLoadingMode" class="row flex items-center gap-3 py-3 px-3 rounded-lg text-left transition-colors disabled:opacity-55 disabled:cursor-not-allowed" :class="isDark ? 'bg-d0 border border-d4 hover:border-sky-400/30' : 'bg-l2 border border-bdrF hover:border-sky-200'">
           <i class="ri-upload-2-line text-[16px] text-sky-400" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">恢复数据</div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">校验备份 / 自动安全备份 / 重启恢复</div>
+            <div class="text-[12px] font-bold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.backup.restore') }}</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.backup.restoreDescription') }}</div>
           </div>
           <i v-if="restoreLoading" class="ri-loader-4-line animate-spin text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <i v-else class="ri-restart-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
@@ -435,8 +544,8 @@ onMounted(async () => {
       </div>
       <div v-if="backupResult" class="mt-3 pt-3 flex items-center gap-2 text-[10px]" :class="isDark ? 'text-wt-dim border-t border-d4' : 'text-lt-aux border-t border-bdrF'">
         <i class="ri-checkbox-circle-line text-emerald-400 text-[11px]" />
-        <span class="flex-1 min-w-0 truncate">已创建 {{ backupResult.fileName }}，包大小 {{ fmtSize(backupResult.size) }}，包含 {{ backupResult.fileCount }} 个文件</span>
-        <button @click="revealBackup" class="px-2 py-1 rounded-md font-medium" :class="isDark ? 'bg-d4 text-wt-sub hover:bg-white/8' : 'bg-l4 text-lt-sub hover:bg-l5'">定位</button>
+        <span class="flex-1 min-w-0 truncate">{{ t('settings.data.backup.created', { fileName: backupResult.fileName, size: fmtSize(backupResult.size), count: backupResult.fileCount }) }}</span>
+        <button @click="revealBackup" class="px-2 py-1 rounded-md font-medium" :class="isDark ? 'bg-d4 text-wt-sub hover:bg-white/8' : 'bg-l4 text-lt-sub hover:bg-l5'">{{ t('settings.data.transfer.locate') }}</button>
       </div>
       <div v-if="backupError" class="mt-3 pt-3 flex items-center gap-2 text-[10px]" :class="isDark ? 'text-red-400 border-t border-d4' : 'text-red-500 border-t border-bdrF'">
         <i class="ri-error-warning-line text-[11px]" />
@@ -448,28 +557,80 @@ onMounted(async () => {
     <div class="rounded-xl p-4" :class="isDark ? 'bg-red-400/4 border border-red-400/20' : 'bg-red-50/40 border border-red-100'">
       <div class="flex items-center gap-2 mb-3">
         <i class="ri-alarm-warning-line text-red-400 text-[14px]" />
-        <span class="section-title text-red-400">危险操作</span>
+        <span class="section-title text-red-400">{{ t('settings.data.danger.title') }}</span>
       </div>
       <div class="space-y-1.5">
         <button @click="resetConfirm = true" class="row w-full flex items-center gap-3 py-2.5 px-3 rounded-lg text-left transition-colors" :class="isDark ? 'hover:bg-red-400/6' : 'hover:bg-red-50'">
           <i class="ri-refresh-line text-[14px] text-red-400" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">重置所有设置</div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">恢复偏好、快捷键、沙箱配置至默认值（不影响知识库）</div>
+            <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.danger.reset') }}</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.danger.resetDescription') }}</div>
           </div>
-          <span class="ctx-pill" :class="isDark ? 'bg-red-400/10 text-red-400 border border-red-400/20' : 'bg-red-50 text-red-500 border border-red-100'">需确认</span>
+          <span class="ctx-pill" :class="isDark ? 'bg-red-400/10 text-red-400 border border-red-400/20' : 'bg-red-50 text-red-500 border border-red-100'">{{ t('settings.data.danger.confirmRequired') }}</span>
         </button>
         <button class="row w-full flex items-center gap-3 py-2.5 px-3 rounded-lg text-left transition-colors opacity-50">
           <i class="ri-delete-bin-line text-[14px] text-red-400" />
           <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">清空本地数据</div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">删除所有本地知识库、对话、输出（云端数据保留）</div>
+            <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.danger.clearData') }}</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.data.danger.clearDataDescription') }}</div>
           </div>
-          <span class="ctx-pill" :class="isDark ? 'bg-red-400/10 text-red-400 border border-red-400/20' : 'bg-red-50 text-red-500 border border-red-100'">暂未开放</span>
+          <span class="ctx-pill" :class="isDark ? 'bg-red-400/10 text-red-400 border border-red-400/20' : 'bg-red-50 text-red-500 border border-red-100'">{{ t('settings.data.danger.unavailable') }}</span>
         </button>
       </div>
     </div>
   </div>
+
+  <!-- Cross-device export modal -->
+  <Teleport to="body">
+    <div v-if="transferModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-black/55 backdrop-blur-sm" @click="transferModal = false" />
+      <div class="relative rounded-2xl overflow-hidden w-full max-w-[560px] max-h-[90vh] flex flex-col"
+        :class="isDark ? 'bg-d3 border border-bdr shadow-xl shadow-black/50' : 'bg-l2 border border-bdrF shadow-xl'">
+        <div class="px-5 py-4 border-b" :class="isDark ? 'border-d4' : 'border-bdrF'">
+          <div class="flex items-center gap-2">
+            <i class="ri-smartphone-line text-violet-400 text-[17px]" />
+            <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.data.transfer.title') }}</span>
+          </div>
+          <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.transfer.modalDescription') }}</p>
+        </div>
+        <div class="flex-1 overflow-y-auto px-5 py-4">
+          <div class="grid grid-cols-2 gap-2">
+            <button v-for="item in transferCategories" :key="item.id" @click="toggleTransferCategory(item.id)" class="flex items-start gap-3 p-3 rounded-xl text-left border transition-colors" :class="selectedTransferCategories.includes(item.id) ? (isDark ? 'bg-violet-400/10 border-violet-400/45' : 'bg-violet-50 border-violet-200') : (isDark ? 'bg-d0 border-d4 hover:border-wt-dim' : 'bg-l3 border-bdrF hover:border-lt-aux')">
+              <span class="mt-0.5 w-5 h-5 rounded-md flex items-center justify-center shrink-0 border" :class="selectedTransferCategories.includes(item.id) ? 'bg-violet-500 border-violet-500 text-white' : (isDark ? 'border-d4 text-transparent' : 'border-bdrF text-transparent')"><i class="ri-check-line text-[13px]" /></span>
+              <span class="min-w-0 flex-1">
+                <span class="flex items-center gap-1.5">
+                  <i :class="[item.icon, item.iconClass]" class="text-[14px]" />
+                  <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ item.label }}</span>
+                </span>
+                <span class="block text-[10px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ item.description }}</span>
+                <span class="block text-[10px] mt-1 font-mono" :class="isDark ? 'text-violet-300' : 'text-violet-600'">{{ transferCount(item.id) }}</span>
+              </span>
+            </button>
+          </div>
+          <label class="mt-4 flex items-start gap-2.5 rounded-lg p-3 cursor-pointer" :class="isDark ? 'bg-amber-400/6 border border-amber-400/20' : 'bg-amber-50 border border-amber-200'">
+            <input v-model="includeTransferCredentials" type="checkbox" class="mt-0.5 accent-amber-500" />
+            <span class="min-w-0">
+              <span class="block text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.data.transfer.credentials') }}</span>
+              <span class="block mt-1 text-[10px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.transfer.credentialsDescription') }}</span>
+            </span>
+          </label>
+          <div class="mt-2 rounded-lg p-3 text-[10px] space-y-1.5" :class="isDark ? 'bg-amber-400/6 border border-amber-400/15 text-wt-aux' : 'bg-amber-50/70 border border-amber-100 text-lt-aux'">
+            <div v-if="!includeTransferCredentials" class="flex items-start gap-1.5"><i class="ri-lock-line text-amber-400 text-[12px] mt-0.5" /><span>{{ t('settings.data.transfer.credentialsOmitted') }}</span></div>
+            <div class="flex items-start gap-1.5"><i class="ri-file-forbid-line text-amber-400 text-[12px] mt-0.5" /><span>{{ t('settings.data.transfer.attachmentsOmitted') }}</span></div>
+            <div v-if="selectedTransferCategories.includes('usage')" class="flex items-start gap-1.5"><i class="ri-information-line text-amber-400 text-[12px] mt-0.5" /><span>{{ t('settings.data.transfer.usageLimit') }}</span></div>
+          </div>
+          <div v-if="transferError" class="mt-3 flex items-start gap-1.5 text-[11px]" :class="isDark ? 'text-red-400' : 'text-red-500'"><i class="ri-error-warning-line text-[13px] mt-0.5" /><span>{{ transferError }}</span></div>
+        </div>
+        <div class="px-5 py-3 flex justify-end gap-2 border-t" :class="isDark ? 'border-d4' : 'border-bdrF'">
+          <button @click="transferModal = false" class="px-4 py-2 rounded-lg text-[11px] font-medium" :class="isDark ? 'text-wt-sub hover:bg-white/6' : 'text-lt-sub hover:bg-l3'">{{ t('settings.data.transfer.cancel') }}</button>
+          <button @click="exportToApp" :disabled="transferLoading || !selectedTransferCategories.length" class="px-4 py-2 rounded-lg text-[11px] font-semibold bg-violet-500 text-white hover:bg-violet-600 disabled:opacity-50 disabled:cursor-not-allowed">
+            <i v-if="transferLoading" class="ri-loader-4-line animate-spin mr-1" />
+            {{ transferLoading ? t('settings.data.transfer.generating') : t('settings.data.transfer.generate') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </Teleport>
 
   <!-- Reset Confirm Modal -->
   <Teleport to="body">
@@ -480,12 +641,12 @@ onMounted(async () => {
         <div class="px-5 py-4">
           <div class="flex items-center gap-2 mb-2">
             <i class="ri-alarm-warning-line text-red-400 text-[16px]" />
-            <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">确认重置所有设置？</span>
+            <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.data.danger.resetTitle') }}</span>
           </div>
-          <p class="text-[12px] mb-4" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">偏好、代理、沙箱、通知等设置将恢复为默认值。知识库和对话不受影响。</p>
+          <p class="text-[12px] mb-4" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.danger.resetWarning') }}</p>
           <div class="flex justify-end gap-2">
-            <button @click="resetConfirm = false" class="px-4 py-2 rounded-lg text-[11px] font-medium" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
-            <button @click="resetSettings" class="px-4 py-2 rounded-lg text-[11px] font-semibold bg-red-500 text-white hover:bg-red-600">确认重置</button>
+            <button @click="resetConfirm = false" class="px-4 py-2 rounded-lg text-[11px] font-medium" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ t('settings.data.danger.cancel') }}</button>
+            <button @click="resetSettings" class="px-4 py-2 rounded-lg text-[11px] font-semibold bg-red-500 text-white hover:bg-red-600">{{ t('settings.data.danger.confirmReset') }}</button>
           </div>
         </div>
       </div>
@@ -501,12 +662,12 @@ onMounted(async () => {
         <div class="px-5 py-4">
           <div class="flex items-center gap-2 mb-2">
             <i class="ri-delete-bin-line text-amber-400 text-[16px]" />
-            <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">确认清理 系统缓存？</span>
+            <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.data.confirm.clearCacheTitle') }}</span>
           </div>
-          <p class="text-[12px] mb-4" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">将清理网页请求产生的 HTTP 缓存，不会影响登录状态、知识库与对话记录。</p>
+          <p class="text-[12px] mb-4" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.confirm.clearCacheMessage') }}</p>
           <div class="flex justify-end gap-2">
-            <button @click="cacheClearConfirm = false" class="px-4 py-2 rounded-lg text-[11px] font-medium" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
-            <button @click="clearCache" :disabled="cacheClearLoading" class="px-4 py-2 rounded-lg text-[11px] font-semibold bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-50">确认清理</button>
+            <button @click="cacheClearConfirm = false" class="px-4 py-2 rounded-lg text-[11px] font-medium" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ t('settings.data.confirm.cancel') }}</button>
+            <button @click="clearCache" :disabled="cacheClearLoading" class="px-4 py-2 rounded-lg text-[11px] font-semibold bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-50">{{ t('settings.data.confirm.clear') }}</button>
           </div>
         </div>
       </div>
@@ -522,12 +683,12 @@ onMounted(async () => {
         <div class="px-5 py-4">
           <div class="flex items-center gap-2 mb-2">
             <i class="ri-folder-reduce-line text-cyan-400 text-[16px]" />
-            <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">确认清理临时文件？</span>
+            <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.data.confirm.clearTempTitle') }}</span>
           </div>
-          <p class="text-[12px] mb-4" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">将清空工作区 /tmp。正在执行任务的中间文件可能丢失，知识库、对话、解析缓存与正式文件不受影响。</p>
+          <p class="text-[12px] mb-4" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.data.confirm.clearTempMessage') }}</p>
           <div class="flex justify-end gap-2">
-            <button @click="tempClearConfirm = false" class="px-4 py-2 rounded-lg text-[11px] font-medium" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
-            <button @click="clearTempFiles" :disabled="tempClearLoading" class="px-4 py-2 rounded-lg text-[11px] font-semibold bg-cyan-500 text-white hover:bg-cyan-600 disabled:opacity-50">确认清理</button>
+            <button @click="tempClearConfirm = false" class="px-4 py-2 rounded-lg text-[11px] font-medium" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ t('settings.data.confirm.cancel') }}</button>
+            <button @click="clearTempFiles" :disabled="tempClearLoading" class="px-4 py-2 rounded-lg text-[11px] font-semibold bg-cyan-500 text-white hover:bg-cyan-600 disabled:opacity-50">{{ t('settings.data.confirm.clear') }}</button>
           </div>
         </div>
       </div>

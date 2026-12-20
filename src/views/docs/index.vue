@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { ref, computed, defineAsyncComponent, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -150,7 +151,7 @@ function openCreateFolderModal(parentPath = dir.currentPath.value) {
 function openCreateSubfolderModal(item) {
   if (!item?.isDirectory) return
   const parentPath = getItemRelativePath(item)
-  if (parentPath === null) { msg.error('无法确定目标文件夹路径'); return }
+  if (parentPath === null) { msg.error(t('knowledge.docs.cannot-determine-the-target-folder-path')); return }
   openCreateFolderModal(parentPath)
 }
 async function createFolder() {
@@ -161,13 +162,13 @@ async function createFolder() {
   const absPath = getAbsolutePath(relPath)
   try {
     const result = await api()?.mkdir?.(absPath)
-    if (!result?.success) { msg.error(result?.error || '创建文件夹失败'); return }
+    if (!result?.success) { msg.error(result?.error || t('knowledge.docs.could-not-create-folder')); return }
     newFolderName.value = ''
     showCreateFolderModal.value = false
     if (parentPath === dir.currentPath.value) await dir.loadDirectory(dir.currentPath.value)
     await dir.loadFolderTree()
     dir.expandPathInTree(parentPath)
-  } catch (error) { msg.error(error?.message || '创建文件夹失败') }
+  } catch (error) { msg.error(error?.message || t('knowledge.docs.could-not-create-folder')) }
 }
 async function deleteItem(item) {
   const result = await recycleBinStore.moveToTrash(item.path, { isDirectory: item.isDirectory, name: item.name })
@@ -211,12 +212,12 @@ async function loadFilePreview(file, requestId) {
       commitFilePreview(file, requestId, {
         ...(current || {}),
         content: null,
-        error: result?.success === false ? (result.message || '远程媒体引用读取失败') : (result?.registration?.success === false ? (result.registration.message || '远程媒体引用读取失败') : null),
+        error: result?.success === false ? (result.message || t('knowledge.docs.could-not-load-remote-media-reference')) : (result?.registration?.success === false ? (result.registration.message || t('knowledge.docs.could-not-load-remote-media-reference')) : null),
         loading: false, remoteMediaReference: true,
         mediaType: current?.mediaType || result?.metadata?.media?.mediaType || 'video',
       })
     } catch (e) {
-      commitFilePreview(file, requestId, { content: null, error: e.message || '远程媒体引用读取失败', loading: false, remoteMediaReference: true, mediaType: file.mediaType || 'video' })
+      commitFilePreview(file, requestId, { content: null, error: e.message || t('knowledge.docs.could-not-load-remote-media-reference'), loading: false, remoteMediaReference: true, mediaType: file.mediaType || 'video' })
     }
     return
   }
@@ -227,7 +228,7 @@ async function loadFilePreview(file, requestId) {
       applyProcessingStatus(file.path, processingStatus)
       commitFilePreview(file, requestId, {
         content: null,
-        error: result?.success === false ? (result.message || result.error || 'PDF 预检失败') : null,
+        error: result?.success === false ? (result.message || result.error || t('knowledge.docs.pdf-preflight-failed')) : null,
         loading: false, ext, processingStatus, pdfStatus: result?.success ? result : null,
       })
     } catch (e) { commitFilePreview(file, requestId, { content: null, error: e.message, loading: false, ext }) }
@@ -242,7 +243,7 @@ async function loadFilePreview(file, requestId) {
   try {
     const result = await api()?.readFile?.(file.path)
     if (result?.success) { commitFilePreview(file, requestId, { content: result.data, error: null, loading: false, ext }) }
-    else { commitFilePreview(file, requestId, { content: null, error: result?.error || '读取失败', loading: false, ext }) }
+    else { commitFilePreview(file, requestId, { content: null, error: result?.error || t('knowledge.docs.could-not-read-file'), loading: false, ext }) }
   } catch (e) { commitFilePreview(file, requestId, { content: null, error: e.message, loading: false, ext }) }
 }
 function closePreview() { previewRequestId += 1; selectedFile.value = null; dir.activeTreePath.value = dir.currentPath.value }
@@ -305,7 +306,7 @@ async function handleMoveSubmit({ item, destRelPath }) {
 
 // ─── Upload helpers ───
 function safeRemoteReferenceBase(title, sourceType) {
-  const fallback = sourceType === 'bilibili' ? 'B站视频' : '远程音视频'
+  const fallback = sourceType === 'bilibili' ? t('knowledge.docs.bilibili-video') : t('knowledge.docs.remote-audio-and-video')
   return String(title || fallback).replace(/\.media\.md$/i, '').replace(/[\\/:*?"<>|]/g, '_').replace(/[. ]+$/g, '').trim().slice(0, 80) || fallback
 }
 function safeRemoteReferenceName(title, sourceType) { return safeRemoteReferenceBase(title, sourceType) + '-' + Date.now().toString(36) + '.media.md' }
@@ -319,7 +320,7 @@ async function uniqueRemoteReferencePath(targetDir, title, sourceType, currentPa
   return joinPathName(targetDir, base + '-' + Date.now().toString(36) + '.media.md')
 }
 function remoteReferenceContent({ mediaId, title, sourceType }) {
-  const displayTitle = String(title || '远程音视频').replace(/[\r\n]+/g, ' ').trim()
+  const displayTitle = String(title || t('knowledge.docs.remote-audio-and-video')).replace(/[\r\n]+/g, ' ').trim()
   return '---\nRevivaMediaReference: 1\nmediaId: ' + mediaId + '\nsourceType: ' + sourceType + '\n---\n\n# ' + displayTitle + '\n\n这是 Reviva 的远程音视频安全引用。原始或签名 URL 不会写入本文档；请通过"解析详情"查看转录、关键帧和历史版本。\n'
 }
 
@@ -344,21 +345,21 @@ async function handleUploadSubmit({ type, files, url, includeHtml, title, source
     let targetPath = joinPathName(targetDir, safeRemoteReferenceName(title, sourceType))
     try {
       const placeholder = await api()?.writeFile?.(targetPath, '# 正在登记远程音视频…\n')
-      if (placeholder?.success === false) throw new Error(placeholder.error || '无法创建远程媒体引用文件')
+      if (placeholder?.success === false) throw new Error(placeholder.error || t('knowledge.docs.could-not-create-remote-media-reference-file'))
       const result = await api()?.media?.register?.({ url, sourceType, title: title || '', owner: { type: 'docs_file', id: '', locator: targetPath } })
-      if (!result?.success) throw new Error(result?.message || '远程音视频登记失败')
-      const resolvedTitle = result.source.title || title || (sourceType === 'bilibili' ? 'B 站视频' : '远程音视频')
+      if (!result?.success) throw new Error(result?.message || t('knowledge.docs.could-not-register-remote-media'))
+      const resolvedTitle = result.source.title || title || (sourceType === 'bilibili' ? t('knowledge.docs.bilibili-video') : t('knowledge.docs.remote-audio-and-video'))
       const titledPath = await uniqueRemoteReferencePath(targetDir, resolvedTitle, sourceType, targetPath)
       if (titledPath !== targetPath) { const renamed = await api()?.rename?.(targetPath, titledPath); if (renamed?.success) targetPath = titledPath; else console.warn('[Docs] Failed to rename remote media reference:', renamed?.error || renamed) }
       const content = remoteReferenceContent({ mediaId: result.source.id, title: resolvedTitle, sourceType })
       const written = await api()?.writeFile?.(targetPath, content)
-      if (written?.success === false) throw new Error(written.error || '远程媒体引用文件写入失败')
+      if (written?.success === false) throw new Error(written.error || t('knowledge.docs.could-not-write-remote-media-reference'))
       if (await shouldStartMediaAnalysis(1)) {
         const analysis = await api()?.media?.analyze?.(result.source.id, { ...mediaAnalyzeOptions(), presetId: presetId || procSettings.processingSettings.value.mediaPreset || 'subtitle_first', extractKeyframes: presetId === 'keyframe_enhanced' || procSettings.processingSettings.value.mediaExtractKeyframes === true })
         if (!analysis?.success) console.warn('[Docs] Remote media analysis was not started:', analysis?.message || analysis)
       }
       await dir.loadDirectory(dir.currentPath.value); await dir.loadFolderTree(); showUploadModal.value = false
-    } catch (error) { webImport.remoteMediaError.value = error?.message || '添加远程音视频失败'; try { await api()?.deleteFile?.(targetPath) } catch {} }
+    } catch (error) { webImport.remoteMediaError.value = error?.message || t('knowledge.docs.could-not-add-remote-media'); try { await api()?.deleteFile?.(targetPath) } catch {} }
     finally { webImport.remoteMediaSubmitting.value = false }
     return
   }
@@ -422,7 +423,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
         <div class="flex items-center gap-1.5">
           <i class="ri-folder-line text-[18px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
           <span class="text-[15px] font-semibold tracking-wide" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-            我的文档
+            {{ $t('knowledge.docs.my-documents') }}
           </span>
         </div>
         <div class="flex items-center gap-0.5">
@@ -432,7 +433,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
             :class="
               isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'
             "
-            title="新建文件夹">
+            :title="$t('knowledge.docs.new-folder')">
             <i class="ri-folder-add-line text-[14px]" />
           </button>
           <button
@@ -441,7 +442,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
             :class="
               isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'
             "
-            title="上传文件">
+            :title="$t('knowledge.docs.upload-files')">
             <i class="ri-upload-2-line text-[14px]" />
           </button>
           <button
@@ -450,7 +451,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
             :class="
               isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'
             "
-            title="解析设置">
+            :title="$t('knowledge.docs.processing-settings')">
             <i class="ri-settings-3-line text-[14px]" />
           </button>
           <button
@@ -461,7 +462,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
             :class="
               isDark ? 'text-wt-dim hover:text-wt-aux hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'
             "
-            title="刷新">
+            :title="$t('knowledge.docs.refresh')">
             <i class="ri-refresh-line text-[14px]" />
           </button>
         </div>
@@ -476,7 +477,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="搜索文件..."
+            :placeholder="$t('knowledge.docs.search-files')"
             class="w-full h-7 rounded-md py-0 pl-7 pr-2 text-[12px] outline-none transition-colors"
             :class="
               isDark
@@ -506,7 +507,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
                 : 'text-lt-sub hover:bg-l4',
           ]">
           <i class="ri-home-4-line text-[14px]" />
-          <span class="text-[13px] font-medium flex-1">全部文档</span>
+          <span class="text-[13px] font-medium flex-1">{{ $t('knowledge.docs.all-documents') }}</span>
           <span class="text-[9.5px] opacity-60">{{ folderTree.folders.length + folderTree.files.length }}</span>
         </div>
       </div>
@@ -520,7 +521,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
           v-if="folderTree.folders.length === 0 && folderTree.files.length === 0"
           class="flex flex-col items-center gap-1.5 py-8 px-3 text-center">
           <i class="ri-folders-line text-[22px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <p class="text-[14px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">暂无文件</p>
+          <p class="text-[14px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.docs.no-files-yet') }}</p>
         </div>
 
         <!-- Folder tree nodes (recursive, level 0 = tightly indented) -->
@@ -562,8 +563,8 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
           <i class="ri-folder-unlock-line text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
         </div>
         <div class="text-center">
-          <p class="text-[14px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">未设置工作目录</p>
-          <p class="text-[12px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">请先在设置中选择工作目录</p>
+          <p class="text-[14px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.docs.no-workspace-directory-selected') }}</p>
+          <p class="text-[12px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.docs.select-a-workspace-directory-in-settings-first') }}</p>
         </div>
         <router-link
           to="/settings"
@@ -574,7 +575,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
               : 'text-brand-500 bg-brand-50 border border-brand-100 hover:bg-brand-100'
           ">
           <i class="ri-settings-3-line text-[10px]" />
-          前往设置
+          {{ $t('knowledge.docs.open-settings') }}
         </router-link>
       </div>
 
@@ -624,7 +625,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
               <span
                 class="ctx-pill shrink-0"
                 :class="isDark ? 'text-wt-dim bg-d3 border border-bdr' : 'text-lt-aux bg-l3 border border-bdrF'">
-                {{ dirCount }} 文件夹 · {{ fileCount }} 文件
+                {{ dirCount }} {{ $t('knowledge.docs.folder') }} {{ fileCount }} {{ $t('knowledge.docs.files') }}
               </span>
             </div>
 
@@ -672,7 +673,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
                     : 'text-brand-500 bg-brand-50 border border-brand-100 hover:bg-brand-100'
                 ">
                 <i class="ri-folder-add-line text-[14px]" />
-                新建文件夹
+                {{ $t('knowledge.docs.new-folder') }}
               </button>
               <button
                 @click="showProcessingSettingsModal = true"
@@ -683,7 +684,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
                     : 'text-lt-aux bg-l3 border border-bdrF hover:text-lt-sub'
                 ">
                 <i class="ri-settings-3-line text-[14px]" />
-                解析设置
+                {{ $t('knowledge.docs.processing-settings') }}
               </button>
               <button
                 @click="showWebImportHistory = true"
@@ -694,7 +695,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
                     : 'text-lt-aux bg-l3 border border-bdrF hover:text-lt-sub'
                 ">
                 <i class="ri-history-line text-[14px]" />
-                导入记录
+                {{ $t('knowledge.docs.import-history') }}
                 <span v-if="webImportJobs.some(job => ['pending','running'].includes(job.status))" class="w-1.5 h-1.5 rounded-full bg-brand-400" />
               </button>
               <button
@@ -706,7 +707,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
                     : 'text-lt-aux bg-l3 border border-bdrF hover:text-lt-sub'
                 ">
                 <i class="ri-upload-2-line text-[14px]" />
-                上传
+                {{ $t('knowledge.docs.upload') }}
               </button>
             </div>
           </div>
@@ -721,10 +722,10 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
                 <i class="ri-folder-open-line text-[24px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
               </div>
               <p class="text-[13px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-                {{ searchQuery ? '没有匹配的文件' : '此文件夹为空' }}
+                {{ searchQuery ? t('knowledge.docs.no-matching-files') : t('knowledge.docs.this-folder-is-empty') }}
               </p>
               <p v-if="!searchQuery" class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                上传文件或创建文件夹开始使用
+                {{ $t('knowledge.docs.upload-a-file-or-create-a-folder-to-get-started') }}
               </p>
             </div>
 
@@ -857,13 +858,13 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
             :class="isDark ? 'bg-red-400/8' : 'bg-red-50'">
             <i class="ri-file-pdf-2-line text-[16px]" :class="isDark ? 'text-red-400' : 'text-red-500'" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">处理 PDF</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.docs.process-pdf') }}</span>
         </div>
       </template>
 
       <div class="space-y-3">
         <p class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-          已上传 {{ pendingPdfUploads.length }} 个 PDF。可以按默认策略处理，也可以只为本次上传临时选择解析路线。
+          {{ $t('knowledge.docs.uploaded') }} {{ pendingPdfUploads.length }} {{ $t('knowledge.docs.pdf-files-use-the-default-strategy-or-choose-a-process') }}
         </p>
         <div
           class="rounded-lg border px-3 py-2 text-[10.5px] leading-relaxed"
@@ -873,14 +874,14 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
           {{ pdfEnvironmentStatusText }}
         </div>
         <div>
-          <div class="text-[11px] font-semibold mb-1.5" :class="isDark ? 'text-wt-main' : 'text-lt-main'">本次解析路线</div>
+          <div class="text-[11px] font-semibold mb-1.5" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.docs.processing-option-for-this-upload') }}</div>
           <select
             v-model="pdfUploadEngine"
             class="w-full h-9 rounded-lg px-3 text-[12px] outline-none border"
             :class="isDark ? 'bg-d3 border-bdr text-wt-sub' : 'bg-l3 border-bdrF text-lt-sub'">
-            <option value="auto">自动：本地快速 + 必要时文档智能解析</option>
-            <option value="local_fast">本地快速解析：读取 PDF 文本层</option>
-            <option value="document_intelligent">文档智能解析：生成 Markdown/JSON</option>
+            <option value="auto">{{ $t('knowledge.docs.automatic-fast-local-parsing-with-intelligent-parsing') }}</option>
+            <option value="local_fast">{{ $t('knowledge.docs.fast-local-parsing-read-the-pdf-text-layer') }}</option>
+            <option value="document_intelligent">{{ $t('knowledge.docs.intelligent-parsing-generate-markdown-json') }}</option>
           </select>
           <div
             v-if="uploadNeedsOcrProvider"
@@ -893,7 +894,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
               @click="openOcrSettings"
               class="shrink-0"
               :class="isDark ? 'text-brand-400 hover:text-brand-300' : 'text-brand-500 hover:text-brand-600'">
-              去配置
+              {{ $t('knowledge.docs.configure') }}
             </button>
           </div>
         </div>
@@ -902,7 +903,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
           class="ctx-pill cursor-pointer"
           :class="isDark ? 'text-brand-400 bg-brand-400/8 border border-brand-400/20' : 'text-brand-500 bg-brand-50 border border-brand-100'">
           <i class="ri-settings-3-line text-[10px]" />
-          先配置解析策略
+          {{ $t('knowledge.docs.configure-a-processing-strategy-first') }}
         </button>
       </div>
 
@@ -911,13 +912,13 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
           @click="closePdfUploadPrompt(); close()"
           class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
           :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">
-          稍后
+          {{ $t('knowledge.docs.later') }}
         </button>
         <button
           @click="runPdfPreflightForUploads(); closePdfUploadPrompt(); close()"
           class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
           :class="isDark ? 'bg-d4 text-wt-sub hover:bg-white/10' : 'bg-l4 text-lt-sub hover:bg-l3'">
-          快速预检
+          {{ $t('knowledge.docs.quick-preflight') }}
         </button>
         <button
           @click="runPdfParseForUploads(); closePdfUploadPrompt(); close()"
@@ -926,7 +927,7 @@ watch(() => pdf.showPdfUploadPrompt.value, (visible) => { if (visible) { loadPro
           :class="uploadBlocksWithoutOcrProvider
             ? isDark ? 'bg-d4 text-wt-dim cursor-not-allowed' : 'bg-l4 text-lt-aux cursor-not-allowed'
             : isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'">
-          开始解析
+          {{ $t('knowledge.docs.start-processing') }}
         </button>
       </template>
     </MsModal>

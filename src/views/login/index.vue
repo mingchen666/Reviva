@@ -5,12 +5,14 @@ import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import TitleBar from '@/components/layout/TitleBar.vue'
+import { useI18n } from 'vue-i18n'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const appStore = useAppStore()
 const msg = useMessage()
+const { t } = useI18n()
 
 const mode = ref('login')
 
@@ -39,20 +41,20 @@ const passwordStrength = computed(() => {
 })
 
 const ERROR_MAP = {
-  AUTH_CODE_INVALID: '验证码无效',
-  AUTH_CODE_EXPIRED: '验证码已过期，请重新发送',
-  AUTH_CODE_RATE_LIMITED: '发送过于频繁，请稍后再试',
-  AUTH_CODE_DAILY_LIMIT_EXCEEDED: '今日验证码发送次数已达上限',
-  EMAIL_SEND_FAILED: '邮件发送失败，请检查邮箱地址',
-  'User not found': '用户不存在',
-  'Email already exists': '邮箱已注册',
-  'Invalid credentials': '邮箱或密码错误',
-  'User is disabled': '该账号已被禁用',
+  AUTH_CODE_INVALID: 'login.errors.AUTH_CODE_INVALID',
+  AUTH_CODE_EXPIRED: 'login.errors.AUTH_CODE_EXPIRED',
+  AUTH_CODE_RATE_LIMITED: 'login.errors.AUTH_CODE_RATE_LIMITED',
+  AUTH_CODE_DAILY_LIMIT_EXCEEDED: 'login.errors.AUTH_CODE_DAILY_LIMIT_EXCEEDED',
+  EMAIL_SEND_FAILED: 'login.errors.EMAIL_SEND_FAILED',
+  'User not found': 'login.errors.USER_NOT_FOUND',
+  'Email already exists': 'login.errors.EMAIL_ALREADY_EXISTS',
+  'Invalid credentials': 'login.errors.INVALID_CREDENTIALS',
+  'User is disabled': 'login.errors.USER_DISABLED',
 }
 
 function humanizeError(e) {
   const detail = e?.detail || e?.message || ''
-  return ERROR_MAP[detail] || detail || '请求失败'
+  return ERROR_MAP[detail] ? t(ERROR_MAP[detail]) : detail || t('login.errors.requestFailed')
 }
 
 function startCountdown() {
@@ -71,7 +73,7 @@ function sceneForMode() {
 
 async function sendCode() {
   if (!email.value) {
-    errorMsg.value = '请输入邮箱'
+    errorMsg.value = t('login.errors.emailRequired')
     return
   }
   if (countdown.value > 0 || codeSending.value) return
@@ -81,7 +83,7 @@ async function sendCode() {
     await userStore.sendCode(email.value.trim(), sceneForMode())
     sentCode.value = true
     startCountdown()
-    msg.success('验证码已发送，请查收邮箱')
+    msg.success(t('login.messages.codeSent'))
   } catch (e) {
     errorMsg.value = humanizeError(e)
   } finally {
@@ -91,14 +93,14 @@ async function sendCode() {
 
 async function handleLogin() {
   if (!email.value || !password.value) {
-    errorMsg.value = '请填写邮箱和密码'
+    errorMsg.value = t('login.errors.loginRequired')
     return
   }
   loading.value = true
   errorMsg.value = ''
   try {
     await userStore.loginPassword({ email: email.value.trim(), password: password.value })
-    msg.success('登录成功')
+    msg.success(t('login.messages.loginSuccess'))
     router.push('/')
   } catch (e) {
     errorMsg.value = humanizeError(e)
@@ -110,15 +112,15 @@ async function handleLogin() {
 async function handleRegister() {
   if (!agreeTerms.value) return
   if (!email.value || !verifyCode.value || !password.value) {
-    errorMsg.value = '请填写完整信息'
+    errorMsg.value = t('login.errors.formIncomplete')
     return
   }
   if (password.value.length < 6) {
-    errorMsg.value = '密码至少 6 位'
+    errorMsg.value = t('login.errors.passwordTooShort')
     return
   }
   if (password.value !== confirmPassword.value) {
-    errorMsg.value = '两次密码不一致'
+    errorMsg.value = t('login.errors.passwordMismatch')
     return
   }
   loading.value = true
@@ -129,7 +131,7 @@ async function handleRegister() {
       code: verifyCode.value.trim(),
       password: password.value,
     })
-    msg.success('注册成功')
+    msg.success(t('login.messages.registerSuccess'))
     router.push('/')
   } catch (e) {
     errorMsg.value = humanizeError(e)
@@ -140,11 +142,11 @@ async function handleRegister() {
 
 async function handleResetPassword() {
   if (!email.value || !verifyCode.value || !password.value) {
-    errorMsg.value = '请填写完整信息'
+    errorMsg.value = t('login.errors.formIncomplete')
     return
   }
   if (password.value.length < 6) {
-    errorMsg.value = '密码至少 6 位'
+    errorMsg.value = t('login.errors.passwordTooShort')
     return
   }
   loading.value = true
@@ -155,7 +157,7 @@ async function handleResetPassword() {
       code: verifyCode.value.trim(),
       new_password: password.value,
     })
-    msg.success('密码已重置，请用新密码登录')
+    msg.success(t('login.messages.passwordResetSuccess'))
     mode.value = 'login'
     sentCode.value = false
     verifyCode.value = ''
@@ -209,7 +211,7 @@ onMounted(loadVersion)
           <div class="absolute top-[60%] left-[50%] w-32 h-32 rounded-full bg-output-300/10 blur-[40px]" />
         </div>
 
-        <div class="relative z-10 flex flex-col items-center justify-center w-full px-16">
+        <div class="auth-brand-content relative z-10 flex flex-col items-center justify-center w-full px-16">
           <!-- Logo -->
           <div class="float-1 mb-10">
             <div class="w-24 h-24 rounded-3xl bg-gradient-to-br from-brand-400 via-brand-500 to-agent-400 gradient-flow mx-auto flex items-center justify-center shadow-xl shadow-brand-400/25">
@@ -219,26 +221,26 @@ onMounted(loadVersion)
 
           <h1 class="text-[32px] font-extrabold mb-3 tracking-tight" :class="isDark ? 'text-wt-main' : 'text-gray-800'">Reviva</h1>
           <p class="text-[15px] leading-relaxed mb-8 text-center" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">
-            连接本地资料、云端知识库<br>与 Agent 工作流的桌面学习工作台
+            {{ t('login.brand.description') }}
           </p>
 
           <!-- Feature list -->
           <div class="grid grid-cols-1 gap-2.5 w-full max-w-[260px]">
             <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl shadow-sm" :class="isDark ? 'bg-d3/60 backdrop-blur-sm border border-d4' : 'bg-white/60 backdrop-blur-sm border border-white/80'">
               <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="isDark ? 'bg-brand-400/8' : 'bg-brand-50'"><i class="ri-file-upload-line text-[16px] text-brand-500" /></div>
-              <div><div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-gray-700'">本地导入</div><div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-gray-400'">PDF / DOCX / Markdown</div></div>
+              <div><div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-gray-700'">{{ t('login.brand.import') }}</div><div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-gray-400'">PDF / DOCX / Markdown</div></div>
             </div>
             <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl shadow-sm" :class="isDark ? 'bg-d3/60 backdrop-blur-sm border border-d4' : 'bg-white/60 backdrop-blur-sm border border-white/80'">
               <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="isDark ? 'bg-agent-400/8' : 'bg-agent-50'"><i class="ri-sparkling-2-line text-[16px] text-agent-500" /></div>
-              <div><div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-gray-700'">智能体</div><div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-gray-400'">自定义 Agent 工作流</div></div>
+              <div><div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-gray-700'">{{ t('login.brand.agent') }}</div><div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-gray-400'">{{ t('login.brand.agentWorkflow') }}</div></div>
             </div>
             <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl shadow-sm" :class="isDark ? 'bg-d3/60 backdrop-blur-sm border border-d4' : 'bg-white/60 backdrop-blur-sm border border-white/80'">
               <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="isDark ? 'bg-output-400/8' : 'bg-output-50'"><i class="ri-presentation-line text-[16px] text-output-500" /></div>
-              <div><div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-gray-700'">学习台</div><div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-gray-400'">对话问答 · 闪卡 · 测验</div></div>
+              <div><div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-gray-700'">{{ t('login.brand.workchat') }}</div><div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-gray-400'">{{ t('login.brand.workchatFeatures') }}</div></div>
             </div>
             <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl shadow-sm" :class="isDark ? 'bg-d3/60 backdrop-blur-sm border border-d4' : 'bg-white/60 backdrop-blur-sm border border-white/80'">
               <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="isDark ? 'bg-amber-400/8' : 'bg-amber-50'"><i class="ri-mind-map text-[16px] text-amber-500" /></div>
-              <div><div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-gray-700'">思维导图</div><div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-gray-400'">知识可视化 · 速记版</div></div>
+              <div><div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-gray-700'">{{ t('login.brand.mindmap') }}</div><div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-gray-400'">{{ t('login.brand.mindmapFeatures') }}</div></div>
             </div>
           </div>
 
@@ -247,17 +249,17 @@ onMounted(loadVersion)
       </div>
 
       <!-- Right: Auth Form -->
-      <div class="flex-1 flex items-center justify-center relative" :class="isDark ? 'bg-d0' : 'bg-white'">
+      <div class="auth-panel flex-1 flex items-center justify-center relative" :class="isDark ? 'bg-d0' : 'bg-white'">
         <!-- Subtle dot pattern -->
         <div class="absolute inset-0 opacity-[0.03]" style="background-image:radial-gradient(circle at 1px 1px,#000 1px,transparent 0);background-size:24px 24px" />
 
-        <div class="relative z-10 w-full max-w-[380px] px-8 fade-slide-up" :key="mode">
+        <div class="auth-form relative z-10 w-full max-w-[380px] px-8 fade-slide-up" :key="mode">
           <!-- Logo always visible on left panel, no separate mobile logo needed -->
 
           <!-- LOGIN -->
           <template v-if="mode === 'login'">
-            <h2 class="text-[24px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-gray-800'">欢迎回来</h2>
-            <p class="text-[13px] mb-7" :class="isDark ? 'text-wt-aux' : 'text-gray-400'">登录你的 Reviva 账号继续使用</p>
+            <h2 class="text-[24px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-gray-800'">{{ t('login.login.title') }}</h2>
+            <p class="text-[13px] mb-7" :class="isDark ? 'text-wt-aux' : 'text-gray-400'">{{ t('login.login.description') }}</p>
 
             <div v-if="errorMsg" class="rounded-xl px-3.5 py-2.5 mb-4 flex items-center gap-2 bg-red-50 border border-red-100 text-red-500">
               <i class="ri-error-warning-line text-[14px]" />
@@ -265,7 +267,7 @@ onMounted(loadVersion)
             </div>
 
             <div class="mb-4">
-              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">邮箱</label>
+              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">{{ t('login.login.email') }}</label>
               <div class="input-wrap">
                 <i class="ri-at-line absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'" />
                 <input v-model="email" type="email" placeholder="name@example.com" class="w-full text-[13px] rounded-xl pl-10 pr-3 py-3 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" @keyup.enter="handleLogin" />
@@ -273,11 +275,11 @@ onMounted(loadVersion)
             </div>
 
             <div class="mb-4">
-              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">密码</label>
+              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">{{ t('login.login.password') }}</label>
               <div class="input-wrap relative">
                 <i class="ri-lock-line absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'" />
-                <input v-model="password" :type="showPassword ? 'text' : 'password'" placeholder="输入密码" class="w-full text-[13px] rounded-xl pl-10 pr-11 py-3 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" @keyup.enter="handleLogin" />
-                <button class="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-gray-300 hover:text-gray-500'" @click="showPassword = !showPassword">
+                <input v-model="password" :type="showPassword ? 'text' : 'password'" :placeholder="t('login.login.passwordPlaceholder')" class="w-full text-[13px] rounded-xl pl-10 pr-11 py-3 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" @keyup.enter="handleLogin" />
+                <button class="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-gray-300 hover:text-gray-500'" :aria-label="t(showPassword ? 'login.login.hidePassword' : 'login.login.showPassword')" @click="showPassword = !showPassword">
                   <i :class="showPassword ? 'ri-eye-off-line' : 'ri-eye-line'" class="text-[15px]" />
                 </button>
               </div>
@@ -286,25 +288,25 @@ onMounted(loadVersion)
             <div class="flex items-center justify-between mb-6">
               <label class="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" class="w-4 h-4 rounded cursor-pointer" style="accent-color: #4A6CFF">
-                <span class="text-[12px]" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">记住登录</span>
+                <span class="text-[12px]" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">{{ t('login.login.remember') }}</span>
               </label>
-              <button class="text-[12px] font-medium text-brand-500 hover:text-brand-600 transition-colors" @click="mode = 'forgot'; errorMsg = ''">忘记密码？</button>
+              <button class="text-[12px] font-medium text-brand-500 hover:text-brand-600 transition-colors" @click="mode = 'forgot'; errorMsg = ''">{{ t('login.login.forgot') }}</button>
             </div>
 
             <button class="btn-main w-full py-3 rounded-xl text-[14px] font-semibold text-white shadow-lg shadow-brand-400/25" :class="loading ? 'opacity-70 cursor-wait' : ''" @click="handleLogin">
-              <span v-if="!loading">登录</span>
-              <span v-else class="flex items-center justify-center gap-2"><i class="ri-loader-4-line animate-spin text-[14px]" /> 登录中...</span>
+              <span v-if="!loading">{{ t('login.login.submit') }}</span>
+              <span v-else class="flex items-center justify-center gap-2"><i class="ri-loader-4-line animate-spin text-[14px]" /> {{ t('login.login.loading') }}</span>
             </button>
 
             <p class="text-center text-[12px] mt-6" :class="isDark ? 'text-wt-aux' : 'text-gray-400'">
-              还没有账号？<button class="font-semibold text-brand-500 hover:text-brand-600 transition-colors" @click="mode = 'register'; errorMsg = ''">立即注册</button>
+              {{ t('login.login.noAccount') }} <button class="font-semibold text-brand-500 hover:text-brand-600 transition-colors" @click="mode = 'register'; errorMsg = ''">{{ t('login.login.register') }}</button>
             </p>
           </template>
 
           <!-- REGISTER -->
           <template v-if="mode === 'register'">
-            <h2 class="text-[24px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-gray-800'">创建账号</h2>
-            <p class="text-[13px] mb-6" :class="isDark ? 'text-wt-aux' : 'text-gray-400'">注册 Reviva，开启高效学习</p>
+            <h2 class="text-[24px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-gray-800'">{{ t('login.register.title') }}</h2>
+            <p class="text-[13px] mb-6" :class="isDark ? 'text-wt-aux' : 'text-gray-400'">{{ t('login.register.description') }}</p>
 
             <div v-if="errorMsg" class="rounded-xl px-3.5 py-2.5 mb-4 flex items-center gap-2 bg-red-50 border border-red-100 text-red-500">
               <i class="ri-error-warning-line text-[14px]" />
@@ -312,7 +314,7 @@ onMounted(loadVersion)
             </div>
 
             <div class="mb-3.5">
-              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">邮箱</label>
+              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">{{ t('login.register.email') }}</label>
               <div class="input-wrap">
                 <i class="ri-at-line absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'" />
                 <input v-model="email" type="email" placeholder="name@example.com" class="w-full text-[13px] rounded-xl pl-10 pr-3 py-2.5 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" />
@@ -320,11 +322,11 @@ onMounted(loadVersion)
             </div>
 
             <div class="mb-3.5">
-              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">验证码</label>
+              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">{{ t('login.register.code') }}</label>
               <div class="flex gap-2">
                 <div class="input-wrap flex-1">
                   <i class="ri-shield-check-line absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'" />
-                  <input v-model="verifyCode" type="text" placeholder="输入验证码" maxlength="6" class="w-full text-[13px] rounded-xl pl-10 pr-3 py-2.5 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" />
+                  <input v-model="verifyCode" type="text" :placeholder="t('login.register.codePlaceholder')" maxlength="6" class="w-full text-[13px] rounded-xl pl-10 pr-3 py-2.5 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" />
                 </div>
                 <button
                   class="shrink-0 px-4 rounded-xl text-[12px] font-semibold transition-all"
@@ -332,16 +334,16 @@ onMounted(loadVersion)
                     ? (isDark ? 'bg-d3 text-wt-dim border border-bdr cursor-wait' : 'bg-gray-100 text-gray-300 border border-gray-200 cursor-wait')
                     : (isDark ? 'bg-brand-400/10 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-200 hover:bg-brand-100')"
                   @click="sendCode"
-                >{{ countdown > 0 ? countdown + 's' : '发送验证码' }}</button>
+                >{{ countdown > 0 ? countdown + 's' : t('login.register.sendCode') }}</button>
               </div>
             </div>
 
             <div class="mb-3.5">
-              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">密码</label>
+              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">{{ t('login.register.password') }}</label>
               <div class="input-wrap relative">
                 <i class="ri-lock-line absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'" />
-                <input v-model="password" :type="showPassword ? 'text' : 'password'" placeholder="设置密码（至少8位）" class="w-full text-[13px] rounded-xl pl-10 pr-11 py-2.5 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" />
-                <button class="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-gray-300 hover:text-gray-500'" @click="showPassword = !showPassword">
+                <input v-model="password" :type="showPassword ? 'text' : 'password'" :placeholder="t('login.register.passwordPlaceholder')" class="w-full text-[13px] rounded-xl pl-10 pr-11 py-2.5 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" />
+                <button class="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-gray-300 hover:text-gray-500'" :aria-label="t(showPassword ? 'login.login.hidePassword' : 'login.login.showPassword')" @click="showPassword = !showPassword">
                   <i :class="showPassword ? 'ri-eye-off-line' : 'ri-eye-line'" class="text-[15px]" />
                 </button>
               </div>
@@ -352,53 +354,53 @@ onMounted(loadVersion)
                   <div class="h-1 flex-1 rounded-full transition-all duration-300" :class="passwordStrength === 'strong' ? 'bg-emerald-400' : (isDark ? 'bg-d4' : 'bg-gray-100')" />
                 </div>
                 <span class="text-[10px] font-semibold" :class="passwordStrength === 'weak' ? 'text-red-400' : passwordStrength === 'medium' ? 'text-amber-500' : 'text-emerald-500'">
-                  {{ passwordStrength === 'weak' ? '弱' : passwordStrength === 'medium' ? '中' : '强' }}
+                  {{ t('login.register.' + passwordStrength) }}
                 </span>
               </div>
             </div>
 
             <div class="mb-3.5">
-              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">确认密码</label>
+              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">{{ t('login.register.confirmPassword') }}</label>
               <div class="input-wrap relative">
                 <i class="ri-lock-line absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'" />
-                <input v-model="confirmPassword" :type="showConfirmPassword ? 'text' : 'password'" placeholder="再次输入密码" class="w-full text-[13px] rounded-xl pl-10 pr-11 py-2.5 border transition-colors" :class="[
+                <input v-model="confirmPassword" :type="showConfirmPassword ? 'text' : 'password'" :placeholder="t('login.register.confirmPlaceholder')" class="w-full text-[13px] rounded-xl pl-10 pr-11 py-2.5 border transition-colors" :class="[
                   isDark ? 'bg-d3 text-wt-main placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 placeholder:text-gray-300 focus:border-brand-400',
                   confirmPassword.length > 0 && confirmPassword !== password ? (isDark ? 'border-red-400/50' : 'border-red-300') : (isDark ? 'border-bdr' : 'border-gray-200')
                 ]" />
-                <button class="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-gray-300 hover:text-gray-500'" @click="showConfirmPassword = !showConfirmPassword">
+                <button class="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-gray-300 hover:text-gray-500'" :aria-label="t(showConfirmPassword ? 'login.login.hidePassword' : 'login.login.showPassword')" @click="showConfirmPassword = !showConfirmPassword">
                   <i :class="showConfirmPassword ? 'ri-eye-off-line' : 'ri-eye-line'" class="text-[15px]" />
                 </button>
               </div>
               <p v-if="confirmPassword.length > 0 && confirmPassword !== password" class="text-[10px] mt-1.5 text-red-400 flex items-center gap-1">
-                <i class="ri-error-warning-line text-[10px]" /> 两次密码不一致
+                <i class="ri-error-warning-line text-[10px]" /> {{ t('login.register.passwordMismatch') }}
               </p>
             </div>
 
             <label class="flex items-start gap-2.5 mb-5 cursor-pointer">
               <input v-model="agreeTerms" type="checkbox" class="w-4 h-4 rounded mt-0.5 cursor-pointer" style="accent-color: #4A6CFF">
               <span class="text-[11px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-gray-400'">
-                我已阅读并同意 <a href="#" class="font-medium text-brand-500 hover:text-brand-600">服务条款</a> 和 <a href="#" class="font-medium text-brand-500 hover:text-brand-600">隐私政策</a>
+                {{ t('login.register.termsPrefix') }} <a href="#" class="font-medium text-brand-500 hover:text-brand-600">{{ t('login.register.terms') }}</a> {{ t('login.register.and') }} <a href="#" class="font-medium text-brand-500 hover:text-brand-600">{{ t('login.register.privacy') }}</a>
               </span>
             </label>
 
             <button class="btn-main w-full py-3 rounded-xl text-[14px] font-semibold text-white shadow-lg shadow-brand-400/25" :class="(!agreeTerms || loading) ? 'opacity-40 cursor-not-allowed' : ''" :disabled="!agreeTerms" @click="handleRegister">
-              <span v-if="!loading">注册</span>
-              <span v-else class="flex items-center justify-center gap-2"><i class="ri-loader-4-line animate-spin text-[14px]" /> 注册中...</span>
+              <span v-if="!loading">{{ t('login.register.submit') }}</span>
+              <span v-else class="flex items-center justify-center gap-2"><i class="ri-loader-4-line animate-spin text-[14px]" /> {{ t('login.register.loading') }}</span>
             </button>
 
             <p class="text-center text-[12px] mt-5" :class="isDark ? 'text-wt-aux' : 'text-gray-400'">
-              已有账号？<button class="font-semibold text-brand-500 hover:text-brand-600 transition-colors" @click="mode = 'login'; errorMsg = ''">返回登录</button>
+              {{ t('login.register.hasAccount') }} <button class="font-semibold text-brand-500 hover:text-brand-600 transition-colors" @click="mode = 'login'; errorMsg = ''">{{ t('login.register.backToLogin') }}</button>
             </p>
           </template>
 
           <!-- FORGOT PASSWORD -->
           <template v-if="mode === 'forgot'">
             <button class="flex items-center gap-1 text-[12px] mb-6 transition-colors" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-gray-400 hover:text-gray-600'" @click="mode = 'login'; errorMsg = ''; sentCode = false; verifyCode = ''; password = ''">
-              <i class="ri-arrow-left-line text-[14px]" /> 返回登录
+              <i class="ri-arrow-left-line text-[14px]" /> {{ t('login.reset.back') }}
             </button>
 
-            <h2 class="text-[24px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-gray-800'">重置密码</h2>
-            <p class="text-[13px] mb-7" :class="isDark ? 'text-wt-aux' : 'text-gray-400'">输入注册邮箱，发送验证码后设置新密码</p>
+            <h2 class="text-[24px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-gray-800'">{{ t('login.reset.title') }}</h2>
+            <p class="text-[13px] mb-7" :class="isDark ? 'text-wt-aux' : 'text-gray-400'">{{ t('login.reset.description') }}</p>
 
             <div v-if="errorMsg" class="rounded-xl px-3.5 py-2.5 mb-4 flex items-center gap-2 bg-red-50 border border-red-100 text-red-500">
               <i class="ri-error-warning-line text-[14px]" />
@@ -406,7 +408,7 @@ onMounted(loadVersion)
             </div>
 
             <div class="mb-3.5">
-              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">注册邮箱</label>
+              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">{{ t('login.reset.email') }}</label>
               <div class="input-wrap">
                 <i class="ri-at-line absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'" />
                 <input v-model="email" type="email" placeholder="name@example.com" class="w-full text-[13px] rounded-xl pl-10 pr-3 py-2.5 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" />
@@ -414,11 +416,11 @@ onMounted(loadVersion)
             </div>
 
             <div class="mb-3.5">
-              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">验证码</label>
+              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">{{ t('login.reset.code') }}</label>
               <div class="flex gap-2">
                 <div class="input-wrap flex-1">
                   <i class="ri-shield-check-line absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'" />
-                  <input v-model="verifyCode" type="text" placeholder="输入验证码" maxlength="6" class="w-full text-[13px] rounded-xl pl-10 pr-3 py-2.5 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" />
+                  <input v-model="verifyCode" type="text" :placeholder="t('login.reset.codePlaceholder')" maxlength="6" class="w-full text-[13px] rounded-xl pl-10 pr-3 py-2.5 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" />
                 </div>
                 <button
                   class="shrink-0 px-4 rounded-xl text-[12px] font-semibold transition-all"
@@ -426,35 +428,35 @@ onMounted(loadVersion)
                     ? (isDark ? 'bg-d3 text-wt-dim border border-bdr cursor-wait' : 'bg-gray-100 text-gray-300 border border-gray-200 cursor-wait')
                     : (isDark ? 'bg-brand-400/10 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-200 hover:bg-brand-100')"
                   @click="sendCode"
-                >{{ codeSending ? '发送中...' : countdown > 0 ? countdown + 's' : '发送验证码' }}</button>
+                >{{ codeSending ? t('login.reset.sendingCode') : countdown > 0 ? countdown + 's' : t('login.reset.sendCode') }}</button>
               </div>
             </div>
 
             <div class="mb-5">
-              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">新密码</label>
+              <label class="text-[11px] font-semibold mb-1.5 block tracking-wide" :class="isDark ? 'text-wt-aux' : 'text-gray-500'">{{ t('login.reset.password') }}</label>
               <div class="input-wrap relative">
                 <i class="ri-lock-line absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'" />
-                <input v-model="password" :type="showPassword ? 'text' : 'password'" placeholder="设置新密码（至少6位）" class="w-full text-[13px] rounded-xl pl-10 pr-11 py-2.5 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" />
-                <button class="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-gray-300 hover:text-gray-500'" @click="showPassword = !showPassword">
+                <input v-model="password" :type="showPassword ? 'text' : 'password'" :placeholder="t('login.reset.passwordPlaceholder')" class="w-full text-[13px] rounded-xl pl-10 pr-11 py-2.5 border transition-colors" :class="isDark ? 'bg-d3 text-wt-main border-bdr placeholder:text-wt-dim focus:border-brand-400' : 'bg-gray-50/80 text-gray-800 border-gray-200 placeholder:text-gray-300 focus:border-brand-400'" />
+                <button class="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-gray-300 hover:text-gray-500'" :aria-label="t(showPassword ? 'login.login.hidePassword' : 'login.login.showPassword')" @click="showPassword = !showPassword">
                   <i :class="showPassword ? 'ri-eye-off-line' : 'ri-eye-line'" class="text-[15px]" />
                 </button>
               </div>
             </div>
 
             <button class="btn-main w-full py-3 rounded-xl text-[14px] font-semibold text-white shadow-lg shadow-brand-400/25" :class="loading ? 'opacity-70 cursor-wait' : ''" @click="handleResetPassword">
-              <span v-if="!loading">重置密码</span>
-              <span v-else class="flex items-center justify-center gap-2"><i class="ri-loader-4-line animate-spin text-[14px]" /> 提交中...</span>
+              <span v-if="!loading">{{ t('login.reset.submit') }}</span>
+              <span v-else class="flex items-center justify-center gap-2"><i class="ri-loader-4-line animate-spin text-[14px]" /> {{ t('login.reset.loading') }}</span>
             </button>
           </template>
         </div>
 
         <!-- Bottom links -->
-        <div class="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-4 text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'">
-          <a href="#" class="hover:text-brand-400 transition-colors">帮助中心</a>
+        <div class="auth-footer shrink-0 w-full flex items-center justify-center gap-4 text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-gray-300'">
+          <a href="#" class="hover:text-brand-400 transition-colors">{{ t('login.footer.help') }}</a>
           <span>·</span>
-          <a href="#" class="hover:text-brand-400 transition-colors">服务条款</a>
+          <a href="#" class="hover:text-brand-400 transition-colors">{{ t('login.footer.terms') }}</a>
           <span>·</span>
-          <a href="#" class="hover:text-brand-400 transition-colors">隐私政策</a>
+          <a href="#" class="hover:text-brand-400 transition-colors">{{ t('login.footer.privacy') }}</a>
         </div>
       </div>
     </div>
@@ -464,6 +466,9 @@ onMounted(loadVersion)
 <style scoped>
 .left-panel-bg { background: linear-gradient(160deg, #eef2ff 0%, #f0e7ff 30%, #ede9fe 50%, #e0f2fe 80%, #ecfdf5 100%) }
 .input-wrap { position: relative }
+.auth-panel { min-height: 0; overflow-y: auto }
+.auth-form { margin-block: auto }
+.auth-footer { position: absolute; inset: auto 0 1rem }
 .input-wrap input { transition: border-color .2s, box-shadow .2s }
 .input-wrap input:focus { outline: none; border-color: #6C8AFF; box-shadow: 0 0 0 3px rgba(106,138,255,.1) }
 .btn-main { transition: all .2s ease; background: linear-gradient(135deg,#4A6CFF 0%,#6C8AFF 50%,#8B5CF6 100%); background-size: 200% 200% }
@@ -479,4 +484,11 @@ onMounted(loadVersion)
 .fade-slide-up { animation: fadeSlideUp .35s ease-out }
 @keyframes spinSlow { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
 .spin-slow { animation: spinSlow 40s linear infinite }
+
+@media (max-height: 680px) {
+  .auth-panel { flex-direction: column; justify-content: center; align-items: center; padding-block: 0.5rem }
+  .auth-form { margin-block: auto }
+  .auth-footer { position: static; flex-shrink: 0; width: 100% }
+}
+
 </style>

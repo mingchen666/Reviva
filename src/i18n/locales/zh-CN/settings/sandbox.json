@@ -1,0 +1,50 @@
+{
+  "title": "沙箱保护机制",
+  "intro": "以下是 Agent 任务的全局默认设置。标记为{enforced}的限制由运行时执行，部分默认值可由单个 Agent 的配置覆盖。",
+  "enforced": "已生效",
+  "stored": "仅保存",
+  "wiki": {
+    "title": "LLM-Wiki 联网求证",
+    "global": "全局默认",
+    "allow": "允许证据不足时联网核验",
+    "description": "默认关闭。开启后可向外部服务发送搜索请求，各 Wiki 仍可单独关闭。默认按 Exa → Bing → SearXNG → Tavily 的顺序搜索。网页登记为来源后才能用于正式页面引用。",
+    "strategy": "搜索策略",
+    "adaptive": "自适应 {simple} / {normal} / {complex}",
+    "hardLimit": "服务调用上限（1–10）",
+    "unit": "次",
+    "privacy": "隐私过滤",
+    "always": "始终开启"
+  },
+  "execution": "执行限制",
+  "resources": "资源限流",
+  "maxIter": { "label": "最大迭代次数", "hint": "超限后终止任务，0 表示不限制。", "unit": "步" },
+  "maxTaskMin": { "label": "最大任务时长", "hint": "仅保存配置，实际超时由 Agent 运行时控制。", "unit": "分钟" },
+  "toolCallLimit": { "label": "工具调用上限", "hint": "每轮对话的工具调用次数，0 表示不限制。", "unit": "次/轮" },
+  "modelCallLimit": { "label": "模型调用上限", "hint": "每轮对话的模型调用次数，0 表示不限制。", "unit": "次/轮" },
+  "searchLimit": { "label": "联网搜索", "hint": "每个任务的联网搜索次数上限。", "unit": "次" },
+  "fileOpLimit": { "label": "文件操作", "hint": "每个任务的本地工具调用上限，包括删除、Office 读取和 PPT 导出等。", "unit": "次" },
+  "security": "Agent 安全策略",
+  "delete": {
+    "label": "允许文件删除",
+    "hint": "关闭后，所有 Agent 都无法使用 delete_file。开启后，删除的文件和目录不会进入回收站。",
+    "scope": "删除范围限制",
+    "scopeHint": "即使选择整个工作区，Agent 也只能删除自身输出目录和临时目录内的内容。",
+    "outputs": "仅限 outputs/ 和 tmp/",
+    "workspace": "整个工作区",
+    "protected": "受保护路径",
+    "protectedHint": "Agent 始终不能通过 delete_file 删除以下路径中的内容。"
+  },
+  "commands": {
+    "title": "通用命令执行安全",
+    "allow": "允许执行命令",
+    "hint": "关闭后，所有 Agent 都无法使用 exec_command。开启后仍禁止管道、重定向和多命令串联。",
+    "blocklist": "黑名单",
+    "prefixes": "始终禁止的命令前缀",
+    "description": "匹配以下前缀的命令会被拒绝。移除前缀会解除该条限制，其他安全检查和审批规则仍然生效。",
+    "empty": "无黑名单规则",
+    "placeholder": "输入命令前缀，如 rm -rf",
+    "add": "添加命令前缀",
+    "remove": "移除命令前缀 {prefix}"
+  },
+  "saveFailed": "设置未能保存到磁盘，请重试。"
+}

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 const props = defineProps({
   show: { type: Boolean, default: false },
   source: { type: Object, default: null },
@@ -20,11 +21,11 @@ const emit = defineEmits(['close', 'confirm'])
               <i class="ri-delete-bin-6-line text-[17px]" />
             </div>
             <div class="min-w-0">
-              <h2 class="text-[14px] font-semibold">移除来源</h2>
+              <h2 class="text-[14px] font-semibold">{{ $t('knowledge.wiki.sections.wiki-source-delete-confirm-modal.remove-source') }}</h2>
               <p class="mt-1 text-[12px] leading-5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                将从当前 Wiki 移除
-                <span class="font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ props.source?.title || props.source?.id || '该来源' }}</span>
-                及其解析缓存、OCR 输出和图片资产。
+                {{ $t('knowledge.wiki.sections.wiki-source-delete-confirm-modal.this-will-be-removed-from-the-current-wiki') }}
+                <span class="font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ props.source?.title || props.source?.id || t('knowledge.wiki.sections.wiki-source-delete-confirm-modal.source') }}</span>
+                {{ $t('knowledge.wiki.sections.wiki-source-delete-confirm-modal.along-with-its-parsing-cache-ocr-output-and-image-asse') }}
               </p>
             </div>
           </div>
@@ -34,7 +35,7 @@ const emit = defineEmits(['close', 'confirm'])
         </div>
 
         <p class="mt-3 rounded-lg px-3 py-2 text-[12px] leading-5" :class="isDark ? 'bg-amber-400/10 text-amber-300' : 'bg-amber-50 text-amber-700'">
-          不会删除原始文档或笔记，也不会直接硬删正式知识页。移除后会触发 WikiAgent 清理或修正失效引用。
+          {{ $t('knowledge.wiki.sections.wiki-source-delete-confirm-modal.the-original-document-or-note-will-not-be-deleted-nor') }}
         </p>
         <p v-if="props.source?.original_uri" class="mt-3 truncate text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
           {{ props.source.original_uri }}
@@ -47,14 +48,14 @@ const emit = defineEmits(['close', 'confirm'])
             :class="isDark ? 'text-wt-aux hover:bg-white/5' : 'text-lt-aux hover:bg-l4'"
             :disabled="busy"
             @click="emit('close')">
-            取消
+            {{ $t('knowledge.wiki.sections.wiki-source-delete-confirm-modal.cancel') }}
           </button>
           <button
             class="px-4 h-8 rounded-lg text-[12px] font-medium disabled:opacity-60"
             :class="isDark ? 'bg-red-400 text-d0 hover:bg-red-300' : 'bg-red-600 text-white hover:bg-red-700'"
             :disabled="busy || !props.source"
             @click="emit('confirm')">
-            {{ busy ? '移除中...' : '确认移除' }}
+            {{ busy ? t('knowledge.wiki.sections.wiki-source-delete-confirm-modal.removing') : t('knowledge.wiki.sections.wiki-source-delete-confirm-modal.confirm-removal') }}
           </button>
         </div>
       </div>

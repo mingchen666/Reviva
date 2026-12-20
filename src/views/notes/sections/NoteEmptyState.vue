@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 /**
  * NoteEmptyState — Hero + stats + features overview shown when no note is selected.
  */
@@ -10,12 +11,12 @@ const notesStore = useNotesStore()
 const appStore = useAppStore()
 const isDark = computed(() => appStore.isDark)
 
-const features = [
-  { icon: 'ri-edit-line', color: 'text-brand-400', text: '编辑/预览/分屏三种模式自由切换' },
-  { icon: 'ri-folder-3-line', color: 'text-amber-400', text: '文件夹嵌套分组，右键快速操作' },
-  { icon: 'ri-save-line', color: 'text-emerald-400', text: '内容自动保存，实时状态反馈' },
-  { icon: 'ri-tools-line', color: 'text-agent-400', text: '工具栏快捷插入 Markdown 语法' },
-]
+const features = computed(() => [
+  { icon: 'ri-edit-line', color: 'text-brand-400', text: t('knowledge.notes.sections.note-empty-state.switch-between-edit-preview-and-split-view') },
+  { icon: 'ri-folder-3-line', color: 'text-amber-400', text: t('knowledge.notes.sections.note-empty-state.organize-in-nested-folders-with-context-menu-actions') },
+  { icon: 'ri-save-line', color: 'text-emerald-400', text: t('knowledge.notes.sections.note-empty-state.auto-save-with-live-status-feedback') },
+  { icon: 'ri-tools-line', color: 'text-agent-400', text: t('knowledge.notes.sections.note-empty-state.insert-markdown-syntax-from-the-toolbar') },
+])
 </script>
 
 <template>
@@ -23,7 +24,7 @@ const features = [
     <div class="h-10 flex items-center px-5 shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
       <div class="flex items-center gap-2">
         <i class="ri-note-line text-[14px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
-        <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">笔记 · 总览</span>
+        <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.notes.sections.note-empty-state.notes-overview') }}</span>
       </div>
     </div>
     <div class="flex-1 overflow-y-auto thin-scroll">
@@ -35,25 +36,25 @@ const features = [
             <i class="ri-booklet-line text-[36px] text-brand-400" />
           </div>
           <div class="flex-1 min-w-0">
-            <h1 class="text-[20px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-lt-main'">Markdown 笔记</h1>
-            <p class="text-[13px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">创建和管理你的 Markdown 笔记，支持文件夹分组、实时预览和编辑/预览/分屏三种模式。</p>
+            <h1 class="text-[20px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.notes.sections.note-empty-state.markdown-notes') }}</h1>
+            <p class="text-[13px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-empty-state.create-and-manage-markdown-notes-with-folders-live-pre') }}</p>
           </div>
         </div>
 
         <!-- Stats -->
         <div class="grid grid-cols-3 gap-3 mb-8">
           <div class="stat-card rounded-xl p-3.5" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-            <div class="flex items-center gap-1.5 mb-1.5"><i class="ri-note-line text-brand-400 text-[12px]" /><span class="text-[10px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">总笔记</span></div>
+            <div class="flex items-center gap-1.5 mb-1.5"><i class="ri-note-line text-brand-400 text-[12px]" /><span class="text-[10px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-empty-state.total-notes') }}</span></div>
             <div class="text-[22px] font-bold leading-none" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ notesStore.totalNotes }}</div>
           </div>
           <div class="stat-card rounded-xl p-3.5" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-            <div class="flex items-center gap-1.5 mb-1.5"><i class="ri-folder-3-line text-amber-400 text-[12px]" /><span class="text-[10px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">文件夹</span></div>
+            <div class="flex items-center gap-1.5 mb-1.5"><i class="ri-folder-3-line text-amber-400 text-[12px]" /><span class="text-[10px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-empty-state.folders') }}</span></div>
             <div class="text-[22px] font-bold leading-none" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ notesStore.totalFolders }}</div>
           </div>
           <div class="stat-card rounded-xl p-3.5" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-            <div class="flex items-center gap-1.5 mb-1.5"><i class="ri-markdown-line text-emerald-400 text-[12px]" /><span class="text-[10px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">格式</span></div>
+            <div class="flex items-center gap-1.5 mb-1.5"><i class="ri-markdown-line text-emerald-400 text-[12px]" /><span class="text-[10px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-empty-state.format') }}</span></div>
             <div class="text-[22px] font-bold leading-none" :class="isDark ? 'text-wt-main' : 'text-lt-main'">MD</div>
-            <div class="text-[10px] mt-1.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">Markdown 格式</div>
+            <div class="text-[10px] mt-1.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-empty-state.markdown-format') }}</div>
           </div>
         </div>
 
@@ -61,7 +62,7 @@ const features = [
         <div class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
           <div class="flex items-center gap-2 mb-3">
             <div class="w-1 h-4 rounded-full bg-brand-400" />
-            <span class="section-title" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">功能特性</span>
+            <span class="section-title" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.note-empty-state.features') }}</span>
           </div>
           <div class="space-y-2.5">
             <div v-for="f in features" :key="f.icon"
@@ -73,7 +74,7 @@ const features = [
         </div>
 
         <div class="mt-6 text-center text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          <i class="ri-arrow-left-line text-[12px] mr-1" />从左侧选择笔记，或点击「新建笔记」开始书写
+          <i class="ri-arrow-left-line text-[12px] mr-1" />{{ $t('knowledge.notes.sections.note-empty-state.select-a-note-on-the-left-or-create-a-new-note-to-star') }}
         </div>
       </div>
     </div>

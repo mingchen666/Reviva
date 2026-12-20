@@ -1,0 +1,18 @@
+{
+  "title": "Welcome to Reviva",
+  "description": "Complete these setup steps to help chats, resources and agents work reliably.",
+  "progress": "Setup progress",
+  "progressHint": "Set the authorized root directory first. You can configure the rest later.",
+  "required": "Required",
+  "recommended": "Recommended",
+  "optional": "Optional",
+  "status": { "set": "Set up", "unset": "Not set up", "ready": "Ready", "pending": "Needs setup", "confirmed": "Confirmed", "check": "Review suggested", "start": "Ready to start" },
+  "workspace": { "title": "Choose an authorized root directory", "description": "Stores documents, notes, agent outputs and skill settings. It also defines the boundary for agent file access.", "action": "Choose directory" },
+  "models": { "title": "Configure a model provider", "action": "Configure models", "ready": "Reviva Cloud Models are ready", "configure": "Add your own API key, or use Reviva Cloud Models with points-based billing.", "configured": "Configured: {names}{more}", "moreProviders": " and {count} more providers" },
+  "defaults": { "title": "Review default models", "action": "Default models", "configure": "Choose default models for chat, title generation and translation.", "chat": "Chat", "titleModel": "Title", "translation": "Translation", "model": "{label}: {name}" },
+  "agents": { "title": "Use and edit agents", "action": "View agents", "create": "Create agent", "configured": "{builtin} built-in agents · {custom} custom agents", "available": "Use a built-in agent right away, or create your own." },
+  "tip": "Built-in agents are ready after you configure a model. To fit your workflow, visit Agents to edit tool access, prompts, models and execution limits.",
+  "tutorial": "Getting started",
+  "later": "Maybe later",
+  "setRoot": "Set root directory"
+}

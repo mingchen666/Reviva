@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   step: Object,
@@ -9,13 +10,14 @@ const props = defineProps({
 })
 
 const showDetails = ref(false)
+const { t } = useI18n()
 
 const typeLabel = computed(() => {
-  const t = props.step.type
-  if (t === 'tool_use') return '工具调用'
-  if (t === 'thinking') return '思考'
-  if (t === 'sub_agent') return '子智能体'
-  return '文本回复'
+  const stepType = props.step.type
+  if (stepType === 'tool_use') return t('workchat.agent.stepTypes.tool')
+  if (stepType === 'thinking') return t('workchat.agent.stepTypes.thinking')
+  if (stepType === 'sub_agent') return t('workchat.agent.stepTypes.subagent')
+  return t('workchat.agent.stepTypes.text')
 })
 
 const typeIcon = computed(() => {
@@ -87,14 +89,14 @@ const statusIcon = computed(() => {
     <!-- Expandable details -->
     <div v-if="showDetails && step.usage" class="mt-1.5 text-[10px] flex items-center gap-2"
       :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-      <span v-if="step.usage.inputTokens">输入 {{ step.usage.inputTokens }}</span>
-      <span v-if="step.usage.outputTokens">输出 {{ step.usage.outputTokens }}</span>
+      <span v-if="step.usage.inputTokens">{{ $t('workchat.messages.input') }} {{ step.usage.inputTokens }}</span>
+      <span v-if="step.usage.outputTokens">{{ $t('workchat.messages.output') }} {{ step.usage.outputTokens }}</span>
     </div>
     <!-- Expand toggle -->
     <button v-if="step.usage || hasToolNames" @click="showDetails = !showDetails"
       class="mt-0.5 text-[10px] transition-colors"
       :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'">
-      {{ showDetails ? '收起' : '详情' }}
+      {{ showDetails ? $t('workchat.agent.collapse') : $t('workchat.agent.details') }}
     </button>
   </div>
 </template>

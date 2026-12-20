@@ -80,6 +80,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.resolve-release.outputs.tag }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -150,6 +152,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.resolve-release.outputs.tag }}
 
       - name: Install system dependencies for AppImage
         run: |
@@ -206,9 +210,18 @@ jobs:
           files: release/**/*.AppImage
 
   build-windows:
-    name: Build Windows x64 installer
-    if: false
-    runs-on: windows-latest
+    name: Build Windows installer (${{ matrix.arch }})
+    needs: resolve-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+
+    runs-on: ${{ matrix.runner }}
 
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -217,6 +230,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.resolve-release.outputs.tag }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -237,17 +252,17 @@ jobs:
         run: pnpm exec vite build
 
       - name: Build Windows installer
-        run: pnpm exec electron-builder --win nsis --x64 --publish never
+        run: pnpm exec electron-builder --win nsis --${{ matrix.arch }} --publish never
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: Reviva-Windows-x64-Setup
+          name: Reviva-Windows-${{ matrix.arch }}-Setup
           path: release/**/*.exe
           if-no-files-found: error
 
       - name: Upload Windows installer to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.resolve-release.outputs.tag }}
           files: release/**/*.exe

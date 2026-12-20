@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { ref } from 'vue'
 
 const WEB_IMPORT_PAGE_SIZE = 10
@@ -28,13 +29,13 @@ export function useWebImport({ currentPath, msg }) {
   async function saveWebImportSettings(patch, close) {
     try {
       const result = await api()?.webImport?.saveSettings?.(patch)
-      if (!result?.success) throw new Error(result?.error || result?.message || '网页解析配置保存失败')
+      if (!result?.success) throw new Error(result?.error || result?.message || t('knowledge.docs.composables.use-web-import.could-not-save-web-processing-settings'))
       webImportSettings.value = result.data
       webImportProviders.value = result.providers || webImportProviders.value
       close?.()
-      msg.success('网页解析配置已保存')
+      msg.success(t('knowledge.docs.composables.use-web-import.web-processing-settings-saved'))
     } catch (error) {
-      msg.error(error?.message || '网页解析配置保存失败')
+      msg.error(error?.message || t('knowledge.docs.composables.use-web-import.could-not-save-web-processing-settings'))
     }
   }
 

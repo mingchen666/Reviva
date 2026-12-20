@@ -41,7 +41,7 @@ const webEnabled = computed({
     :items="mergedItems"
     :is-dark="isDark"
     :accent-class="accentClass"
-    empty-text="未选择资料；可在左侧勾选文件、知识库或 Wiki"
+    :empty-text="$t('workchat.generation.form.noSourcesPicked')"
   />
 
   <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
@@ -53,9 +53,9 @@ const webEnabled = computed({
         <i class="ri-global-line text-[15px]" />
       </div>
       <div class="flex-1 min-w-0">
-        <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">联网补充</div>
+        <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.form.webSupplementShort') }}</div>
         <div class="text-[9px] mt-0.5 leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          默认关闭。开启后会在已选资料、知识库和 Wiki 之后调用当前 Agent 已绑定的联网搜索工具，结果只作补充。
+          {{ $t('workchat.extras.generation.forms.webHintLong') }}
         </div>
       </div>
       <button

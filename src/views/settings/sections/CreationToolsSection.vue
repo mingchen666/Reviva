@@ -1,12 +1,16 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
 import { CREATION_TOOLS, getCreationTool, normalizeCreationToolPreferences } from '@/config/creationTools'
 
 const appStore = useAppStore()
 const settingsStore = useSettingsStore()
+const { t } = useI18n()
 const isDark = computed(() => appStore.isDark)
+const copy = (key, params) => t(`settings.creationTools.${key}`, params)
+const toolCopy = (id, key) => copy(`tools.items.${id}.${key}`)
 const dragId = ref('')
 const toolsExpanded = ref(true)
 const saving = ref(false)
@@ -23,9 +27,9 @@ async function persist(next) {
   saveError.value = ''
   try {
     const result = await settingsStore.savePreference('creationToolPreferences', next)
-    if (result?.success === false) throw new Error(result.error || '保存失败')
+    if (result?.success === false) throw new Error(result.error || copy('errors.save'))
   } catch (error) {
-    saveError.value = error?.message || '保存失败，请重试'
+    saveError.value = error?.message || copy('errors.saveRetry')
   } finally {
     saving.value = false
   }
@@ -43,9 +47,9 @@ async function toggleAgentSkills() {
   saveError.value = ''
   try {
     const result = await settingsStore.savePreference('agentSkillsPanelEnabled', !agentSkillsEnabled.value)
-    if (result?.success === false) throw new Error(result.error || '保存失败')
+    if (result?.success === false) throw new Error(result.error || copy('errors.save'))
   } catch (error) {
-    saveError.value = error?.message || '保存失败，请重试'
+    saveError.value = error?.message || copy('errors.saveRetry')
   } finally {
     saving.value = false
   }
@@ -90,23 +94,23 @@ function colorClass(tool) {
 </script>
 
 <template>
-  <div class="max-w-6xl lg:px-8 mx-auto px-6 py-6">
+  <div class="creation-tools max-w-6xl lg:px-8 mx-auto px-6 py-6">
     <div class="mb-5">
-      <h2 class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">创作工具</h2>
-      <p class="mt-1 text-[12px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">管理工作台右侧“创作工具”与“Agent 技能”面板的显示。此处不会影响 Agent 的工具权限。</p>
+      <h2 class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('title') }}</h2>
+      <p class="mt-1 text-[12px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('description') }}</p>
     </div>
 
-    <!-- 第 1 组：创作工具（显示/隐藏 + 排序，可折叠） -->
+    <!-- Creation tools: visibility, ordering and collapse -->
     <div class="flex items-center gap-1.5 mb-2">
-      <button @click="toggleToolsExpanded" :aria-expanded="toolsExpanded" class="flex items-center gap-1.5 rounded-md -ml-1 px-1 py-1.5 transition-colors" :class="isDark ? 'hover:bg-white/5' : 'hover:bg-l4'" :title="toolsExpanded ? '折叠工具列表' : '展开工具列表'">
+      <button @click="toggleToolsExpanded" :aria-expanded="toolsExpanded" class="flex items-center gap-1.5 rounded-md -ml-1 px-1 py-1.5 transition-colors" :class="isDark ? 'hover:bg-white/5' : 'hover:bg-l4'" :title="copy(toolsExpanded ? 'tools.collapse' : 'tools.expand')">
         <i class="ri-layout-grid-line text-[13px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-        <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">创作工具</span>
-        <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">已显示 {{ visibleCount }} / {{ CREATION_TOOLS.length }}</span>
+        <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('tools.heading') }}</span>
+        <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('tools.visibleCount', { visible: visibleCount, total: CREATION_TOOLS.length }) }}</span>
         <i v-if="saving" class="ri-loader-4-line animate-spin text-[13px]" :class="isDark ? 'text-brand-300' : 'text-brand-500'" />
         <i class="ri-arrow-down-s-line text-[14px] transition-transform duration-200 ml-0.5" :class="[toolsExpanded ? '' : '-rotate-90', isDark ? 'text-wt-dim' : 'text-lt-aux']" />
       </button>
       <button @click="resetDefaults" :disabled="saving" class="ml-auto h-7 px-2.5 rounded-lg text-[11px] font-medium border transition-colors disabled:opacity-50 shrink-0" :class="isDark ? 'border-d4 text-wt-sub hover:text-wt-main hover:bg-white/5' : 'border-bdrF text-lt-sub hover:text-lt-main hover:bg-l4'">
-        <i class="ri-refresh-line" /> 恢复默认
+        <i class="ri-refresh-line" /> {{ copy('tools.reset') }}
       </button>
     </div>
 
@@ -114,7 +118,7 @@ function colorClass(tool) {
       :class="toolsExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'">
       <div class="overflow-hidden">
         <div class="space-y-2">
-          <article v-for="tool in orderedTools" :key="tool.id" draggable="true" @dragstart="onDragStart(tool.id)" @dragend="dragId = ''" @dragover.prevent @drop="onDrop(tool.id)"
+          <article v-for="tool in orderedTools" :key="tool.id" :data-tool-id="tool.id" draggable="true" @dragstart="onDragStart(tool.id)" @dragend="dragId = ''" @dragover.prevent @drop="onDrop(tool.id)"
             class="group rounded-xl px-3 py-2.5 flex items-center gap-3 border transition-all"
             :class="[
               dragId === tool.id ? 'opacity-50 scale-[0.99]' : '',
@@ -122,27 +126,27 @@ function colorClass(tool) {
                 ? (isDark ? 'bg-d2/50 border-d4 opacity-65' : 'bg-l2/60 border-bdrF opacity-70')
                 : (isDark ? 'bg-d2 border-d4 hover:border-brand-400/25' : 'bg-white border-bdrF hover:border-brand-200 shadow-sm')
             ]">
-            <button class="w-6 h-7 rounded-md flex items-center justify-center cursor-grab active:cursor-grabbing" :class="isDark ? 'text-wt-dim hover:text-wt-aux hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" title="拖动排序">
+            <button class="w-6 h-7 rounded-md flex items-center justify-center cursor-grab active:cursor-grabbing" :class="isDark ? 'text-wt-dim hover:text-wt-aux hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" :title="copy('tools.drag')">
               <i class="ri-draggable text-[15px]" />
             </button>
             <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="colorClass(tool)"><i :class="tool.icon + ' text-[16px]'" /></div>
             <div class="min-w-0 flex-1">
-              <div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ tool.name }}</div>
-              <div class="mt-0.5 text-[10px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ tool.desc }}</div>
+              <div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ toolCopy(tool.id, 'name') }}</div>
+              <div class="mt-0.5 text-[10px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ toolCopy(tool.id, 'description') }}</div>
             </div>
-            <button @click="toggleTool(tool.id)" class="w-9 h-5 rounded-full p-[2px] transition-colors shrink-0" :class="hiddenIds.has(tool.id) ? (isDark ? 'bg-d4' : 'bg-l4') : 'bg-brand-500'" :title="hiddenIds.has(tool.id) ? '显示工具' : '隐藏工具'">
+            <button @click="toggleTool(tool.id)" class="w-9 h-5 rounded-full p-[2px] transition-colors shrink-0" :class="hiddenIds.has(tool.id) ? (isDark ? 'bg-d4' : 'bg-l4') : 'bg-brand-500'" :title="copy(hiddenIds.has(tool.id) ? 'tools.show' : 'tools.hide')">
               <span class="block w-4 h-4 rounded-full bg-white transition-transform" :style="{ transform: hiddenIds.has(tool.id) ? 'translateX(0)' : 'translateX(16px)' }" />
             </button>
           </article>
         </div>
-        <p class="mt-2 px-1 text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">拖动左侧手柄调整顺序，开关可立即隐藏或显示工具。</p>
+        <p class="mt-2 px-1 text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('tools.reorderHint') }}</p>
       </div>
     </div>
 
-    <!-- 第 2 组：Agent 技能面板开关（与创作工具相互独立） -->
+    <!-- Agent skills panel toggle -->
     <div class="flex items-center gap-1.5 mt-6 mb-2">
       <i class="ri-flashlight-line text-[13px]" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-      <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">Agent 技能</span>
+      <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('agentSkills.heading') }}</span>
     </div>
     <article class="rounded-xl px-3 py-2.5 flex items-center gap-3 border transition-all"
       :class="agentSkillsEnabled
@@ -150,10 +154,10 @@ function colorClass(tool) {
         : (isDark ? 'bg-d2/50 border-d4 opacity-65' : 'bg-l2/60 border-bdrF opacity-70')">
       <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="isDark ? 'bg-agent-400/10 text-agent-300' : 'bg-agent-50 text-agent-500'"><i class="ri-flashlight-line text-[16px]" /></div>
       <div class="min-w-0 flex-1">
-        <div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">Agent 技能面板</div>
-        <div class="mt-0.5 text-[10px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">在工作台右侧显示所选 Agent 的技能列表</div>
+        <div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('agentSkills.title') }}</div>
+        <div class="mt-0.5 text-[10px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('agentSkills.description') }}</div>
       </div>
-      <button @click="toggleAgentSkills" :disabled="saving" class="w-9 h-5 rounded-full p-[2px] transition-colors shrink-0 disabled:opacity-50" :class="agentSkillsEnabled ? 'bg-brand-500' : (isDark ? 'bg-d4' : 'bg-l4')" :title="agentSkillsEnabled ? '隐藏面板' : '显示面板'">
+      <button @click="toggleAgentSkills" :disabled="saving" class="w-9 h-5 rounded-full p-[2px] transition-colors shrink-0 disabled:opacity-50" :class="agentSkillsEnabled ? 'bg-brand-500' : (isDark ? 'bg-d4' : 'bg-l4')" :title="copy(agentSkillsEnabled ? 'agentSkills.hide' : 'agentSkills.show')">
         <span class="block w-4 h-4 rounded-full bg-white transition-transform" :style="{ transform: agentSkillsEnabled ? 'translateX(16px)' : 'translateX(0)' }" />
       </button>
     </article>

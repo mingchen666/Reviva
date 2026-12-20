@@ -1,5 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { t } from '@/i18n'
+
+const copy = key => t(`settings.models.${key}`)
 
 const props = defineProps({
   modelValue: { type: String, default: 'openai' },
@@ -16,27 +19,27 @@ const options = [
     value: 'openai',
     label: 'Chat Completions',
     endpoint: '/chat/completions',
-    help: '默认格式，兼容大多数 OpenAI-compatible 服务。',
+    help: copy('requestFormat.options.chat.help'),
   },
   {
     value: 'openai_responses',
     label: 'Responses API',
     endpoint: '/responses',
-    help: '适合官方 OpenAI 或明确支持 Responses API 的网关。',
+    help: copy('requestFormat.options.responses.help'),
   },
   {
     value: 'anthropic',
     label: 'Anthropic Messages',
     endpoint: '/messages',
-    help: '适合 Claude 官方 API 或 Anthropic-compatible 网关。',
+    help: copy('requestFormat.options.anthropic.help'),
   },
 ]
 
 const selectedOption = computed(() => options.find(item => item.value === props.modelValue) || options[0])
 const warningText = computed(() => {
-  if (props.modelValue === 'openai_responses') return '谨慎修改：只有 OpenAI 官方或明确支持 /responses 的网关可用；普通兼容服务通常会连接失败。'
-  if (props.modelValue === 'anthropic') return '谨慎修改：只有 Claude 官方或 Anthropic Messages 兼容服务可用；OpenAI 兼容接口请保持默认 Chat 格式。'
-  return '建议保持默认。只有当服务商文档要求其他格式时，再切换这里的请求格式。'
+  if (props.modelValue === 'openai_responses') return copy('requestFormat.warning.responses')
+  if (props.modelValue === 'anthropic') return copy('requestFormat.warning.anthropic')
+  return copy('requestFormat.warning.default')
 })
 
 function closeOnOutsideClick(event) {
@@ -66,7 +69,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="rounded-xl p-2" :class="isDark ? 'bg-d2/60 border border-bdr' : 'bg-white border border-bdrF'">
     <div class="flex items-center justify-between gap-2 mb-2">
-      <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">请求格式</label>
+      <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('requestFormat.label') }}</label>
       <span class="ctx-pill font-mono text-[11px]" :class="isDark ? 'bg-d0 text-wt-dim border border-bdr' : 'bg-l3 text-lt-aux border border-bdrF'">
         {{ selectedOption.endpoint }}
       </span>

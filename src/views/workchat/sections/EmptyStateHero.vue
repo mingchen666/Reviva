@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { shortcutBindings } from '@/config/shortcuts'
 
 const props = defineProps({
@@ -9,15 +10,16 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create-conv', 'select-agent'])
+const { t } = useI18n()
 
 const suggestedAgents = computed(() => {
   return props.agents.filter(a => a.isDefault || a.featured).slice(0, 3)
 })
 
 const shortcuts = computed(() => [
-  { keys: shortcutBindings.value.app_new.join('+'), label: '新建对话' },
-  { keys: shortcutBindings.value.input_send.join('+'), label: '发送消息' },
-  { keys: shortcutBindings.value.input_newline.join('+'), label: '换行' },
+  { keys: shortcutBindings.value.app_new.join('+'), label: t('workchat.empty.shortcuts.new') },
+  { keys: shortcutBindings.value.input_send.join('+'), label: t('workchat.empty.shortcuts.send') },
+  { keys: shortcutBindings.value.input_newline.join('+'), label: t('workchat.empty.shortcuts.newline') },
 ])
 </script>
 
@@ -27,8 +29,8 @@ const shortcuts = computed(() => [
     :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
     <div class="text-center max-w-[280px]">
       <i class="ri-chat-new-line text-[36px] mb-4" :class="isDark ? 'text-brand-400/40' : 'text-brand-500/40'" />
-      <p class="text-[15px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">开始一段新对话</p>
-      <p class="text-[12px] mt-2 leading-relaxed">选择Agent智能体，输入你的问题，开启学习之旅~</p>
+      <p class="text-[15px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.empty.newConversation') }}</p>
+      <p class="text-[12px] mt-2 leading-relaxed">{{ $t('workchat.empty.intro') }}</p>
       <!-- Agent suggestion cards -->
       <div v-if="suggestedAgents.length" class="mt-4 flex flex-col gap-2">
         <button v-for="agent in suggestedAgents" :key="agent.id"
@@ -52,7 +54,7 @@ const shortcuts = computed(() => [
       <button @click="emit('create-conv')"
         class="mt-3 h-8 px-5 rounded-lg text-[12.5px] font-medium flex items-center gap-1.5 transition-colors mx-auto"
         :class="isDark ? 'bg-brand-400/15 text-brand-400 hover:bg-brand-400/25' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-        <i class="ri-add-line text-[16px]" /> 新建对话
+        <i class="ri-add-line text-[16px]" /> {{ $t('workchat.empty.newConversationButton') }}
       </button>
       <!-- Keyboard shortcuts -->
       <div class="mt-4 flex items-center justify-center gap-4 text-[10px]"
@@ -71,8 +73,8 @@ const shortcuts = computed(() => [
     :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
     <div class="text-center max-w-[280px]">
       <i class="ri-chat-smile-2-line text-[32px] mb-3" :class="isDark ? 'text-agent-400/40' : 'text-agent-500/40'" />
-      <p class="text-[14px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">开始对话</p>
-      <p class="text-[12px] mt-1">请在输入框选择 @Agent 智能体，输入你的问题，开启学习之旅~</p>
+      <p class="text-[14px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.empty.startConversation') }}</p>
+      <p class="text-[12px] mt-1">{{ $t('workchat.empty.selectAgentHint') }}</p>
       <!-- Agent suggestion -->
       <div v-if="suggestedAgents.length" class="mt-3 flex flex-col gap-2">
         <button v-for="agent in suggestedAgents" :key="agent.id"

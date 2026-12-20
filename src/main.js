@@ -9,6 +9,7 @@ import 'virtual:svg-icons-register'
 import 'virtual:uno.css'
 
 import router from './router'
+import { i18n, initializeLocale } from './i18n'
 import { createPinia } from 'pinia'
 import { createPersistedState } from 'pinia-plugin-persistedstate'
 import AppLayout from './components/layout/AppLayout.vue'
@@ -41,6 +42,7 @@ function migrateLegacyPersistedState(namespace) {
 }
 
 async function bootstrap() {
+  const languageReady = initializeLocale()
   let workspaceId = 'unconfigured'
   try {
     const state = await window.electronAPI?.workspace?.getBootstrapState?.()
@@ -51,11 +53,13 @@ async function bootstrap() {
   window.__REVIVA_WORKSPACE_ID__ = workspaceId
   migrateLegacyPersistedState(workspaceId)
 
+  await languageReady
   const app = createApp(App)
+  app.use(i18n)
   const pinia = createPinia()
   pinia.use(createPersistedState({ key: storeKey => `workspace:${workspaceId}:${storeKey}` }))
-  app.use(router)
   app.use(pinia)
+  app.use(router)
 
   app.component('AppLayout', AppLayout)
   app.component('MsModal', MsModal)
@@ -63,7 +67,13 @@ async function bootstrap() {
   app.component('MsTreeItem', MsTreeItem)
   app.component('SvgIcon', SvgIcon)
 
+  // Keep the startup content visible until the initial page can render.
+  await router.isReady()
   app.mount('#app')
 }
 
-bootstrap()
+bootstrap().catch((error) => {
+  console.error('[Startup] Failed to initialize renderer:', error)
+  const status = document.getElementById('reviva-startup-status')
+  if (status) status.textContent = '启动失败，请重启应用。 / Startup failed. Please restart Reviva.'
+})

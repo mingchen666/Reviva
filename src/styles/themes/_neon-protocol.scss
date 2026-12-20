@@ -19,10 +19,10 @@
   --ui-agent-100-rgb: 255, 217, 235;
   --ui-agent-400-rgb: 255, 79, 163;
   --ui-agent-500-rgb: 217, 27, 112;
-  --ui-shadow-small: 2px 2px 0 rgba(var(--brand-rgb), 0.16);
-  --ui-shadow-panel: 3px 3px 0 rgba(var(--brand-rgb), 0.16);
-  --ui-shadow-popup: 0 0 0 1px rgba(var(--brand-rgb), 0.32), 8px 8px 0 rgba(var(--ui-accent-secondary-rgb), 0.12);
-  --ui-shadow-dialog: 0 0 0 1px rgba(var(--brand-rgb), 0.42), 12px 12px 0 rgba(var(--ui-accent-secondary-rgb), 0.14);
+  --ui-shadow-small: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --ui-shadow-panel: 0 4px 12px rgba(0, 0, 0, 0.14);
+  --ui-shadow-popup: 0 12px 28px rgba(0, 0, 0, 0.18);
+  --ui-shadow-dialog: 0 20px 48px rgba(0, 0, 0, 0.24);
   --ui-motion-fast: 80ms;
   --ui-motion-normal: 140ms;
   --ui-motion-slow: 220ms;

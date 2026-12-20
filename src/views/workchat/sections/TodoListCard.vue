@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   todos: { type: Array, default: () => [] },
@@ -7,6 +8,7 @@ const props = defineProps({
 })
 
 const open = ref(true)
+const { t } = useI18n()
 
 const normalizedTodos = computed(() =>
   props.todos
@@ -27,23 +29,23 @@ const counts = computed(() => {
 })
 
 const overallStatus = computed(() => {
-  if (counts.value.blocked > 0) return { label: '需处理', tone: 'blocked' }
-  if (counts.value.active > 0) return { label: '进行中', tone: 'active' }
-  if (counts.value.total > 0 && counts.value.completed === counts.value.total) return { label: '已完成', tone: 'done' }
-  return { label: '待开始', tone: 'pending' }
+  if (counts.value.blocked > 0) return { label: t('workchat.status.toProcess'), tone: 'blocked' }
+  if (counts.value.active > 0) return { label: t('workchat.status.running'), tone: 'active' }
+  if (counts.value.total > 0 && counts.value.completed === counts.value.total) return { label: t('workchat.status.completed'), tone: 'done' }
+  return { label: t('workchat.status.start'), tone: 'pending' }
 })
 
 function statusMeta(status) {
   if (status === 'completed' || status === 'done') {
-    return { icon: 'ri-check-line', label: '完成', tone: 'done' }
+    return { icon: 'ri-check-line', label: t('workchat.status.completed'), tone: 'done' }
   }
   if (status === 'in_progress' || status === 'running') {
-    return { icon: 'ri-loader-4-line', label: '进行中', tone: 'active' }
+    return { icon: 'ri-loader-4-line', label: t('workchat.status.running'), tone: 'active' }
   }
   if (status === 'cancelled' || status === 'blocked') {
-    return { icon: 'ri-pause-line', label: '暂停', tone: 'blocked' }
+    return { icon: 'ri-pause-line', label: t('workchat.status.paused'), tone: 'blocked' }
   }
-  return { icon: 'ri-circle-line', label: '待办', tone: 'pending' }
+  return { icon: 'ri-circle-line', label: t('workchat.status.todo'), tone: 'pending' }
 }
 
 function rowClass(status) {
@@ -73,7 +75,7 @@ function badgeClass(tone) {
       @click="open = !open">
       <i :class="open ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" class="w-3 h-5 inline-flex items-center justify-center text-[12px] leading-none shrink-0" />
       <i class="ri-list-check-3 w-3 h-5 inline-flex items-center justify-center text-[12px] leading-none shrink-0" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-      <span class="min-w-0 flex-1 truncate text-[11px] font-semibold leading-none">任务进度</span>
+      <span class="min-w-0 flex-1 truncate text-[11px] font-semibold leading-none">{{ $t('workchat.status.progress') }}</span>
       <span class="h-5 inline-flex items-center rounded px-1.5 text-[10px] font-medium leading-none shrink-0" :class="badgeClass(overallStatus.tone)">
         {{ overallStatus.label }}
       </span>

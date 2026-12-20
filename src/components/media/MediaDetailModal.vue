@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import MsModal from '@/components/MsModal/MsModal.vue'
 import MarkdownImagePreview from '@/components/MarkdownImagePreview.vue'
@@ -38,13 +39,13 @@ const availableModes = computed(() => new Set(metadata.value?.availableModes || 
 const canExportTimeline = computed(() => transcript.value.length > 0 && transcriptTimeline.value)
 const statusText = computed(() => {
   const run = activeRun.value || currentRun.value || metadata.value?.latestRun
-  if (!run) return '尚未解析'
-  if (run.status === 'queued') return '等待解析'
-  if (run.status === 'running') return `${run.message || '解析中'} · ${run.progress || 0}%`
-  if (run.status === 'ready') return '解析完成'
-  if (run.status === 'partial') return '部分完成'
-  if (run.status === 'failed') return run.errorMessage || '解析失败'
-  if (run.status === 'cancelled') return '已取消'
+  if (!run) return t('knowledge.docs.shared.media-detail.not-processed')
+  if (run.status === 'queued') return t('knowledge.docs.shared.media-detail.waiting-for-processing')
+  if (run.status === 'running') return `${run.message || t('knowledge.docs.shared.media-detail.processing')} · ${run.progress || 0}%`
+  if (run.status === 'ready') return t('knowledge.docs.shared.media-detail.processing-complete')
+  if (run.status === 'partial') return t('knowledge.docs.shared.media-detail.partially-complete')
+  if (run.status === 'failed') return run.errorMessage || t('knowledge.docs.shared.media-detail.processing-failed')
+  if (run.status === 'cancelled') return t('knowledge.docs.shared.media-detail.canceled')
   return run.status
 })
 
@@ -64,7 +65,7 @@ function schedulePoll() {
 }
 
 function formatTime(ms) {
-  if (ms === null || ms === undefined) return '无时间戳'
+  if (ms === null || ms === undefined) return t('knowledge.docs.shared.media-detail.no-timestamp')
   const value = Math.max(0, Math.round(Number(ms) || 0))
   const hours = Math.floor(value / 3600000)
   const minutes = Math.floor((value % 3600000) / 60000)
@@ -99,7 +100,7 @@ async function openFramePreview(frame) {
     }
     if (requestId !== previewRequestId || !props.show || requestedMediaId !== mediaId.value) return
     const timestamp = formatTime(frame.timestampMs)
-    const title = props.item?.name || metadata.value?.media?.title || '视频关键帧'
+    const title = props.item?.name || metadata.value?.media?.title || t('knowledge.docs.shared.media-detail.video-keyframes')
     previewImage.value = {
       src: asset?.success && asset.dataUrl ? asset.dataUrl : frame.dataUrl,
       alt: `${title} ${timestamp}`,
@@ -113,7 +114,7 @@ async function openFramePreview(frame) {
 async function loadMetadata() {
   if (!mediaId.value) return
   const result = await api()?.query?.({ mediaId: mediaId.value, mode: 'metadata' })
-  if (!result?.success) throw new Error(result?.message || '媒体状态读取失败')
+  if (!result?.success) throw new Error(result?.message || t('knowledge.docs.shared.media-detail.could-not-read-media-status'))
   metadata.value = result
 }
 
@@ -126,7 +127,7 @@ async function loadTranscript({ append = false } = {}) {
     maxChars: 20000,
     ...(append && transcriptCursor.value ? { cursor: transcriptCursor.value } : {}),
   })
-  if (!result?.success) throw new Error(result?.message || '转录读取失败')
+  if (!result?.success) throw new Error(result?.message || t('knowledge.docs.shared.media-detail.could-not-read-transcript'))
   transcript.value = append ? [...transcript.value, ...(result.segments || [])] : (result.segments || [])
   transcriptCursor.value = result.nextCursor || null
   transcriptTimeline.value = result.timelineAvailable !== false
@@ -135,7 +136,7 @@ async function loadTranscript({ append = false } = {}) {
 async function loadFrames() {
   if (!availableModes.value.has('frames')) { frames.value = []; return }
   const result = await api()?.query?.({ mediaId: mediaId.value, mode: 'frames', limit: 24 })
-  if (!result?.success) throw new Error(result?.message || '关键帧读取失败')
+  if (!result?.success) throw new Error(result?.message || t('knowledge.docs.shared.media-detail.could-not-read-keyframes'))
   const loaded = await Promise.all((result.frames || []).map(async frame => {
     const asset = await api()?.readFrame?.(mediaId.value, frame.id, { thumbnail: true })
     return { ...frame, dataUrl: asset?.success ? asset.dataUrl : '' }
@@ -145,7 +146,7 @@ async function loadFrames() {
 
 async function loadHistory() {
   const result = await api()?.history?.(mediaId.value, { limit: 50 })
-  if (!result?.success) throw new Error(result?.message || '解析历史读取失败')
+  if (!result?.success) throw new Error(result?.message || t('knowledge.docs.shared.media-detail.could-not-read-processing-history'))
   history.value = result.runs || []
 }
 
@@ -155,7 +156,7 @@ async function loadPublishedData() {
 
 async function loadAll() {
   clearPoll()
-  if (!mediaId.value) { error.value = '该媒体尚未登记。'; return }
+  if (!mediaId.value) { error.value = t('knowledge.docs.shared.media-detail.this-media-has-not-been-registered'); return }
   loading.value = true
   error.value = ''
   feedback.value = ''
@@ -163,7 +164,7 @@ async function loadAll() {
     await loadMetadata()
     await loadPublishedData()
   } catch (e) {
-    error.value = e?.message || '媒体详情加载失败'
+    error.value = e?.message || t('knowledge.docs.shared.media-detail.could-not-load-media-details')
   } finally {
     loading.value = false
     schedulePoll()
@@ -173,16 +174,16 @@ async function loadAll() {
 async function restoreRun(runId) {
   feedback.value = ''
   const result = await api()?.restoreRun?.(mediaId.value, runId)
-  if (!result?.success) { feedback.value = result?.message || '恢复失败'; return }
+  if (!result?.success) { feedback.value = result?.message || t('knowledge.docs.shared.media-detail.could-not-restore-version'); return }
   emit('updated', props.item)
   await loadAll()
-  feedback.value = '已恢复该解析版本'
+  feedback.value = t('knowledge.docs.shared.media-detail.processing-version-restored')
 }
 
 async function exportTranscript(format) {
   feedback.value = ''
   const result = await api()?.exportTranscript?.(mediaId.value, { format })
-  if (!result?.success) { feedback.value = result?.message || '导出失败'; return }
+  if (!result?.success) { feedback.value = result?.message || t('knowledge.docs.shared.media-detail.export-failed'); return }
   const filters = {
     txt: [{ name: 'Text', extensions: ['txt'] }],
     json: [{ name: 'JSON', extensions: ['json'] }],
@@ -190,12 +191,12 @@ async function exportTranscript(format) {
     vtt: [{ name: 'WebVTT', extensions: ['vtt'] }],
   }
   const saved = await window.electronAPI?.saveTextFile?.({
-    title: '导出媒体转录',
+    title: t('knowledge.docs.shared.media-detail.export-media-transcript'),
     defaultPath: result.fileName,
     defaultExtension: format,
     filters: filters[format],
   }, result.content)
-  feedback.value = saved?.success ? '转录已导出' : (saved?.canceled ? '' : saved?.error || '保存失败')
+  feedback.value = saved?.success ? t('knowledge.docs.shared.media-detail.transcript-exported') : (saved?.canceled ? '' : saved?.error || t('knowledge.docs.shared.media-detail.could-not-save'))
 }
 
 function requestReanalyze() {
@@ -223,31 +224,31 @@ onBeforeUnmount(() => {
           <i :class="isVideo ? 'ri-movie-2-line' : 'ri-music-2-line'" class="text-[18px]" />
         </div>
         <div class="min-w-0">
-          <div class="text-[13px] font-bold truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ item?.name || metadata?.media?.title || '媒体详情' }}</div>
+          <div class="text-[13px] font-bold truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ item?.name || metadata?.media?.title || t('knowledge.docs.shared.media-detail.media-details') }}</div>
           <div class="text-[10px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ statusText }}</div>
         </div>
       </div>
     </template>
 
     <div class="media-detail" :class="isDark ? 'media-detail--dark' : 'media-detail--light'">
-      <div v-if="loading" class="empty-state"><i class="ri-loader-4-line animate-spin" /><span>正在加载媒体详情</span></div>
-      <div v-else-if="error" class="empty-state text-red-400"><i class="ri-error-warning-line" /><span>{{ error }}</span><button @click="loadAll">重试</button></div>
+      <div v-if="loading" class="empty-state"><i class="ri-loader-4-line animate-spin" /><span>{{ $t('knowledge.docs.shared.media-detail.loading-media-details') }}</span></div>
+      <div v-else-if="error" class="empty-state text-red-400"><i class="ri-error-warning-line" /><span>{{ error }}</span><button @click="loadAll">{{ $t('knowledge.docs.shared.media-detail.retry') }}</button></div>
       <template v-else>
         <section class="media-summary">
           <div class="media-player">
             <video v-if="isVideo && playerUrl" ref="player" controls :src="playerUrl" />
             <audio v-else-if="playerUrl" ref="player" controls :src="playerUrl" />
-            <div v-else class="remote-placeholder"><i class="ri-cloud-line" /><span>公网媒体仅保存解析结果，不缓存原片</span></div>
+            <div v-else class="remote-placeholder"><i class="ri-cloud-line" /><span>{{ $t('knowledge.docs.shared.media-detail.only-processing-results-are-stored-for-public-media-th') }}</span></div>
           </div>
           <div class="summary-grid">
-            <div><span>类型</span><strong>{{ metadata?.media?.mediaType || '-' }}</strong></div>
-            <div><span>时长</span><strong>{{ metadata?.media?.durationMs ? formatTime(metadata.media.durationMs) : '-' }}</strong></div>
-            <div><span>解析版本</span><strong>{{ currentRun?.pipelineVersion || '-' }}</strong></div>
-            <div><span>语音模型</span><strong>{{ currentRun?.sttModelId || '字幕/未使用' }}</strong></div>
+            <div><span>{{ $t('knowledge.docs.shared.media-detail.type') }}</span><strong>{{ metadata?.media?.mediaType || '-' }}</strong></div>
+            <div><span>{{ $t('knowledge.docs.shared.media-detail.duration') }}</span><strong>{{ metadata?.media?.durationMs ? formatTime(metadata.media.durationMs) : '-' }}</strong></div>
+            <div><span>{{ $t('knowledge.docs.shared.media-detail.processing-version') }}</span><strong>{{ currentRun?.pipelineVersion || '-' }}</strong></div>
+            <div><span>{{ $t('knowledge.docs.shared.media-detail.speech-model') }}</span><strong>{{ currentRun?.sttModelId || t('knowledge.docs.shared.media-detail.subtitles-not-used') }}</strong></div>
           </div>
           <div class="summary-actions">
-            <button @click="loadAll"><i class="ri-refresh-line" />刷新</button>
-            <button @click="requestReanalyze"><i class="ri-loop-right-line" />重新解析</button>
+            <button @click="loadAll"><i class="ri-refresh-line" />{{ $t('knowledge.docs.shared.media-detail.refresh') }}</button>
+            <button @click="requestReanalyze"><i class="ri-loop-right-line" />{{ $t('knowledge.docs.shared.media-detail.reprocess') }}</button>
             <div class="export-actions">
               <button @click="exportTranscript('txt')">TXT</button>
               <button @click="exportTranscript('json')">JSON</button>
@@ -259,32 +260,32 @@ onBeforeUnmount(() => {
         </section>
 
         <nav class="detail-tabs">
-          <button :class="{ active: activeTab === 'transcript' }" @click="activeTab = 'transcript'">转录 <span>{{ transcript.length }}</span></button>
-          <button :class="{ active: activeTab === 'frames' }" @click="activeTab = 'frames'">关键帧 <span>{{ frames.length }}</span></button>
-          <button :class="{ active: activeTab === 'history' }" @click="activeTab = 'history'">历史 <span>{{ history.length }}</span></button>
+          <button :class="{ active: activeTab === 'transcript' }" @click="activeTab = 'transcript'">{{ $t('knowledge.docs.shared.media-detail.transcript') }} <span>{{ transcript.length }}</span></button>
+          <button :class="{ active: activeTab === 'frames' }" @click="activeTab = 'frames'">{{ $t('knowledge.docs.shared.media-detail.keyframes') }} <span>{{ frames.length }}</span></button>
+          <button :class="{ active: activeTab === 'history' }" @click="activeTab = 'history'">{{ $t('knowledge.docs.shared.media-detail.history') }} <span>{{ history.length }}</span></button>
         </nav>
 
         <section v-if="activeTab === 'transcript'" class="detail-body">
-          <div v-if="!transcript.length" class="empty-state"><i class="ri-file-text-line" /><span>暂无可读转录</span></div>
+          <div v-if="!transcript.length" class="empty-state"><i class="ri-file-text-line" /><span>{{ $t('knowledge.docs.shared.media-detail.no-transcript-available') }}</span></div>
           <button v-for="segment in transcript" :key="segment.id + ':' + segment.text" class="transcript-row" :disabled="segment.startMs === null" @click="seekTo(segment.startMs)">
             <time>{{ formatTime(segment.startMs) }}</time>
             <span>{{ segment.text }}</span>
             <em v-if="segment.speaker">{{ segment.speaker }}</em>
           </button>
-          <button v-if="transcriptCursor" class="load-more" @click="loadTranscript({ append: true })">继续加载</button>
+          <button v-if="transcriptCursor" class="load-more" @click="loadTranscript({ append: true })">{{ $t('knowledge.docs.shared.media-detail.load-more') }}</button>
         </section>
 
         <section v-else-if="activeTab === 'frames'" class="detail-body">
-          <div v-if="!frames.length" class="empty-state"><i class="ri-gallery-line" /><span>暂无关键帧</span></div>
+          <div v-if="!frames.length" class="empty-state"><i class="ri-gallery-line" /><span>{{ $t('knowledge.docs.shared.media-detail.no-keyframes-available') }}</span></div>
           <div v-else class="frame-grid">
             <button
               v-for="frame in frames"
               :key="frame.id"
               type="button"
               :disabled="!frame.dataUrl || Boolean(previewLoadingFrameId)"
-              :title="frame.dataUrl ? `预览 ${formatTime(frame.timestampMs)} 关键帧` : '关键帧图片不可用'"
+              :title="frame.dataUrl ? t('knowledge.docs.shared.media-detail.preview-keyframe-at-value', { value1: (formatTime(frame.timestampMs)) }) : t('knowledge.docs.shared.media-detail.keyframe-image-unavailable')"
               @click.stop="openFramePreview(frame)">
-              <img v-if="frame.dataUrl" :src="frame.dataUrl" :alt="`${formatTime(frame.timestampMs)} 关键帧`" />
+              <img v-if="frame.dataUrl" :src="frame.dataUrl" :alt="t('knowledge.docs.shared.media-detail.keyframe-at-value', { value1: (formatTime(frame.timestampMs)) })" />
               <div v-else class="frame-missing"><i class="ri-image-line" /></div>
               <div v-if="previewLoadingFrameId === frame.id" class="frame-loading"><i class="ri-loader-4-line animate-spin" /></div>
               <span>{{ formatTime(frame.timestampMs) }}</span>
@@ -293,11 +294,11 @@ onBeforeUnmount(() => {
         </section>
 
         <section v-else class="detail-body">
-          <div v-if="!history.length" class="empty-state"><i class="ri-history-line" /><span>暂无解析历史</span></div>
+          <div v-if="!history.length" class="empty-state"><i class="ri-history-line" /><span>{{ $t('knowledge.docs.shared.media-detail.no-processing-history-yet') }}</span></div>
           <div v-for="run in history" :key="run.id" class="history-row">
-            <div><strong>{{ run.status === 'ready' ? '解析完成' : run.status === 'partial' ? '部分完成' : run.status }}</strong><span>{{ run.sttProviderId || '字幕解析' }} · {{ run.sttModelId || '无模型' }}</span><small>{{ run.finishedAt || run.createdAt }}</small></div>
-            <button v-if="['ready','partial'].includes(run.status) && run.id !== metadata?.media?.currentRunId" @click="restoreRun(run.id)">恢复此版本</button>
-            <span v-else-if="run.id === metadata?.media?.currentRunId" class="current-badge">当前</span>
+            <div><strong>{{ run.status === 'ready' ? t('knowledge.docs.shared.media-detail.processing-complete') : run.status === 'partial' ? t('knowledge.docs.shared.media-detail.partially-complete') : run.status }}</strong><span>{{ run.sttProviderId || t('knowledge.docs.shared.media-detail.subtitle-processing') }} · {{ run.sttModelId || t('knowledge.docs.shared.media-detail.no-model') }}</span><small>{{ run.finishedAt || run.createdAt }}</small></div>
+            <button v-if="['ready','partial'].includes(run.status) && run.id !== metadata?.media?.currentRunId" @click="restoreRun(run.id)">{{ $t('knowledge.docs.shared.media-detail.restore-this-version') }}</button>
+            <span v-else-if="run.id === metadata?.media?.currentRunId" class="current-badge">{{ $t('knowledge.docs.shared.media-detail.current') }}</span>
           </div>
         </section>
       </template>

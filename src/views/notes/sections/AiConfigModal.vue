@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useNotesStore } from '@/stores/notes'
@@ -94,8 +95,8 @@ const modelSelected = computed(() => modelOptions.value.find(m => m.id === local
           <i class="ri-magic-line text-[14px]" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
         </div>
         <div>
-          <div class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">笔记 AI 配置</div>
-          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">配置斜杠命令 / 选中改写使用的模型</div>
+          <div class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.notes.sections.ai-config-modal.note-ai-settings') }}</div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.ai-config-modal.choose-the-model-for-slash-commands-and-selection-rewr') }}</div>
         </div>
       </div>
     </template>
@@ -105,14 +106,14 @@ const modelSelected = computed(() => modelOptions.value.find(m => m.id === local
       <div class="rounded-xl p-3.5" :class="isDark ? 'bg-d0/60 border border-d4' : 'bg-l2/60 border border-bdrF'">
         <div class="flex items-center gap-2 mb-2.5">
           <i class="ri-cpu-line text-[13px]" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-          <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">AI 模型</span>
-          <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">驱动所有笔记 AI 操作</span>
+          <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.notes.sections.ai-config-modal.ai-model') }}</span>
+          <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.ai-config-modal.used-for-all-note-ai-actions') }}</span>
         </div>
 
         <div class="space-y-2.5">
           <!-- Provider dropdown -->
           <div class="ai-dropdown relative">
-            <div class="text-[10px] font-medium mb-1 uppercase tracking-wider" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">服务商</div>
+            <div class="text-[10px] font-medium mb-1 uppercase tracking-wider" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.ai-config-modal.provider') }}</div>
             <button @click="toggle('provider')"
               class="w-full h-9 px-3 rounded-lg flex items-center gap-2.5 transition-all"
               :class="[
@@ -126,7 +127,7 @@ const modelSelected = computed(() => modelOptions.value.find(m => m.id === local
               </template>
               <template v-else>
                 <i class="ri-cloud-line text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                <span class="text-[12px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ providerOptions.length ? '请选择服务商' : '未配置服务商' }}</span>
+                <span class="text-[12px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ providerOptions.length ? t('knowledge.notes.sections.ai-config-modal.select-a-provider') : t('knowledge.notes.sections.ai-config-modal.no-providers-configured') }}</span>
               </template>
               <i class="ri-arrow-down-s-line ml-auto text-[14px] transition-transform"
                 :class="[openDropdown === 'provider' ? 'rotate-180' : '', isDark ? 'text-wt-dim' : 'text-lt-aux']" />
@@ -144,7 +145,7 @@ const modelSelected = computed(() => modelOptions.value.find(m => m.id === local
                   <i v-if="local.noteProviderId === p.id" class="ri-check-line text-[14px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
                 </button>
                 <div v-if="providerOptions.length === 0" class="px-3 py-3 text-center text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                  未配置任何启用的服务商 — 请先在设置中添加
+                  {{ $t('knowledge.notes.sections.ai-config-modal.no-enabled-providers-are-configured-add-one-in-setting') }}
                 </div>
               </div>
             </div>
@@ -152,7 +153,7 @@ const modelSelected = computed(() => modelOptions.value.find(m => m.id === local
 
           <!-- Model dropdown -->
           <div class="ai-dropdown relative">
-            <div class="text-[10px] font-medium mb-1 uppercase tracking-wider" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">模型</div>
+            <div class="text-[10px] font-medium mb-1 uppercase tracking-wider" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.ai-config-modal.model') }}</div>
             <button @click="local.noteProviderId && toggle('model')" :disabled="!local.noteProviderId"
               class="w-full h-9 px-3 rounded-lg flex items-center gap-2.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               :class="[
@@ -166,7 +167,7 @@ const modelSelected = computed(() => modelOptions.value.find(m => m.id === local
               </template>
               <template v-else>
                 <i class="ri-cpu-line text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                <span class="text-[12px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ local.noteProviderId ? '请选择模型' : '请先选择服务商' }}</span>
+                <span class="text-[12px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ local.noteProviderId ? t('knowledge.notes.sections.ai-config-modal.select-a-model') : t('knowledge.notes.sections.ai-config-modal.select-a-provider-first') }}</span>
               </template>
               <i class="ri-arrow-down-s-line ml-auto text-[14px] transition-transform"
                 :class="[openDropdown === 'model' ? 'rotate-180' : '', isDark ? 'text-wt-dim' : 'text-lt-aux']" />
@@ -184,7 +185,7 @@ const modelSelected = computed(() => modelOptions.value.find(m => m.id === local
                   <i v-if="local.noteModelId === m.id" class="ri-check-line text-[14px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
                 </button>
                 <div v-if="modelOptions.length === 0" class="px-3 py-3 text-center text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                  该服务商无可用对话模型
+                  {{ $t('knowledge.notes.sections.ai-config-modal.this-provider-has-no-available-chat-models') }}
                 </div>
               </div>
             </div>
@@ -197,12 +198,12 @@ const modelSelected = computed(() => modelOptions.value.find(m => m.id === local
       <button @click="close"
         class="h-8 px-3.5 rounded-md text-[11.5px] font-medium transition-colors"
         :class="isDark ? 'bg-d0 text-wt-aux hover:bg-d4 border border-bdr' : 'bg-l2 text-lt-aux hover:bg-l4 border border-bdrF'">
-        取消
+        {{ $t('knowledge.notes.sections.ai-config-modal.cancel') }}
       </button>
       <button @click="save"
         class="h-8 px-4 rounded-md text-[11.5px] font-semibold text-white transition-all shadow-sm"
         :style="{ background: 'linear-gradient(90deg, var(--brand), #A78BFA)' }">
-        <i class="ri-check-line text-[12px] mr-0.5" /> 保存配置
+        <i class="ri-check-line text-[12px] mr-0.5" /> {{ $t('knowledge.notes.sections.ai-config-modal.save-configuration') }}
       </button>
     </template>
   </MsModal>

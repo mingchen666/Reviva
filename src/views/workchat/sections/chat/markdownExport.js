@@ -1,3 +1,7 @@
+import { t } from '@/i18n'
+
+const markdownText = key => t('workchat.extras.markdown.' + key)
+
 function validDate(value) {
   const date = value instanceof Date ? value : new Date(value || '')
   return Number.isNaN(date.getTime()) ? null : date
@@ -64,12 +68,12 @@ export function isMessageExportable(message, options = {}) {
 export function messagePreviewText(message, options = {}) {
   const content = resolveExportableContent(message)
   if (!content) {
-    if (getMessageAttachments(message).length) return '仅包含附件'
-    if (options.includeThinking && getMessageThinking(message)) return '包含思考过程'
-    if (options.includeToolCalls && getMessageToolCalls(message).length) return `包含 ${getMessageToolCalls(message).length} 个工具调用`
-    if (options.includeSubAgents && getMessageSubAgents(message).length) return `包含 ${getMessageSubAgents(message).length} 个子智能体结果`
-    if (options.includeMetrics && getMessageMetrics(message).length) return '包含 Token 与耗时统计'
-    return '无可导出内容'
+    if (getMessageAttachments(message).length) return markdownText('onlyAttachments')
+    if (options.includeThinking && getMessageThinking(message)) return markdownText('includesThinking')
+    if (options.includeToolCalls && getMessageToolCalls(message).length) return markdownText('includesTools', { count: getMessageToolCalls(message).length })
+    if (options.includeSubAgents && getMessageSubAgents(message).length) return markdownText('includesSubagents', { count: getMessageSubAgents(message).length })
+    if (options.includeMetrics && getMessageMetrics(message).length) return markdownText('includesMetrics')
+    return markdownText('noContent')
   }
   return content
     .replace(/```[\s\S]*?```/g, block => block.replace(/```[^\n]*\n?/g, '').replace(/```/g, ''))
@@ -82,13 +86,13 @@ export function messagePreviewText(message, options = {}) {
 }
 
 export function attachmentLabel(item) {
-  const name = String(item?.name || item?.title || item?.path || '未命名附件').split(/[\\/]/).pop().replace(/\s+/g, ' ').trim()
+  const name = String(item?.name || item?.title || item?.path || markdownText('unnamedAttachment')).split(/[\\/]/).pop().replace(/\s+/g, ' ').trim()
   const type = String(item?.type || '').toLowerCase()
-  if (type === 'cloud_doc') return `知识库文档：${name}`
-  if (type === 'cloud_kb' || type === 'kb') return `知识库：${name}`
-  if (type === 'image' || /^data:image\//.test(item?.dataUrl || '')) return `图片：${name}`
+  if (type === 'cloud_doc') return markdownText('knowledgeDocument', { name })
+  if (type === 'cloud_kb' || type === 'kb') return markdownText('knowledgeBase', { name })
+  if (type === 'image' || /^data:image\//.test(item?.dataUrl || '')) return markdownText('image', { name })
   const ext = name.includes('.') ? name.split('.').pop().toUpperCase() : ''
-  return `${ext || '文件'}：${name}`
+  return markdownText('file', { type: ext || t('workchat.file.generic'), name })
 }
 
 export function markdownToPlainText(value) {
@@ -167,7 +171,7 @@ function markdownOutsideFencedCode(value) {
 
 function omittedImageLabel(alt = '') {
   const label = markdownToPlainText(alt).replace(/\s+/g, ' ').trim()
-  return label ? `[图片 Base64 已省略：${label}]` : '[图片 Base64 已省略]'
+  return label ? markdownText('imageBase64WithLabel', { label }) : markdownText('imageBase64')
 }
 
 export function sanitizeMessageMarkdownForExport(value) {
@@ -180,7 +184,7 @@ export function sanitizeMessageMarkdownForExport(value) {
       /<img\b[^>]*\bsrc\s*=\s*(["'])data:image\/[a-z0-9.+-]+;base64,[^"']+\1[^>]*>/gi,
       tag => omittedImageLabel(tag.match(/\balt\s*=\s*(["'])(.*?)\1/i)?.[2] || ''),
     )
-    .replace(/data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/_=-]+/gi, '[图片 Base64 已省略]')
+    .replace(/data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/_=-]+/gi, markdownText('imageBase64'))
 }
 
 export function deriveMessageExportTitle(message, conversation) {
@@ -190,7 +194,7 @@ export function deriveMessageExportTitle(message, conversation) {
   if (headingTitle) return headingTitle.slice(0, 80)
 
   const conversationTitle = String(conversation?.title || '').replace(/\s+/g, ' ').trim()
-  return (conversationTitle ? `${conversationTitle} · AI 回复` : 'Reviva AI 回复').slice(0, 80)
+  return (conversationTitle ? conversationTitle + ' · ' + markdownText('conversationReplySuffix') : markdownText('defaultAiReply')).slice(0, 80)
 }
 
 export function buildSingleMessageMarkdown({ message, conversation, userMessage = null, includeUserPrompt = false }) {
@@ -200,20 +204,20 @@ export function buildSingleMessageMarkdown({ message, conversation, userMessage 
   const lines = []
 
   if (userContent) {
-    lines.push('## 用户提问', '', userContent, '', '## AI 回复', '')
+    lines.push('## ' + markdownText('userQuestion'), '', userContent, '', '## ' + markdownText('aiReply'), '')
   }
   if (content) lines.push(content)
 
   if (attachments.length) {
     if (lines.length && lines.at(-1) !== '') lines.push('')
-    lines.push('### 附件', '')
+    lines.push('### ' + markdownText('attachment'), '')
     attachments.forEach(item => lines.push(`- ${attachmentLabel(item)}`))
   }
 
-  const conversationTitle = String(conversation?.title || '未命名对话').replace(/\s+/g, ' ').trim() || '未命名对话'
+  const conversationTitle = String(conversation?.title || markdownText('unnamedConversation')).replace(/\s+/g, ' ').trim() || markdownText('unnamedConversation')
   const messageTime = formatExportMessageTime(message?.createdAt)
   if (lines.length && lines.at(-1) !== '') lines.push('')
-  lines.push('---', '', `> 来源：Reviva 对话「${conversationTitle}」${messageTime ? ` · ${messageTime}` : ''}`)
+  lines.push('---', '', markdownText('source', { title: conversationTitle, time: messageTime ? ' · ' + messageTime : '' }))
 
   return `${lines.join('\n').trim()}\n`
 }
@@ -277,14 +281,14 @@ export function getMessageSubAgents(message) {
 
 export function getMessageMetrics(message) {
   const items = [
-    ['输入 Token', message?.inputTokens],
-    ['输出 Token', message?.outputTokens],
-    ['缓存读取 Token', message?.cacheReadTokens],
-    ['缓存写入 Token', message?.cacheWriteTokens],
-    ['思考 Token', message?.thinkingTokens],
+    [markdownText('inputTokens'), message?.inputTokens],
+    [markdownText('outputTokens'), message?.outputTokens],
+    [markdownText('cacheReadTokens'), message?.cacheReadTokens],
+    [markdownText('cacheWriteTokens'), message?.cacheWriteTokens],
+    [markdownText('thinkingTokens'), message?.thinkingTokens],
   ].filter(([, value]) => Number(value || 0) > 0)
-  if (Number(message?.latencyMs || 0) > 0) items.push(['耗时', `${(Number(message.latencyMs) / 1000).toFixed(2)} 秒`])
-  if (Number(message?.cost || 0) > 0) items.push(['费用', `$${Number(message.cost).toFixed(4)}`])
+  if (Number(message?.latencyMs || 0) > 0) items.push([markdownText('elapsed'), markdownText('seconds', { seconds: (Number(message.latencyMs) / 1000).toFixed(2) })])
+  if (Number(message?.cost || 0) > 0) items.push([markdownText('cost'), '$' + Number(message.cost).toFixed(4)])
   return items
 }
 
@@ -305,31 +309,31 @@ function fencedBlock(value, language = 'text') {
 }
 
 function toolStatusLabel(status) {
-  if (status === 'completed') return '已完成'
-  if (status === 'error') return '失败'
-  if (status === 'running') return '执行中'
+  if (status === 'completed') return markdownText('completed')
+  if (status === 'error') return markdownText('failed')
+  if (status === 'running') return markdownText('running')
   return status || ''
 }
 
 function appendOptionalMessageSections(lines, message, options) {
   if (options.includeThinking) {
     const thinking = getMessageThinking(message)
-    if (thinking) lines.push('### 思考过程', '', thinking, '')
+    if (thinking) lines.push('### ' + markdownText('thinkingSection'), '', thinking, '')
   }
 
   if (options.includeToolCalls) {
     const toolCalls = getMessageToolCalls(message)
     if (toolCalls.length) {
-      lines.push('### 工具调用详情', '')
+      lines.push('### ' + markdownText('toolsSection'), '')
       toolCalls.forEach((toolCall, index) => {
         const status = toolStatusLabel(toolCall?.status)
-        lines.push(`#### ${index + 1}. ${toolCall?.name || '未命名工具'}${status ? ` · ${status}` : ''}`, '')
+        lines.push('#### ' + (index + 1) + '. ' + (toolCall?.name || markdownText('unnamedTool')) + (status ? ' · ' + status : ''), '')
         const input = fencedBlock(toolCall?.input, 'json')
         const result = fencedBlock(toolCall?.result, 'text')
         const error = fencedBlock(toolCall?.error, 'text')
-        if (input) lines.push('**输入**', '', input, '')
-        if (result) lines.push('**结果**', '', result, '')
-        if (error) lines.push('**错误**', '', error, '')
+        if (input) lines.push('**' + markdownText('input') + '**', '', input, '')
+        if (result) lines.push('**' + markdownText('result') + '**', '', result, '')
+        if (error) lines.push('**' + markdownText('error') + '**', '', error, '')
       })
     }
   }
@@ -337,12 +341,12 @@ function appendOptionalMessageSections(lines, message, options) {
   if (options.includeSubAgents) {
     const subAgents = getMessageSubAgents(message)
     if (subAgents.length) {
-      lines.push('### 子智能体结果', '')
+      lines.push('### ' + markdownText('subagentsSection'), '')
       subAgents.forEach((subAgent, index) => {
-        lines.push(`#### ${index + 1}. ${subAgent?.name || '子智能体'}${subAgent?.status ? ` · ${toolStatusLabel(subAgent.status)}` : ''}`, '')
-        if (subAgent?.task) lines.push('**任务**', '', detailText(subAgent.task).trim(), '')
-        if (subAgent?.result) lines.push('**结果**', '', detailText(subAgent.result).trim(), '')
-        if (subAgent?.error) lines.push('**错误**', '', detailText(subAgent.error).trim(), '')
+        lines.push('#### ' + (index + 1) + '. ' + (subAgent?.name || markdownText('unnamedSubagent')) + (subAgent?.status ? ' · ' + toolStatusLabel(subAgent.status) : ''), '')
+        if (subAgent?.task) lines.push('**' + markdownText('task') + '**', '', detailText(subAgent.task).trim(), '')
+        if (subAgent?.result) lines.push('**' + markdownText('result') + '**', '', detailText(subAgent.result).trim(), '')
+        if (subAgent?.error) lines.push('**' + markdownText('error') + '**', '', detailText(subAgent.error).trim(), '')
       })
     }
   }
@@ -350,8 +354,8 @@ function appendOptionalMessageSections(lines, message, options) {
   if (options.includeMetrics) {
     const metrics = getMessageMetrics(message)
     if (metrics.length) {
-      lines.push('### Token 与耗时', '')
-      metrics.forEach(([label, value]) => lines.push(`- ${label}：${value}`))
+      lines.push('### ' + markdownText('metricsSection'), '')
+      metrics.forEach(([label, value]) => lines.push('- ' + label + '：' + value))
       lines.push('')
     }
   }
@@ -359,7 +363,7 @@ function appendOptionalMessageSections(lines, message, options) {
 
 export function buildConversationMarkdown({ conversation, messages, agents = [], exportedAt = new Date(), options = {} }) {
   const selected = (messages || []).filter(message => isMessageExportable(message, options))
-  const title = String(conversation?.title || 'Reviva 对话').replace(/\s+/g, ' ').trim() || 'Reviva 对话'
+  const title = String(conversation?.title || markdownText('defaultConversation')).replace(/\s+/g, ' ').trim() || markdownText('defaultConversation')
   const exportedDate = validDate(exportedAt) || new Date()
   const exportedParts = localDateParts(exportedDate)
   const lines = [
@@ -372,18 +376,18 @@ export function buildConversationMarkdown({ conversation, messages, agents = [],
     '',
     `# ${title}`,
     '',
-    `> 从 Reviva 导出 · ${exportedParts.date} ${exportedParts.time}`,
+    markdownText('exportedAt', exportedParts),
   ]
 
   selected.forEach((message, index) => {
-    const roleLabel = message.role === 'user' ? '用户' : `AI · ${agentNameForMessage(message, agents)}`
+    const roleLabel = message.role === 'user' ? markdownText('userRole') : 'AI · ' + agentNameForMessage(message, agents)
     const time = formatExportMessageTime(message.createdAt)
     const content = sanitizeMessageMarkdownForExport(resolveExportableContent(message))
     const attachments = getMessageAttachments(message)
     lines.push('', '---', '', `## ${roleLabel}${time ? ` · ${time}` : ''}`, '')
     if (content) lines.push(content, '')
     if (attachments.length) {
-      lines.push('### 附件', '')
+      lines.push('### ' + markdownText('attachment'), '')
       attachments.forEach(item => lines.push(`- ${attachmentLabel(item)}`))
       lines.push('')
     }

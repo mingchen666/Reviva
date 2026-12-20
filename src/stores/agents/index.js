@@ -152,8 +152,7 @@ export const useAgentsStore = defineStore('agents', () => {
     toolProviderConfigMap.value[toolId] = { apiKey: tool.providerConfig.apiKey, baseUrl: tool.providerConfig.baseUrl, userParams: tool.providerConfig.userParams }
   }
 
-  // Built-in skills are always enabled — they ship with the app and are auto-installed
-  // to the DB at startup so the agent runtime can read prompt_content from custom_skills.
+  // Built-in skills are always enabled; the runtime reads their files on demand.
   function _restorePlatformSkillEnabled() {
     for (const skill of platformSkills.value) {
       skill.enabled = true
@@ -177,19 +176,12 @@ export const useAgentsStore = defineStore('agents', () => {
     }
   }
 
-  // Ensure every built-in skill has a matching DB row (source='platform', enabled=1).
-  // The DB row carries prompt_content so the agent runtime can read it without disk IO.
-  // Re-runs on every startup to sync changes the user made to SKILL.md on disk.
-  async function _ensureBuiltinSkillsInDb(dbSkillList) {
+  // Sync list metadata only. Skill detail and the runtime read SKILL.md when used.
+  // Preserve prompt fields in existing rows rather than duplicating every file.
+  async function _ensureBuiltinSkillMetadata(dbSkillList) {
     if (!window.electronAPI?.db?.skills) return
     for (const skill of platformSkills.value) {
       const existing = dbSkillList.find(s => s.id === skill.id && s.source === 'platform')
-
-      let promptContent = ''
-      try {
-        const fileRes = await window.electronAPI.skill.readFile(skill.id, 'SKILL.md')
-        if (fileRes?.success) promptContent = fileRes.data || ''
-      } catch { }
 
       if (!existing) {
         const createPayload = {
@@ -199,8 +191,6 @@ export const useAgentsStore = defineStore('agents', () => {
           color: skill.color,
           description: skill.desc || skill.description,
           detail: '',
-          prompt_template: promptContent,
-          prompt_content: promptContent,
           output_types: skill.outputTypes || ['Markdown'],
           allowed_tools: skill.allowedTools || [],
           source: 'platform',
@@ -213,16 +203,21 @@ export const useAgentsStore = defineStore('agents', () => {
         }
         await window.electronAPI.db.skills.create(JSON.parse(JSON.stringify(createPayload)))
       } else if (
-        existing.enabled !== 1 ||
-        existing.prompt_content !== promptContent ||
+        !existing.enabled ||
+        !existing.builtin ||
+        existing.name !== skill.name ||
+        existing.description !== (skill.desc || skill.description) ||
+        existing.icon !== skill.icon ||
+        existing.color !== skill.color ||
+        existing.category !== (skill.category || '') ||
+        existing.author !== (skill.author || '') ||
+        existing.license !== (skill.license || '') ||
         existing.version !== (skill.version || '1.0') ||
         JSON.stringify(existing.output_types || existing.outputTypes || []) !== JSON.stringify(skill.outputTypes || ['Markdown']) ||
         JSON.stringify(existing.allowed_tools || existing.allowedTools || []) !== JSON.stringify(skill.allowedTools || [])
       ) {
         const updatePayload = {
           enabled: 1,
-          prompt_template: promptContent,
-          prompt_content: promptContent,
           name: skill.name,
           description: skill.desc || skill.description,
           icon: skill.icon,
@@ -338,9 +333,7 @@ export const useAgentsStore = defineStore('agents', () => {
       customSubAgents.value = subAgentList.map(normalizeSubAgentRecord)
       await _persistRemovedToolRefs(agentList, cleanedAgents)
 
-      // Sync built-in skills to DB so agent runtime can read prompt_content.
-      // This also picks up SKILL.md edits on disk between startups.
-      await _ensureBuiltinSkillsInDb(skillList)
+      await _ensureBuiltinSkillMetadata(skillList)
 
       // customSkills excludes source='platform' rows — those are surfaced via platformSkills
       // (single source of truth on disk). Avoids double-counting in market UI / agent picker.
@@ -637,7 +630,9 @@ export const useAgentsStore = defineStore('agents', () => {
   }
 }, {
   persist: {
-    pick: ['agents', 'customSkills', 'customTools', 'customSubAgents', 'platformSkillEnabledMap', 'toolEnabledMap', 'toolProviderConfigMap'],
+    // Records are loaded from SQLite on demand. Persist only local preferences,
+    // not another copy of every Agent/Skill prompt and tool definition.
+    pick: ['platformSkillEnabledMap', 'toolEnabledMap', 'toolProviderConfigMap'],
   },
 })
 

@@ -379,7 +379,8 @@ export class PdfCache {
     return readJson(path.join(this.ocrRoot(doc, ocrProfileKey), 'manifest.json'), null)
   }
 
-  async listOcrManifests(doc) {
+  async listOcrManifests(doc, { includePageIndexed = false } = {}) {
+    // The document readers default to OCR profiles created by regular PDF parsing.
     const root = path.join(doc.cacheRoot, 'ocr')
     try {
       const entries = await fs.promises.readdir(root, { withFileTypes: true })
@@ -387,7 +388,9 @@ export class PdfCache {
       for (const entry of entries) {
         if (!entry.isDirectory()) continue
         const manifest = await readJson(path.join(root, entry.name, 'manifest.json'), null)
-        if (manifest) manifests.push({ ...manifest, ocrProfileKey: manifest.ocrProfileKey || entry.name })
+        if (manifest && (includePageIndexed || !manifest.pageIndexed)) {
+          manifests.push({ ...manifest, ocrProfileKey: manifest.ocrProfileKey || entry.name })
+        }
       }
       return manifests.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
     } catch {
@@ -395,7 +398,7 @@ export class PdfCache {
     }
   }
 
-  async writeOcrResult(doc, ocrProfileKey, result, { provider, ranges = [], requestedRanges = [], fullDocumentFallback = false } = {}) {
+  async writeOcrResult(doc, ocrProfileKey, result, { provider, ranges = [], requestedRanges = [], fullDocumentFallback = false, pageIndexed = false } = {}) {
     this._assertDocumentWritable(doc)
     const root = this.ocrRoot(doc, ocrProfileKey)
     const pagesDir = path.join(root, 'pages')
@@ -448,6 +451,7 @@ export class PdfCache {
       ranges,
       requestedRanges,
       fullDocumentFallback: !!fullDocumentFallback,
+      ...(pageIndexed ? { pageIndexed } : {}),
       pages,
       assets: allAssets,
       metrics: result.metrics || {},

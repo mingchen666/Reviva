@@ -98,6 +98,7 @@ export class VfsPathResolver {
     const projectRoot = this.projectRoot()
     const mounts = [
       { name: 'docs', virtualPrefix: '/docs', realRoot: path.join(root, 'docs') },
+      { name: 'learning-space', virtualPrefix: '/learning-space', realRoot: path.join(root, 'learning-space') },
       { name: 'notes', virtualPrefix: '/notes', realRoot: path.join(root, 'notes') },
       { name: 'wikis', virtualPrefix: '/wikis', realRoot: path.join(root, 'wikis') },
       { name: 'wiki', virtualPrefix: '/wiki', realRoot: path.join(root, 'wiki') },
@@ -224,7 +225,7 @@ export class VfsPathResolver {
     if (/^[a-zA-Z]:\//.test(value)) return false
     if (/^\/\/[^/]+/.test(value)) return false
     return value === '/' ||
-      /^\/(project|docs|notes|context|wikis|wiki|agents|tmp|skills|memories)(\/|$)/i.test(value) ||
+      /^\/(project|docs|learning-space|notes|context|wikis|wiki|agents|tmp|skills|memories)(\/|$)/i.test(value) ||
       /^\/\.reviva(\/|$)/i.test(value)
   }
 
@@ -287,7 +288,7 @@ export class VfsPathResolver {
     if (this._isAllowedWiki(virtualPath, ctx)) return true
     if (this._isSelfAgentOutput(virtualPath, ctx)) return true
     if (this._isSelfAgentTemp(virtualPath, ctx)) return true
-    if (this._matchesAny(virtualPath, ['/docs', '/notes', '/context'])) return true
+    if (this._matchesAny(virtualPath, ['/docs', '/learning-space', '/notes', '/context'])) return true
     if (virtualPath === '/project' || virtualPath.startsWith('/project/')) return true
     if (virtualPath === '/memories' || virtualPath.startsWith('/memories/')) return true
     throw makeVfsError('VFS_OPERATION_DENIED', `Read is not allowed for ${virtualPath}`)

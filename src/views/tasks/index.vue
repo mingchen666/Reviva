@@ -4,12 +4,14 @@ import { useAppStore } from '@/stores/app';
 import { useTasksStore } from '@/stores/tasks';
 import { useMessage } from '@/components/MsMessage/useMessage';
 import { useMessageBox } from '@/components/MsMessageBox/useMessageBox';
+import { useI18n } from 'vue-i18n';
 
 // --- Store & Composables ---
 const appStore = useAppStore();
 const tasksStore = useTasksStore();
 const msg = useMessage();
 const mbox = useMessageBox();
+const { t, locale } = useI18n();
 
 // --- State ---
 const isDark = computed(() => appStore.isDark);
@@ -21,29 +23,24 @@ const selectedTask = ref(null);
 const busyTaskId = ref('');
 
 // --- Constants & Meta ---
-const statusLabels = {
-  pending: '等待中', running: '进行中', completed: '已完成',
-  done: '已完成', failed: '失败', cancelled: '已取消'
-};
-const typeLabels = {
-  upload: '上传', parse: '入库', skill: 'Skill', agent: 'Agent', generation: '生成任务'
-};
 const typeIcons = {
   upload: 'ri-cloud-line', parse: 'ri-database-2-line', skill: 'ri-file-text-line',
   agent: 'ri-sparkling-2-line', generation: 'ri-magic-line'
 };
+const taskStatuses = new Set(['pending', 'running', 'completed', 'failed', 'cancelled']);
+const taskTypes = new Set(['upload', 'parse', 'skill', 'agent', 'generation']);
 const toolMeta = {
-  mindmap: { name: '思维导图', icon: 'ri-mind-map' },
-  graph: { name: '知识图谱', icon: 'ri-node-tree' },
-  flashcard: { name: '闪卡', icon: 'ri-stack-line' },
-  qa: { name: 'Q&A', icon: 'ri-question-answer-line' },
-  glossary: { name: '术语表', icon: 'ri-book-2-line' },
-  cheatsheet: { name: '速查表', icon: 'ri-file-list-3-line' },
-  quiz: { name: '测验', icon: 'ri-questionnaire-line' },
-  chart: { name: '图表', icon: 'ri-bar-chart-box-line' },
-  podcast: { name: '播客', icon: 'ri-mic-2-line' },
-  research: { name: '深度研究', icon: 'ri-search-eye-line' },
-  ppt: { name: 'PPT', icon: 'ri-slideshow-line' }
+  mindmap: { icon: 'ri-mind-map' },
+  graph: { icon: 'ri-node-tree' },
+  flashcard: { icon: 'ri-stack-line' },
+  qa: { icon: 'ri-question-answer-line' },
+  glossary: { icon: 'ri-book-2-line' },
+  cheatsheet: { icon: 'ri-file-list-3-line' },
+  quiz: { icon: 'ri-questionnaire-line' },
+  chart: { icon: 'ri-bar-chart-box-line' },
+  podcast: { icon: 'ri-mic-2-line' },
+  research: { icon: 'ri-search-eye-line' },
+  ppt: { icon: 'ri-slideshow-line' }
 };
 
 // --- Helpers ---
@@ -91,7 +88,7 @@ const formatTime = (v, long = false) => {
   const t = toTimestamp(v);
   if (!t) return '--';
   return new Date(t).toLocaleString(
-    'zh-CN',
+    locale.value === 'en' ? 'en-US' : 'zh-CN',
     long
       ? { timeZone: 'Asia/Shanghai', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }
       : { timeZone: 'Asia/Shanghai', hourCycle: 'h23', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }
@@ -111,21 +108,27 @@ const formatDuration = (task) => {
 
   const totalSeconds = Math.max(1, Math.round((end - start) / 1000));
 
-  if (totalSeconds < 60) return `${totalSeconds}s`;
+  if (totalSeconds < 60) return t('tasks.units.seconds', { value: totalSeconds });
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  if (minutes < 60) return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+  if (minutes < 60) return seconds > 0 ? t('tasks.units.minutesSeconds', { minutes, seconds }) : t('tasks.units.minutes', { value: minutes });
   const hours = Math.floor(minutes / 60);
   const remainMinutes = minutes % 60;
-  return remainMinutes > 0 ? `${hours}h ${remainMinutes}m` : `${hours}h`;
+  return remainMinutes > 0 ? t('tasks.units.hoursMinutes', { hours, minutes: remainMinutes }) : t('tasks.units.hours', { value: hours });
 };
 
-const taskTypeLabel = (t) =>
-  toolMeta[t?.tool_id]?.name || typeLabels[t?.type] || t?.type || '任务';
-const taskIcon = (t) =>
-  toolMeta[t?.tool_id]?.icon || typeIcons[t?.type] || 'ri-list-check-3';
-const taskSummary = (t) =>
-  [t?.mode === 'cloud' ? '云端' : t?.mode === 'local' ? '本地' : '', t?.architecture, t?.agent_id]
+const taskTypeLabel = (task) =>
+  toolMeta[task?.tool_id]
+    ? t(`tasks.tools.${task.tool_id}`)
+    : taskTypes.has(task?.type) ? t(`tasks.types.${task.type}`) : task?.type || t('tasks.unnamed');
+const taskStatusLabel = (status) => {
+  const normalized = normalizeStatus(status);
+  return taskStatuses.has(normalized) ? t(`tasks.statuses.${normalized}`) : status || t('tasks.unknown');
+};
+const taskIcon = (task) =>
+  toolMeta[task?.tool_id]?.icon || typeIcons[task?.type] || 'ri-list-check-3';
+const taskSummary = (task) =>
+  [task?.mode === 'cloud' ? t('tasks.summary.cloud') : task?.mode === 'local' ? t('tasks.summary.local') : '', task?.architecture, task?.agent_id]
     .filter(Boolean).join(' · ');
 const canCancel = (t) => ['pending', 'running'].includes(normalizeStatus(t?.status));
 const canDelete = (t) => !canCancel(t);
@@ -151,23 +154,23 @@ const statusCounts = computed(() => {
   return c;
 });
 const statusFilters = computed(() => [
-  { value: 'all', label: '全部', count: tasksStore.tasks.length },
-  { value: 'running', label: '进行中', count: statusCounts.value.running },
-  { value: 'pending', label: '等待中', count: statusCounts.value.pending },
-  { value: 'completed', label: '已完成', count: statusCounts.value.completed },
-  { value: 'failed', label: '失败', count: statusCounts.value.failed },
-  { value: 'cancelled', label: '已取消', count: statusCounts.value.cancelled }
+  { value: 'all', label: t('tasks.all'), count: tasksStore.tasks.length },
+  { value: 'running', label: t('tasks.statuses.running'), count: statusCounts.value.running },
+  { value: 'pending', label: t('tasks.statuses.pending'), count: statusCounts.value.pending },
+  { value: 'completed', label: t('tasks.statuses.completed'), count: statusCounts.value.completed },
+  { value: 'failed', label: t('tasks.statuses.failed'), count: statusCounts.value.failed },
+  { value: 'cancelled', label: t('tasks.statuses.cancelled'), count: statusCounts.value.cancelled }
 ]);
 const typeOptions = computed(() => {
-  const opts = [{ label: '全部类型', value: 'all' }];
-  Object.entries(typeLabels).forEach(([k, v]) => opts.push({ label: v, value: k }));
+  const opts = [{ label: t('tasks.allTypes'), value: 'all' }];
+  Object.keys(typeIcons).forEach((key) => opts.push({ label: t(`tasks.types.${key}`), value: key }));
   return opts;
 });
 const statCards = computed(() => [
-  { label: '总任务数', value: tasksStore.tasks.length, icon: 'ri-stack-line' },
-  { label: '活动中', value: statusCounts.value.running + statusCounts.value.pending, icon: 'ri-loader-4-line' },
-  { label: '已完成', value: statusCounts.value.completed, icon: 'ri-checkbox-circle-line' },
-  { label: '失败', value: statusCounts.value.failed, icon: 'ri-error-warning-line' }
+  { label: t('tasks.total'), value: tasksStore.tasks.length, icon: 'ri-stack-line' },
+  { label: t('tasks.active'), value: statusCounts.value.running + statusCounts.value.pending, icon: 'ri-loader-4-line' },
+  { label: t('tasks.statuses.completed'), value: statusCounts.value.completed, icon: 'ri-checkbox-circle-line' },
+  { label: t('tasks.statuses.failed'), value: statusCounts.value.failed, icon: 'ri-error-warning-line' }
 ]);
 const filteredTasks = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
@@ -218,28 +221,28 @@ const cancelTask = async (task) => {
     } else {
       await tasksStore.updateTaskStatus(task.id, 'cancelled');
     }
-    msg.success('已取消任务');
-  } catch (e) { msg.error(e?.message || '取消失败'); } finally { busyTaskId.value = ''; }
+    msg.success(t('tasks.messages.cancelled'));
+  } catch (e) { msg.error(e?.message || t('tasks.messages.cancelFailed')); } finally { busyTaskId.value = ''; }
 };
 const deleteTask = async (task) => {
   if (!task?.id) return;
   const confirmed = await mbox.confirm({
-    title: '删除任务记录', subtitle: '将移入回收站，可稍后还原',
-    message: `确定删除「${task.name || '未命名任务'}」吗？`,
-    variant: 'danger', confirmText: '移入回收站', cancelText: '取消'
+    title: t('tasks.messages.deleteTitle'), subtitle: t('tasks.messages.deleteSubtitle'),
+    message: t('tasks.messages.deleteMessage', { name: task.name || t('tasks.unnamed') }),
+    variant: 'danger', confirmText: t('tasks.messages.moveToTrash'), cancelText: t('tasks.messages.cancel')
   });
   if (!confirmed) return;
   busyTaskId.value = task.id;
   try {
     await tasksStore.removeTask(task.id);
     if (selectedTask.value?.id === task.id) { showDetail.value = false; selectedTask.value = null; }
-    msg.success('已删除记录');
-  } catch (e) { msg.error(e?.message || '删除失败'); } finally { busyTaskId.value = ''; }
+    msg.success(t('tasks.messages.deleted'));
+  } catch (e) { msg.error(e?.message || t('tasks.messages.deleteFailed')); } finally { busyTaskId.value = ''; }
 };
 </script>
 
 <template>
-  <div class="h-full flex flex-col min-h-0 transition-colors duration-200"
+  <div class="task-center-page h-full flex flex-col min-h-0 transition-colors duration-200"
     :class="isDark ? 'bg-[#0f1117] text-gray-200' : 'bg-gray-50 text-gray-900'">
     <div class="flex-1 min-h-0 max-w-[1600px] mx-auto w-full px-6 py-5 flex flex-col gap-4 overflow-hidden">
 
@@ -247,14 +250,14 @@ const deleteTask = async (task) => {
       <div class="shrink-0 space-y-4">
         <div class="flex items-center justify-between">
           <div>
-            <h1 class="text-xl font-bold tracking-tight">任务中心</h1>
-            <p class="text-xs mt-0.5 opacity-50">查看后台任务状态、进度和执行详情</p>
+            <h1 class="text-xl font-bold tracking-tight">{{ t('tasks.title') }}</h1>
+            <p class="text-xs mt-0.5 opacity-50">{{ t('tasks.subtitle') }}</p>
           </div>
           <button class="h-8 px-3 rounded-md text-sm font-medium flex items-center gap-1.5 transition-colors shrink-0"
             :class="isDark ? 'bg-white/5 hover:bg-white/10 border border-white/5' : 'bg-white hover:bg-gray-100 border border-gray-200 shadow-sm'"
             @click="refreshTasks">
             <i class="ri-refresh-line text-base" :class="{ 'animate-spin': busyTaskId === '__refresh__' }" />
-            <span>刷新</span>
+            <span>{{ t('tasks.refresh') }}</span>
           </button>
         </div>
 
@@ -281,13 +284,14 @@ const deleteTask = async (task) => {
           :class="isDark ? 'border-white/5' : 'border-gray-100'">
           <div class="relative flex-1 min-w-[200px] max-w-xs">
             <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 opacity-40 text-sm" />
-            <input v-model="searchQuery" placeholder="搜索任务名称、ID..."
+            <input v-model="searchQuery" :placeholder="t('tasks.search')"
               class="w-full h-8 pl-8 pr-3 rounded-md text-sm outline-none transition-colors"
               :class="isDark
                 ? 'bg-black/20 border border-white/5 focus:border-blue-500/40 placeholder:text-gray-600'
                 : 'bg-gray-50 border border-transparent focus:bg-white focus:border-blue-300 placeholder:text-gray-400'" />
           </div>
-          <n-select v-model:value="typeFilter" :options="typeOptions" size="small" class="w-28 shrink-0" />
+          <n-select v-model:value="typeFilter" :options="typeOptions" size="small"
+            :class="locale === 'en' ? 'w-auto min-w-[120px] max-w-[180px] shrink-0' : 'w-28 shrink-0'" />
           <div class="h-4 w-px opacity-10 shrink-0 hidden sm:block" :class="isDark ? 'bg-white' : 'bg-black'" />
           <div class="flex items-center gap-1 overflow-x-auto scrollbar-none shrink-0">
             <button v-for="f in statusFilters" :key="f.value"
@@ -308,12 +312,12 @@ const deleteTask = async (task) => {
             <thead class="sticky top-0 z-10 text-xs uppercase tracking-wider font-semibold"
               :class="isDark ? 'bg-[#1a1d26] text-gray-500 border-b border-white/5' : 'bg-gray-50/95 backdrop-blur text-gray-500 border-b border-gray-100'">
               <tr>
-                <th class="text-left py-2.5 px-4 w-[35%] min-w-[200px]">任务名称</th>
-                <th class="text-left py-2.5 px-4 w-[100px]">类型</th>
-                <th class="text-left py-2.5 px-4 w-[110px]">状态</th>
-                <th class="text-left py-2.5 px-4 w-[150px]">进度</th>
-                <th class="text-left py-2.5 px-4 w-[160px]">开始时间</th>
-                <th class="text-right py-2.5 px-4 w-[80px]">操作</th>
+                <th class="text-left py-2.5 px-4 w-[35%] min-w-[200px]">{{ t('tasks.taskName') }}</th>
+                <th class="text-left py-2.5 px-4 w-[100px]">{{ t('tasks.type') }}</th>
+                <th class="text-left py-2.5 px-4 w-[110px]">{{ t('tasks.status') }}</th>
+                <th class="text-left py-2.5 px-4 w-[150px]">{{ t('tasks.progress') }}</th>
+                <th class="text-left py-2.5 px-4 w-[160px]">{{ t('tasks.startTime') }}</th>
+                <th class="text-right py-2.5 px-4 w-[80px]">{{ t('tasks.actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y" :class="isDark ? 'divide-white/5' : 'divide-gray-100'">
@@ -321,7 +325,7 @@ const deleteTask = async (task) => {
                 <td colspan="6" class="py-20 text-center">
                   <div class="flex flex-col items-center gap-2 opacity-40">
                     <i class="ri-inbox-line text-3xl" />
-                    <span class="text-sm">暂无匹配任务</span>
+                    <span class="text-sm">{{ t('tasks.noMatch') }}</span>
                   </div>
                 </td>
               </tr>
@@ -333,7 +337,7 @@ const deleteTask = async (task) => {
                   <div class="flex items-center gap-2.5 min-w-0">
                     <i :class="[taskIcon(task), 'text-base opacity-50 shrink-0']" />
                     <div class="min-w-0">
-                      <div class="font-medium truncate leading-snug">{{ task.name || '未命名任务' }}</div>
+                      <div class="font-medium truncate leading-snug">{{ task.name || t('tasks.unnamed') }}</div>
                       <div class="text-xs opacity-40 truncate mt-0.5 font-mono">{{ taskSummary(task) || task.id.slice(0, 12) }}</div>
                     </div>
                   </div>
@@ -343,7 +347,7 @@ const deleteTask = async (task) => {
                   <span :class="statusBadgeClass(task.status)">
                     <span class="w-1.5 h-1.5 rounded-full bg-current shrink-0"
                       :class="{ 'animate-pulse': normalizeStatus(task.status) === 'running' }" />
-                    {{ statusLabels[task.status] || task.status || '未知' }}
+                    {{ taskStatusLabel(task.status) }}
                   </span>
                 </td>
                 <td class="py-3 px-4">
@@ -359,7 +363,7 @@ const deleteTask = async (task) => {
                 <td class="py-3 px-4">
                   <div class="text-xs tabular-nums opacity-60 leading-relaxed">
                     <div>{{ formatTime(taskStartedAt(task)) }}</div>
-                    <div class="opacity-70 text-[11px]">耗时 {{ formatDuration(task) }}</div>
+                    <div class="opacity-70 text-[11px]">{{ t('tasks.duration', { value: formatDuration(task) }) }}</div>
                   </div>
                 </td>
                 <td class="py-3 px-4">
@@ -367,13 +371,13 @@ const deleteTask = async (task) => {
                     <button v-if="canCancel(task)"
                       class="w-7 h-7 rounded flex items-center justify-center transition-colors"
                       :class="isDark ? 'text-gray-500 hover:text-red-400 hover:bg-red-500/10' : 'text-gray-400 hover:text-red-500 hover:bg-red-50'"
-                      title="取消任务" @click.stop="cancelTask(task)">
+                      :title="t('tasks.cancel')" @click.stop="cancelTask(task)">
                       <i class="ri-close-line text-base" />
                     </button>
                     <button v-if="canDelete(task)"
                       class="w-7 h-7 rounded flex items-center justify-center transition-colors"
                       :class="isDark ? 'text-gray-500 hover:text-red-400 hover:bg-red-500/10' : 'text-gray-400 hover:text-red-500 hover:bg-red-50'"
-                      title="删除记录" @click.stop="deleteTask(task)">
+                      :title="t('tasks.delete')" @click.stop="deleteTask(task)">
                       <i class="ri-delete-bin-line text-sm" />
                     </button>
                   </div>
@@ -387,7 +391,7 @@ const deleteTask = async (task) => {
 
     <!-- 详情抽屉 -->
     <n-drawer v-model:show="showDetail" :width="520" placement="right">
-      <n-drawer-content v-if="selectedTask" :title="selectedTask.name || '任务详情'" closable>
+      <n-drawer-content v-if="selectedTask" :title="selectedTask.name || t('tasks.detail')" closable>
         <div class="space-y-5 pb-8">
           <div class="flex items-start gap-3">
             <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
@@ -399,7 +403,7 @@ const deleteTask = async (task) => {
                 <span :class="statusBadgeClass(selectedTask.status)">
                   <span class="w-1.5 h-1.5 rounded-full bg-current"
                     :class="{ 'animate-pulse': normalizeStatus(selectedTask.status) === 'running' }" />
-                  {{ statusLabels[selectedTask.status] || selectedTask.status || '未知' }}
+                  {{ taskStatusLabel(selectedTask.status) }}
                 </span>
                 <span class="text-xs opacity-50">{{ taskTypeLabel(selectedTask) }}</span>
               </div>
@@ -411,7 +415,7 @@ const deleteTask = async (task) => {
 
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <span class="text-xs font-semibold opacity-50">进度</span>
+              <span class="text-xs font-semibold opacity-50">{{ t('tasks.progress') }}</span>
               <span class="text-xs tabular-nums opacity-50">{{ progressValue(selectedTask) }}%</span>
             </div>
             <div class="h-2 rounded-full overflow-hidden" :class="isDark ? 'bg-white/10' : 'bg-gray-200'">
@@ -423,16 +427,16 @@ const deleteTask = async (task) => {
 
           <div class="grid grid-cols-2 gap-3">
             <div class="rounded-lg p-3 space-y-1" :class="isDark ? 'bg-white/[0.03]' : 'bg-gray-50'">
-              <div class="text-[10px] uppercase tracking-wider opacity-40">开始时间（北京时间）</div>
+              <div class="text-[10px] uppercase tracking-wider opacity-40">{{ t('tasks.startBeijing') }}</div>
               <div class="text-sm tabular-nums">{{ formatTime(taskStartedAt(selectedTask), true) }}</div>
             </div>
             <div class="rounded-lg p-3 space-y-1" :class="isDark ? 'bg-white/[0.03]' : 'bg-gray-50'">
-              <div class="text-[10px] uppercase tracking-wider opacity-40">耗时</div>
+              <div class="text-[10px] uppercase tracking-wider opacity-40">{{ t('tasks.durationLabel') }}</div>
               <div class="text-sm tabular-nums">{{ formatDuration(selectedTask) }}</div>
             </div>
             <div v-if="taskCompletedAt(selectedTask)" class="rounded-lg p-3 space-y-1 col-span-2"
               :class="isDark ? 'bg-white/[0.03]' : 'bg-gray-50'">
-              <div class="text-[10px] uppercase tracking-wider opacity-40">结束时间（北京时间）</div>
+              <div class="text-[10px] uppercase tracking-wider opacity-40">{{ t('tasks.endBeijing') }}</div>
               <div class="text-sm tabular-nums">{{ formatTime(taskCompletedAt(selectedTask), true) }}</div>
             </div>
           </div>
@@ -443,19 +447,19 @@ const deleteTask = async (task) => {
           </div>
 
           <div v-if="selectedTask.result" class="space-y-1.5">
-            <div class="text-xs font-semibold opacity-50">输出结果</div>
+            <div class="text-xs font-semibold opacity-50">{{ t('tasks.output') }}</div>
             <div class="p-3 rounded-lg text-sm whitespace-pre-wrap leading-relaxed break-all"
               :class="isDark ? 'bg-white/[0.03]' : 'bg-gray-50'">{{ selectedTask.result }}</div>
           </div>
 
           <div v-if="taskParams(selectedTask)" class="space-y-1.5">
-            <div class="text-xs font-semibold opacity-50">任务参数</div>
+            <div class="text-xs font-semibold opacity-50">{{ t('tasks.params') }}</div>
             <pre class="p-3 rounded-lg text-xs font-mono leading-relaxed whitespace-pre-wrap break-all max-h-[180px] overflow-y-auto thin-scroll"
               :class="isDark ? 'bg-black/30 text-gray-400' : 'bg-gray-50 text-gray-600'">{{ formatJson(taskParams(selectedTask)) }}</pre>
           </div>
 
           <div v-if="taskSteps(selectedTask).length" class="space-y-1.5">
-            <div class="text-xs font-semibold opacity-50">执行日志</div>
+            <div class="text-xs font-semibold opacity-50">{{ t('tasks.logs') }}</div>
             <div class="space-y-1.5">
               <div v-for="(step, idx) in taskSteps(selectedTask)" :key="step.index || step.timestamp || idx"
                 class="flex items-start gap-2.5 text-xs p-2.5 rounded-lg"
@@ -463,7 +467,7 @@ const deleteTask = async (task) => {
                 <span class="shrink-0 w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold opacity-40"
                   :class="isDark ? 'bg-white/10' : 'bg-gray-200'">{{ step.index || idx + 1 }}</span>
                 <div class="min-w-0">
-                  <div class="leading-relaxed opacity-80">{{ step.action || step.thought || '执行步骤' }}</div>
+                  <div class="leading-relaxed opacity-80">{{ step.action || step.thought || t('tasks.step') }}</div>
                   <div v-if="step.observation" class="mt-1 leading-relaxed opacity-50">{{ step.observation }}</div>
                 </div>
               </div>
@@ -474,12 +478,12 @@ const deleteTask = async (task) => {
             <button v-if="canCancel(selectedTask)" class="h-9 px-4 rounded-lg text-sm font-medium transition-colors"
               :class="isDark ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20' : 'bg-red-50 text-red-600 hover:bg-red-100'"
               @click="cancelTask(selectedTask)">
-              <i class="ri-close-line mr-1" />取消任务
+              <i class="ri-close-line mr-1" />{{ t('tasks.cancel') }}
             </button>
             <button v-if="canDelete(selectedTask)" class="h-9 px-4 rounded-lg text-sm font-medium transition-colors"
               :class="isDark ? 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-gray-200' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
               @click="deleteTask(selectedTask)">
-              <i class="ri-delete-bin-line mr-1" />删除记录
+              <i class="ri-delete-bin-line mr-1" />{{ t('tasks.delete') }}
             </button>
           </div>
         </div>

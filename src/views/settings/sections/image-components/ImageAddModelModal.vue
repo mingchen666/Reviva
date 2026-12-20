@@ -2,6 +2,7 @@
 import { reactive, watch, computed } from 'vue'
 import MsModal from '@/components/MsModal/MsModal.vue'
 import OptionSelector from '@/components/OptionSelector.vue'
+import { imageCopy } from './imageI18n.js'
 
 const props = defineProps({
   show: { type: Boolean, default: false },
@@ -10,6 +11,7 @@ const props = defineProps({
   providerName: { type: String, default: '' },
 })
 const emit = defineEmits(['update:show', 'confirm'])
+const copy = imageCopy
 
 const form = reactive({
   id: '',
@@ -21,10 +23,10 @@ const form = reactive({
   sizes: [],
 })
 
-const sizeModeOptions = [
-  { value: 'presets', label: '预设列表' },
-  { value: 'free', label: '自由（任意）' },
-]
+const sizeModeOptions = computed(() => [
+  { value: 'presets', label: copy('model.sizeModePresets') },
+  { value: 'free', label: copy('model.sizeModeFree') },
+])
 
 const QUICK_SIZES = [
   { ratio: '1:1', value: '1024x1024' },
@@ -80,7 +82,7 @@ const canSubmit = computed(() => form.id.trim() && form.name.trim() && (form.gen
   <MsModal :show="show" @update:show="v => emit('update:show', v)" :width="520" :show-footer="false">
     <template #header>
       <span class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-        添加图像模型
+        {{ copy('modal.addModel.title') }}
         <span v-if="providerName" class="text-[12px] font-normal" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"> · {{ providerName }}</span>
       </span>
     </template>
@@ -88,19 +90,19 @@ const canSubmit = computed(() => form.id.trim() && form.name.trim() && (form.gen
     <!-- basic info -->
     <div class="space-y-3.5">
       <div>
-        <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型 ID</label>
+        <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modal.addModel.id') }}</label>
         <input v-model="form.id"
           class="w-full h-9 rounded-lg px-3 text-[13px] border outline-none transition-colors"
-          :class="inputCls" placeholder="如：gpt-image-1" />
+          :class="inputCls" :placeholder="copy('modal.addModel.idPlaceholder')" />
       </div>
       <div>
-        <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">显示名称</label>
+        <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modal.addModel.name') }}</label>
         <input v-model="form.name"
           class="w-full h-9 rounded-lg px-3 text-[13px] border outline-none transition-colors"
-          :class="inputCls" placeholder="如：GPT Image 1" />
+          :class="inputCls" :placeholder="copy('modal.addModel.namePlaceholder')" />
       </div>
       <div>
-        <label class="block text-[11px] mb-2 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型能力</label>
+        <label class="block text-[11px] mb-2 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modal.addModel.capabilities') }}</label>
         <div class="flex gap-2">
           <button
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12.5px] font-medium transition-all"
@@ -109,7 +111,7 @@ const canSubmit = computed(() => form.id.trim() && form.name.trim() && (form.gen
               : (isDark ? 'text-wt-dim bg-d2 border-d4 hover:bg-d4' : 'text-lt-aux bg-l2 border-bdrL hover:bg-l4')"
             @click="form.generation = !form.generation">
             <i :class="form.generation ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line'" class="text-[14px]" />
-            生图
+            {{ copy('modal.addModel.generation') }}
           </button>
           <button
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12.5px] font-medium transition-all"
@@ -118,10 +120,10 @@ const canSubmit = computed(() => form.id.trim() && form.name.trim() && (form.gen
               : (isDark ? 'text-wt-dim bg-d2 border-d4 hover:bg-d4' : 'text-lt-aux bg-l2 border-bdrL hover:bg-l4')"
             @click="form.edit = !form.edit">
             <i :class="form.edit ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line'" class="text-[14px]" />
-            编辑
+            {{ copy('modal.addModel.edit') }}
           </button>
         </div>
-        <p class="text-[10.5px] mt-1.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">勾选模型支持的能力，至少选择一项</p>
+        <p class="text-[10.5px] mt-1.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('modal.addModel.generationHelp') }}</p>
       </div>
     </div>
 
@@ -129,7 +131,7 @@ const canSubmit = computed(() => form.id.trim() && form.name.trim() && (form.gen
     <div class="flex items-center gap-2 my-4">
       <div class="flex-1 h-px" :class="isDark ? 'bg-d4' : 'bg-bdrL'" />
       <i class="ri-aspect-ratio-line text-[13px] text-sky-400" />
-      <span class="text-[11.5px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">尺寸与比例</span>
+      <span class="text-[11.5px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modal.addModel.sizeTitle') }}</span>
       <div class="flex-1 h-px" :class="isDark ? 'bg-d4' : 'bg-bdrL'" />
     </div>
 
@@ -137,7 +139,7 @@ const canSubmit = computed(() => form.id.trim() && form.name.trim() && (form.gen
     <div class="space-y-3">
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">尺寸模式</label>
+          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modal.addModel.sizeMode') }}</label>
           <OptionSelector
             :model-value="form.sizeMode"
             @update:model-value="v => form.sizeMode = v"
@@ -145,7 +147,7 @@ const canSubmit = computed(() => form.id.trim() && form.name.trim() && (form.gen
             default-accent="sky" size="compact" trigger-class="w-full h-9" />
         </div>
         <div>
-          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">单次最大张数</label>
+          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modal.addModel.maxImages') }}</label>
           <input v-model="form.maxImages" type="number" min="1" max="20"
             class="w-full h-9 rounded-lg px-3 text-[13px] border outline-none transition-colors"
             :class="inputCls" />
@@ -154,7 +156,7 @@ const canSubmit = computed(() => form.id.trim() && form.name.trim() && (form.gen
 
       <!-- quick add ratios -->
       <div>
-        <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">快捷比例</label>
+        <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modal.addModel.quickRatios') }}</label>
         <div class="flex gap-1.5 flex-wrap">
           <button v-for="q in QUICK_SIZES" :key="q.ratio"
             class="px-2.5 py-1 rounded-lg border text-[11.5px] font-medium transition-colors"
@@ -173,23 +175,23 @@ const canSubmit = computed(() => form.id.trim() && form.name.trim() && (form.gen
       <!-- size list -->
       <div>
         <div class="flex items-center gap-1.5 mb-1.5">
-          <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">支持的尺寸</span>
+          <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modal.addModel.sizes') }}</span>
           <button class="text-[11px] px-1.5 py-0.5 rounded border transition-colors"
             :class="isDark ? 'border-d4 hover:bg-d3' : 'border-bdrL hover:bg-l3'" :style="{ color: accentHex }"
-            @click="addSize"><i class="ri-add-line" /> 添加</button>
+            @click="addSize"><i class="ri-add-line" /> {{ copy('modal.addModel.addSize') }}</button>
         </div>
         <div v-for="(s, i) in form.sizes" :key="i" class="flex items-center gap-2 mb-1.5">
           <input v-model="s.ratio"
             class="w-[100px] h-8 rounded-lg px-2 text-[12px] border outline-none transition-colors"
-            :class="inputCls" placeholder="比例 16:9" />
+            :class="inputCls" :placeholder="copy('model.ratioPlaceholder')" />
           <input v-model="s.value"
             class="flex-1 h-8 rounded-lg px-2 text-[12px] border outline-none transition-colors"
-            :class="inputCls" placeholder="如 1792x1024 / 1280*720" />
+            :class="inputCls" :placeholder="copy('model.rawSizePlaceholder')" />
           <button class="w-8 h-8 rounded-lg grid place-items-center text-red-400 hover:bg-red-400/8 shrink-0 transition-colors"
             @click="removeSize(i)"><i class="ri-delete-bin-line text-[13px]" /></button>
         </div>
         <p v-if="!form.sizes.length" class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          {{ form.sizeMode === 'free' ? '自由模式：调用层按范围图校验。' : '暂无尺寸预设，可点击快捷比例或手动添加。' }}
+          {{ form.sizeMode === 'free' ? copy('model.freeModeHint') : copy('model.noQuickPreset') }}
         </p>
       </div>
     </div>
@@ -199,13 +201,13 @@ const canSubmit = computed(() => form.id.trim() && form.name.trim() && (form.gen
       <button
         class="h-9 px-4 rounded-lg text-[12px] font-medium border transition-colors"
         :class="isDark ? 'border-d4 text-wt-sub hover:bg-d2' : 'border-bdrL text-lt-sub hover:bg-l2'"
-        @click="emit('update:show', false)">取消</button>
+        @click="emit('update:show', false)">{{ copy('modal.addModel.cancel') }}</button>
       <button
         class="h-9 px-4 rounded-lg text-[12px] font-medium text-white transition-opacity"
         :style="{ background: accentHex }"
         :disabled="!canSubmit"
         :class="{ 'opacity-50 cursor-not-allowed': !canSubmit }"
-        @click="onConfirm">添加</button>
+        @click="onConfirm">{{ copy('modal.addModel.add') }}</button>
     </div>
   </MsModal>
 </template>

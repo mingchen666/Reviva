@@ -3,6 +3,7 @@ import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
 import { useTranslateStore } from '@/stores/translate'
+import { useI18n } from 'vue-i18n'
 import TranslateToolbar from './TranslateToolbar.vue'
 import TranslateHistoryDrawer from './TranslateHistoryDrawer.vue'
 import TranslateSettingsModal from './TranslateSettingsModal.vue'
@@ -10,18 +11,20 @@ import TranslateSettingsModal from './TranslateSettingsModal.vue'
 const appStore = useAppStore()
 const settingsStore = useSettingsStore()
 const store = useTranslateStore()
+const { t, locale } = useI18n()
 const isDark = computed(() => appStore.isDark)
 const accentHex = computed(() => settingsStore.currentAccentHex)
 
 function langLabel(code) {
-  return store.languages.find(l => l.code === code)?.label || code
+  const language = store.languages.find(item => item.code === code)
+  return language ? t(`translate.languages.${code}`, language.label) : code
 }
 
 function langShort(code) {
   return String(code || '').toUpperCase()
 }
 
-const isErrorResult = computed(() => store.translatedText?.startsWith('错误') || store.translatedText?.startsWith('翻译失败'))
+const isErrorResult = computed(() => !!store.translationError || store.translatedText?.startsWith(t('translate.errorPrefix')) || store.translatedText?.startsWith(t('translate.failedPrefix')) || store.translatedText === t('translate.errors.empty'))
 
 function copySource() {
   if (store.sourceText) navigator.clipboard?.writeText(store.sourceText)
@@ -79,7 +82,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex flex-col h-full overflow-hidden" :class="isDark ? 'bg-d0' : 'bg-l0'">
+  <div class="translate-page flex flex-col h-full overflow-hidden" :class="isDark ? 'bg-d0' : 'bg-l0'">
     <!-- Top toolbar -->
     <TranslateToolbar />
 
@@ -89,8 +92,8 @@ onBeforeUnmount(() => {
       <!-- Source language selector -->
       <div class="lang-dropdown-container relative">
         <button @click.stop="toggleSourceDropdown()"
-          class="flex items-center justify-between h-8 border border-solid w-[112px] px-2.5 rounded-1.5 text-[13px] font-semibold transition-all"
-          :class="isDark ? 'text-brand-400 border border-brand-400/20 hover:border-brand-400/30' : 'text-brand-600 border-brand-200 hover:border-brand-300'">
+          class="flex items-center justify-between h-8 border border-solid px-2.5 rounded-1.5 text-[13px] font-semibold transition-all"
+          :class="[locale === 'en' ? 'w-[144px]' : 'w-[112px]', isDark ? 'text-brand-400 border border-brand-400/20 hover:border-brand-400/30' : 'text-brand-600 border-brand-200 hover:border-brand-300']">
           <span class="flex items-center gap-1.5 min-w-0">
             <span class="lang-code">{{ langShort(store.sourceLang) }}</span>
             <span class="truncate">{{ langLabel(store.sourceLang) }}</span>
@@ -109,7 +112,7 @@ onBeforeUnmount(() => {
                 ? (isDark ? 'text-brand-400' : 'text-brand-600')
                 : (isDark ? 'text-wt-sub hover:bg-white/4' : 'text-lt-sub hover:bg-l4')">
               <span class="lang-code">{{ langShort(lang.code) }}</span>
-              <span class="flex-1 min-w-0 truncate">{{ lang.label }}</span>
+              <span class="flex-1 min-w-0 truncate">{{ langLabel(lang.code) }}</span>
               <i v-if="lang.code === store.sourceLang" class="ri-check-line text-[12px] shrink-0" />
             </button>
           </div>
@@ -126,8 +129,8 @@ onBeforeUnmount(() => {
       <!-- Target language selector -->
       <div class="lang-dropdown-container relative">
         <button @click.stop="toggleTargetDropdown()"
-          class="flex items-center justify-between h-8 border border-solid w-[112px] px-2.5 rounded-1.5 text-[13px] font-semibold transition-all"
-          :class="isDark ? 'text-agent-400 border border-agent-400/80 hover:border-agent-400/100' : 'text-agent-600 border-brand-400/40 hover:border-agent-400'">
+          class="flex items-center justify-between h-8 border border-solid px-2.5 rounded-1.5 text-[13px] font-semibold transition-all"
+          :class="[locale === 'en' ? 'w-[144px]' : 'w-[112px]', isDark ? 'text-agent-400 border border-agent-400/80 hover:border-agent-400/100' : 'text-agent-600 border-brand-400/40 hover:border-agent-400']">
           <span class="flex items-center gap-1.5 min-w-0">
             <span class="lang-code">{{ langShort(store.targetLang) }}</span>
             <span class="truncate">{{ langLabel(store.targetLang) }}</span>
@@ -146,7 +149,7 @@ onBeforeUnmount(() => {
                 ? (isDark ? 'text-agent-400' : 'text-agent-600')
                 : (isDark ? 'text-wt-sub hover:bg-white/4' : 'text-lt-sub hover:bg-l4')">
               <span class="lang-code">{{ langShort(lang.code) }}</span>
-              <span class="flex-1 min-w-0 truncate">{{ lang.label }}</span>
+              <span class="flex-1 min-w-0 truncate">{{ langLabel(lang.code) }}</span>
               <i v-if="lang.code === store.targetLang" class="ri-check-line text-[12px] shrink-0" />
             </button>
           </div>
@@ -162,7 +165,7 @@ onBeforeUnmount(() => {
           : 'hover:opacity-90'">
         <i v-if="store.isTranslating" class="ri-loader-4-line animate-spin text-[16px]" />
         <i v-else class="ri-translate-2 text-[16px]" />
-        <span> {{ store.isTranslating ? '翻译中...' : '翻译' }}</span>
+        <span> {{ store.isTranslating ? t('translate.translating') : t('translate.translate') }}</span>
        
       </button>
 
@@ -185,18 +188,18 @@ onBeforeUnmount(() => {
             :class="isDark ? 'bg-brand-400/10' : 'bg-brand-50'">
             <i class="ri-edit-line text-[14px]" :class="isDark ? 'text-brand-400' : 'text-brand-600'" />
           </div>
-          <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">源文本</span>
+          <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('translate.source') }}</span>
           <span class="ctx-pill" :class="isDark ? 'text-wt-dim bg-d0 border border-bdr' : 'text-lt-aux bg-white border border-bdrF'" style="font-size:11px;padding:1px 6px">
-            {{ store.sourceText.length }} 字符
+            {{ t('translate.chars', { count: store.sourceText.length }) }}
           </span>
           <div class="flex-1" />
           <button v-if="store.sourceText" @click="copySource()"
             class="h-6 px-2 rounded-md flex items-center gap-1 text-[13px] transition-all"
             :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-d3' : 'text-lt-sub hover:text-lt-main hover:bg-l3'">
-            <i class="ri-file-copy-line text-[13px]" />复制
+            <i class="ri-file-copy-line text-[13px]" />{{ t('translate.copy') }}
           </button>
         </div>
-        <textarea v-model="store.sourceText" placeholder="在此输入要翻译的文本..."
+        <textarea v-model="store.sourceText" :placeholder="t('translate.inputPlaceholder')"
           class="flex-1 w-full border-0 px-4 py-3 text-[13px] outline-none resize-none leading-relaxed overflow-y-auto min-h-0"
           :class="isDark ? 'bg-d1 text-wt-main placeholder-wt-dim' : 'bg-white text-lt-main placeholder-lt-aux'"
           @keydown.ctrl.enter="store.translate()" />
@@ -211,19 +214,19 @@ onBeforeUnmount(() => {
             :class="isDark ? 'bg-agent-400/10' : 'bg-agent-50'">
             <i class="ri-file-text-line text-[14px]" :class="isDark ? 'text-agent-400' : 'text-agent-600'" />
           </div>
-          <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">翻译结果</span>
+          <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('translate.result') }}</span>
           <div class="flex-1" />
           <button v-if="store.translatedText && !isErrorResult && !store.isTranslating" @click="store.mdPreview = !store.mdPreview"
             class="h-6 px-2 rounded-md flex items-center gap-1 text-[13px] transition-all"
             :class="store.mdPreview
               ? (isDark ? 'text-brand-400 bg-brand-400/8' : 'text-brand-600 bg-brand-50')
               : (isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-d3' : 'text-lt-sub hover:text-lt-main hover:bg-l3')">
-            <i class="ri-markdown-line text-[14px]" />MD预览
+            <i class="ri-markdown-line text-[14px]" />{{ t('translate.markdown') }}
           </button>
           <button v-if="store.translatedText && !store.isTranslating && !isErrorResult" @click="copyResult()"
             class="h-6 px-2 rounded-md flex items-center gap-1 text-[13px] transition-all"
             :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-d3' : 'text-lt-sub hover:text-lt-main hover:bg-l3'">
-            <i class="ri-file-copy-line text-[13px]" />复制
+            <i class="ri-file-copy-line text-[13px]" />{{ t('translate.copy') }}
           </button>
         </div>
         <div class="flex-1 overflow-y-auto px-4 py-3 min-h-0">
@@ -235,7 +238,7 @@ onBeforeUnmount(() => {
                 style="animation-direction:reverse;animation-duration:1.5s"
                 :class="isDark ? 'border-agent-400/20 border-b-agent-400' : 'border-agent-500/20 border-b-agent-500'" />
             </div>
-            <span class="text-[11px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">正在翻译...</span>
+            <span class="text-[11px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('translate.loading') }}</span>
           </div>
           <div v-else-if="isErrorResult" class="rounded-xl p-4 flex items-start gap-3"
             :class="isDark ? 'bg-red-400/6 border border-red-400/12' : 'bg-red-50 border border-red-100'">
@@ -243,7 +246,7 @@ onBeforeUnmount(() => {
               :class="isDark ? 'bg-red-400/10' : 'bg-red-100'">
               <i class="ri-error-warning-line text-red-400 text-[14px]" />
             </div>
-            <span class="text-[12px] leading-relaxed" :class="isDark ? 'text-red-400' : 'text-red-600'">{{ store.translatedText }}</span>
+            <span class="text-[12px] leading-relaxed" :class="isDark ? 'text-red-400' : 'text-red-600'">{{ store.translationError || store.translatedText }}</span>
           </div>
           <div v-else-if="store.translatedText">
             <div v-if="store.mdPreview" class="rounded-xl p-4" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
@@ -260,8 +263,8 @@ onBeforeUnmount(() => {
                 >
                 <i class="ri-translate-2 text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
               </div>
-              <p class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">输入文本后点击翻译</p>
-              <p class="text-[9px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">支持 12 种语言互译</p>
+              <p class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('translate.emptyHint') }}</p>
+              <p class="text-[9px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('translate.languageSupport') }}</p>
             </div>
           </div>
         </div>

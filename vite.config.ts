@@ -8,14 +8,33 @@ import { NaiveUiResolver } from 'unplugin-vue-components/resolvers'
 import { createSvgIconsPlugin } from 'vite-plugin-svg-icons'
 import Components from 'unplugin-vue-components/vite'
 import pkg from './package.json' with { type: 'json' };
+import { DEV_WATCH_IGNORED, createDevBuildDiagnostics, createDevServerDiagnostics } from './scripts/dev-startup.mjs'
+
+// Node loads runtime dependencies directly; include subpath imports as well.
+const mainProcessExternals = new Set([
+  ...Object.keys(pkg.dependencies ?? {}),
+  '@anthropic-ai/sdk',
+  'openai',
+])
+
+function isMainProcessExternal(id: string) {
+  const packageName = id.startsWith('@')
+    ? id.split('/').slice(0, 2).join('/')
+    : id.split('/')[0]
+  return mainProcessExternals.has(packageName)
+}
+
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version)
   },
   server: {
     host: '0.0.0.0',
     port: 1234,
+    watch: {
+      ignored: DEV_WATCH_IGNORED,
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:8000',
@@ -35,6 +54,8 @@ export default defineConfig({
   },
 
   optimizeDeps: {
+    // Bundled Skill templates and prototypes are not renderer entry points.
+    entries: ['index.html'],
     include: [
       'vue',
       'vue-router',
@@ -75,6 +96,7 @@ export default defineConfig({
     }
   },
   plugins: [
+    ...(command === 'serve' ? [createDevServerDiagnostics()] : []),
     vue(),
     UnoCSS(),
     createSvgIconsPlugin({
@@ -100,26 +122,11 @@ export default defineConfig({
       main: {
         entry: 'electron/main.js',
         vite: {
+          plugins: command === 'serve' ? [createDevBuildDiagnostics('main')] : [],
           build: {
+            reportCompressedSize: command !== 'serve',
             rollupOptions: {
-              external: [
-                'better-sqlite3',
-                'electron-updater',
-                '@anthropic-ai/sdk',
-                'openai',
-                'deepagents',
-                'langchain',
-                '@langchain/core',
-                '@langchain/anthropic',
-                '@langchain/openai',
-                '@langchain/langgraph',
-                '@langchain/tavily',
-                'langsmith',
-                'jsonrepair',
-                'zod',
-                'markdown-docx',
-                'ws'
-              ]
+              external: isMainProcessExternal
             }
           }
         }
@@ -127,7 +134,9 @@ export default defineConfig({
       preload: {
         input: path.join(__dirname, 'electron/preload.js'),
         vite: {
+          plugins: command === 'serve' ? [createDevBuildDiagnostics('preload')] : [],
           build: {
+            reportCompressedSize: command !== 'serve',
             rollupOptions: {
               output: {
                 format: 'cjs',
@@ -140,4 +149,4 @@ export default defineConfig({
       renderer: process.env.NODE_ENV === 'test' ? undefined : {}
     })
   ]
-});
+}));

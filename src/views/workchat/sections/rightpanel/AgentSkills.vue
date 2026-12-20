@@ -1,4 +1,6 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useAgentsStore } from '@/stores/agents'
 
@@ -41,7 +43,7 @@ function handleSkillClick(skill) {
 }
 
 function skillDescription(skill) {
-  return skill?.desc || skill?.description || skill?.category || '暂无描述'
+  return skill?.desc || skill?.description || skill?.category || t('workchat.agent.noDescription')
 }
 
 function isRemixIcon(icon) {
@@ -63,11 +65,11 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick, tru
   <div id="agent-skills-panel" class="relative shrink-0 px-1 py-1" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
     <div class="flex items-center gap-2 mb-2.5">
       <i class="ri-flashlight-line text-[14px]" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-      <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">Agent 技能</span>
+      <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.agent.skills') }}</span>
       <span v-if="selectedAgent" class="text-[11px] px-1.5 py-0.5 rounded truncate max-w-[92px]"
         :class="isDark ? 'bg-agent-400/8 text-agent-400' : 'bg-agent-50 text-agent-500'">{{ selectedAgent.name }}</span>
       <span v-if="agentSkills.length" class="ml-auto text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-        {{ agentSkills.length }} 个
+        {{ $t('workchat.extras.agent.skillCount', { count: agentSkills.length }) }}
       </span>
     </div>
 
@@ -96,21 +98,21 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick, tru
           <i class="ri-more-line" />
         </div>
         <span class="text-[12px] font-medium truncate max-w-[64px]" :class="isDark ? 'text-wt-sub group-hover:text-wt-main' : 'text-lt-sub group-hover:text-lt-main'">
-          更多({{ hiddenSkillCount }})
+          {{ $t('workchat.extras.agent.moreSkills', { count: hiddenSkillCount }) }}
         </span>
       </button>
     </div>
 
     <div v-else class="py-3 text-center" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
       <i class="ri-sparkling-2-line text-[16px] mb-1" />
-      <p class="text-[12px]">{{ selectedAgent ? '该 Agent 未绑定 Skills' : '选择 Agent 后查看其 Skills' }}</p>
+      <p class="text-[12px]">{{ selectedAgent ? $t('workchat.agent.notBound') : $t('workchat.agent.selectAgent') }}</p>
     </div>
 
     <div v-if="moreOpen"
       class="absolute left-2 right-2 top-[calc(100%-6px)] z-30 rounded-xl p-2 shadow-xl"
       :class="isDark ? 'bg-d2 border border-d4 shadow-black/40' : 'bg-white border border-bdrF shadow-black/12'">
       <div class="flex items-center justify-between px-1 pb-2">
-        <span class="fs-body font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">全部 Skills</span>
+        <span class="fs-body font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.agent.allSkills') }}</span>
         <button @click="closeMore"
           class="h-5 w-5 rounded flex items-center justify-center transition-colors"
           :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">

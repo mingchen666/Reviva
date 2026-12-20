@@ -1,6 +1,42 @@
 export {}
 
 declare global {
+  type UiLanguage = 'en' | 'zh-CN'
+  interface UiLocaleState {
+    uiLocale: 'system' | UiLanguage
+    systemLocale: UiLanguage
+    resolvedLocale: UiLanguage
+  }
+  interface LearningPreparationToken { id: string; version: number; revision: number }
+  interface LearningPreparationSource {
+    type: string; id?: string; path?: string; wikiId?: string; kbId?: string; name: string
+    learningScope?: { format: 'pdf' | 'docx'; mode: 'all' | 'chapters' | 'range'; stamp: string; ranges: { title: string; start: number; end: number }[]; directory?: { start: number; end: number; offset: number } }
+  }
+  interface LearningPreparationDraft {
+    outcome: string; priorKnowledge: string; topic: string; exclusions: string; depth: string; exercises: string; sourceRoles: string; notes: string
+    sources: LearningPreparationSource[]
+    timeRanges: Record<string, { startMs: number; endMs: number }>
+    webSearchPolicy: 'sources_only' | 'on_demand'
+    provenance: Record<string, 'user' | 'goal' | 'suggestion'>
+  }
+  interface LearningPreparationQuestion {
+    id: string; field: Exclude<keyof LearningPreparationDraft, 'provenance'>
+    kind: 'single' | 'multiple' | 'text' | 'source' | 'chapter_scope' | 'page_range' | 'time_range'
+    label: string; description: string; options: { value: string; label: string }[]
+    value: unknown; required: boolean; source: 'user' | 'goal' | 'suggestion'; sourceKey?: string; conflict?: boolean
+  }
+  interface LearningPreparationModel {
+    providerId?: string; apiKey?: string; baseUrl?: string; model?: string; apiFormat?: string
+    modelHasVision?: boolean
+    visionModel?: { modelHasVision: boolean; providerId: string; apiKey: string; baseUrl: string; model: string; apiFormat: string } | null
+  }
+  interface LearningPreparationRequest extends LearningPreparationModel {
+    goalId: string; flowId?: string; requestId?: string; request?: string; answer?: string; draft?: Partial<LearningPreparationDraft>; answered?: string[]; manual?: boolean
+  }
+  interface LearningPreparationRecord extends LearningPreparationToken {
+    goalId: string; status: 'questions' | 'review' | 'confirmed' | 'running'
+    draft: LearningPreparationDraft; questions: LearningPreparationQuestion[]; request: string; action: string; warnings: string[]
+  }
   interface Window {
     __REVIVA_WORKSPACE_ID__?: string
     electronAPI: {
@@ -18,7 +54,31 @@ declare global {
       openPath: (filePath: string) => Promise<{ success: boolean; error?: string }>
       showItemInFolder: (filePath: string) => Promise<{ success: boolean; error?: string }>
       getVersion: () => Promise<string>
+      getUiLocale: () => Promise<UiLocaleState>
+      setUiLocale: (preference: UiLocaleState['uiLocale'], preparedLocale: UiLanguage) => Promise<UiLocaleState>
       getPath: (name: string) => Promise<string>
+      dataTransfer?: {
+        getCategories: () => Promise<{ success: boolean; data?: any[]; error?: string }>
+        getSummary: () => Promise<{ success: boolean; data?: Record<string, any>; error?: string }>
+        export: (options: { categories: string[]; includeCredentials?: boolean }) => Promise<{ success: boolean; canceled?: boolean; data?: any; error?: string }>
+      }
+      media?: {
+        transcribeAudio: (audio: ArrayBuffer, options: { requestId: string; ref: string; audioFormat: string; durationMs?: number; streaming?: boolean }) => Promise<{ success: boolean; text?: string; message?: string; warnings?: string[] }>
+        cancelTranscription: (requestId: string) => Promise<{ success: boolean }>
+        onTranscriptionPartial: (callback: (data: { requestId: string; text: string }) => void) => () => void
+        [key: string]: any
+      }
+      realtimeASR?: {
+        start: (config: { sessionId: string; workspaceId: string; apiKey: string; model: string; region?: string; language?: string; customParams?: Record<string, any>; format?: string; sampleRate?: number }) => Promise<{ ok: boolean; error?: string; taskId?: string }>
+        sendAudio: (audio: ArrayBuffer, sessionId: string) => void
+        stop: (sessionId: string) => Promise<{ ok: boolean; text?: string; error?: string }>
+        cancel: (sessionId: string) => Promise<{ ok: boolean }>
+        onStarted: (callback: (data: any) => void) => () => void
+        onPartial: (callback: (data: any) => void) => () => void
+        onComplete: (callback: (data: any) => void) => () => void
+        onError: (callback: (data: any) => void) => () => void
+        onClosed: (callback: (data: any) => void) => () => void
+      }
       theme?: {
         list: () => Promise<any>
         readCss: (id: string) => Promise<any>
@@ -49,7 +109,7 @@ declare global {
       workspace?: {
         list: () => Promise<any>
         getBootstrapState: () => Promise<any>
-        selectDirectory: (options?: any) => Promise<{ path?: string; canceled?: boolean; error?: string }>
+        selectDirectory: (options?: { title?: string; defaultPath?: string }) => Promise<{ path?: string; canceled?: boolean; error?: string; errorCode?: string }>
         create: (data: { rootPath: string; name?: string }) => Promise<any>
         open: (data: { rootPath: string }) => Promise<any>
         setPending: (id: string) => Promise<any>
@@ -123,6 +183,72 @@ declare global {
         clearAll: () => Promise<{ success: boolean; data?: any; error?: string }>
         onUpdated: (callback: (payload: any) => void) => (() => void)
         removeUpdatedListeners: () => void
+      }
+      learningSpace?: {
+        list: () => Promise<any[]>
+        get: (goalId: string) => Promise<any>
+        getMessages: (goalId: string, options?: { conversationId?: string; beforeId?: string; limit?: number }) => Promise<{ messages: any[]; hasMore: boolean; beforeId: string }>
+        createSession: (goalId: string, title?: string) => Promise<any>
+        switchSession: (goalId: string, conversationId: string) => Promise<any>
+        renameSession: (goalId: string, conversationId: string, title: string) => Promise<any>
+        archiveSession: (goalId: string, conversationId: string, archived: boolean) => Promise<any>
+        sourceStatus: (goalId: string) => Promise<any[]>
+        listKnowledgeBases: (sourceId: string) => Promise<{ id: string; name: string }[]>
+        readSource: (goalId: string, request: any) => Promise<any>
+        createGoal: (data: any) => Promise<any>
+        updateGoal: (goalId: string, patch: any) => Promise<any>
+        deleteGoal: (goalId: string) => Promise<any>
+        searchConcepts: (goalId: string, query?: string, limit?: number) => Promise<Array<{
+          id: string; title: string; summary: string; domain: string; aliases: string[];
+          currentNodeId: string; usages: Array<{ node_id: string; goal_id: string; goal_name: string; node_title: string; status: string }>;
+          sources: any[]
+        }>>
+        getDocument: (documentId: string) => Promise<{ id: string; relative_path: string; content: string; content_hash: string; status: 'available' | 'missing'; usages: any[] }>
+        getDocumentAsset: (goalId: string, documentId: string, source: string) => Promise<string>
+        listDocuments: (goalId: string) => Promise<Array<{ id: string; relative_path: string; node_id: string; node_title: string; content: string; content_hash: string; status: string }>>
+        listDocumentAssets: (goalId: string, nodeId: string, documentId: string) => Promise<Array<{ fileName: string; markdownPath: string; sizeBytes: number; referenced: boolean }>>
+        removeDocumentAsset: (goalId: string, nodeId: string, documentId: string, assetName: string) => Promise<{ success: boolean; markdownPath: string }>
+        saveDocument: (goalId: string, nodeId: string, documentId: string, content: string, expectedHash: string) => Promise<any>
+        importDocumentClipboardImages: (goalId: string, nodeId: string, documentId: string, images: Array<{ fileName: string; mimeType: string; bytes: Uint8Array }>) => Promise<{ assets: Array<{ fileName: string; markdownPath: string; sizeBytes: number }>; errors: Array<{ fileName: string; message: string }> }>
+        importDocumentAsset: (goalId: string, nodeId: string, documentId: string) => Promise<{ canceled?: boolean; assets?: Array<{ fileName: string; markdownPath: string; sizeBytes: number }>; errors?: Array<{ fileName: string; message: string }> }>
+        linkDocument: (goalId: string, nodeId: string, documentId: string) => Promise<any>
+        createNode: (goalId: string, data: any) => Promise<any>
+        savePathDraft: (goalId: string, nodes: any[], confirmation: LearningPreparationToken) => Promise<any[]>
+        updateNode: (goalId: string, nodeId: string, patch: any) => Promise<any>
+        deleteNode: (goalId: string, nodeId: string) => Promise<any>
+        reorderNodes: (goalId: string, ids: string[]) => Promise<any>
+        addEdge: (goalId: string, from: string, to: string) => Promise<any>
+        removeEdge: (goalId: string, from: string, to: string) => Promise<any>
+        listNotes: (goalId: string, nodeId: string) => Promise<any[]>
+    listNoteFolders: (goalId: string) => Promise<Array<{ id: string; parent_id: string; name: string; path: string }>>
+    createNoteFolder: (goalId: string, data: { parentId?: string; name: string }) => Promise<{ id: string; parent_id: string; name: string; path: string }>
+        saveNote: (goalId: string, nodeId: string, data: any) => Promise<any>
+        createQuiz: (goalId: string, nodeId: string, questions: any[]) => Promise<any>
+        submitQuiz: (input: any) => Promise<any>
+        listAttempts: (goalId: string, nodeId: string) => Promise<any[]>
+        listReviewItems: (goalId: string, options?: any) => Promise<any[]>
+        updateReviewItem: (goalId: string, itemId: string, patch: any) => Promise<any>
+        confirmReviewList: (goalId: string, input: any) => Promise<any>
+        readAttachment: (goalId: string, attachmentId: string) => Promise<any>
+        pickImages: () => Promise<any[]>
+        updateUserMessage: (goalId: string, messageId: string, content: string) => Promise<any>
+        deleteMessage: (goalId: string, messageId: string) => Promise<any>
+        listAgents: () => Promise<any[]>
+        listSourceOptions: () => Promise<any[]>
+        sourceChapters: (source: { type: 'document' | 'local_document'; id?: string; path?: string }, request?: any) => Promise<any>
+        importSourceDocuments: (remaining: number) => Promise<{ documents: any[], errors: { name: string, message: string }[] }>
+        recordEvidence: (goalId: string, nodeId: string, input: any) => Promise<any>
+        chat: (input: any) => Promise<any>
+        preparePath: (input: LearningPreparationRequest) => Promise<LearningPreparationRecord | { cancelled: true }>
+        cancelPreparation: (requestId: string) => Promise<boolean>
+        confirmPath: (input: LearningPreparationToken & { goalId: string }) => Promise<LearningPreparationRecord>
+        generatePath: (input: LearningPreparationModel & { goalId: string; requestId?: string; agentId?: string; confirmation: LearningPreparationToken }) => Promise<any>
+        cancelPath: (requestId: string) => Promise<boolean>
+        onPathProgress: (callback: (progress: {
+          requestId: string, goalId: string, phase: 'sources' | 'draft' | 'review' | 'revise' | 'verify',
+          sourceCount: number, sourcesDone: number, sourcesRead: number
+        }) => void) => () => void
+        generateQuiz: (input: any) => Promise<any>
       }
       db?: {
         noteFolders: any

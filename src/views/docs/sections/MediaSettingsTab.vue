@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { ref, computed, watch } from 'vue'
 import { mediaActionOptions, mediaPresetOptions, mediaLanguageOptions } from './constant'
 import { getAliyunAsrModelTypeLabel } from '@/constants/aliyunAsrModels'
@@ -25,19 +26,19 @@ const bilibiliCookieFeedbackTone = ref('neutral')
 
 const speechProviderIcons = Object.freeze({ local_asr: 'local-asr', openai_whisper_compatible: 'openai', aliyun_bailian_asr: 'bailian' })
 const speechProviderOptions = computed(() => [
-  { value: 'auto', icon: 'ri-route-line', title: '自动选择', desc: props.configuredSpeechProviders.length ? '优先使用已配置的默认语音转文字服务。' : '尚未配置语音转文字服务；无字幕媒体会保持部分可用。' },
-  ...props.configuredSpeechProviders.map(p => ({ value: p.id, svgIcon: speechProviderIcons[p.id] || '', icon: p.icon || 'ri-mic-ai-line', title: p.name, desc: (p.modelName || p.model || '已配置') + (p.active ? ' · 当前默认' : '') }))
+  { value: 'auto', icon: 'ri-route-line', title: t('knowledge.docs.sections.media-settings-tab.select-automatically'), desc: props.configuredSpeechProviders.length ? t('knowledge.docs.sections.media-settings-tab.prefer-the-configured-default-speech-to-text-service') : t('knowledge.docs.sections.media-settings-tab.no-speech-to-text-service-configured-media-without-sub') },
+  ...props.configuredSpeechProviders.map(p => ({ value: p.id, svgIcon: speechProviderIcons[p.id] || '', icon: p.icon || 'ri-mic-ai-line', title: p.name, desc: (p.modelName || p.model || t('knowledge.docs.sections.media-settings-tab.configured')) + (p.active ? t('knowledge.docs.sections.media-settings-tab.default') : '') }))
 ])
 const speechProviderReady = computed(() => props.configuredSpeechProviders.length > 0)
 const mediaModelOptions = computed(() => [
-  { value: 'auto', icon: 'ri-route-line', title: '自动选择', desc: props.configuredModels.length ? '优先使用已配置的默认语音模型。' : '尚未配置语音模型；无字幕媒体会保持部分可用。' },
+  { value: 'auto', icon: 'ri-route-line', title: t('knowledge.docs.sections.media-settings-tab.select-automatically'), desc: props.configuredModels.length ? t('knowledge.docs.sections.media-settings-tab.prefer-the-configured-default-speech-model') : t('knowledge.docs.sections.media-settings-tab.no-speech-model-configured-media-without-subtitles-wil') },
   ...props.configuredModels.filter(m => !m.realtime).map(m => ({
     value: m.ref, icon: 'ri-mic-ai-line', title: m.modelName || m.modelId,
-    desc: m.providerName + (m.providerId === 'aliyun_bailian_asr' && getAliyunAsrModelTypeLabel(m.modelId) ? ' \u00b7 ' + getAliyunAsrModelTypeLabel(m.modelId) : ''),
+    desc: m.providerName + (m.providerId === 'aliyun_bailian_asr' && getAliyunAsrModelTypeLabel(m.modelId) ? ' \u00b7 ' + getAliyunAsrModelTypeLabel(m.modelId, t) : ''),
     providerId: m.providerId, modelId: m.modelId,
   }))
 ])
-function selectedOption(options, value) { return options.find(o => o.value === value) || options[0] || {} }
+function selectedOption(options, value) { const items = Array.isArray(options) ? options : options?.value || []; return items.find(o => o.value === value) || items[0] || {} }
 const selectedMediaModel = computed(() => selectedOption(mediaModelOptions.value, props.model?.mediaModelRef || 'auto'))
 const selectedMediaProvider = computed(() => selectedOption(speechProviderOptions.value, props.model?.mediaProviderId || 'auto'))
 
@@ -62,26 +63,26 @@ function selectorOptionClasses(selected) { return ['compact-select__option', pro
 
 const bilibiliCookieStatusText = computed(() => {
   const status = bilibiliCookieStatus.value
-  if (!status) return '正在读取'
-  if (status.state === 'unavailable') return '状态读取失败'
-  if (status.storageAvailable === false) return '安全存储不可用'
-  if (!status.configured) return '未配置'
-  if (status.valid) return status.userName ? '已登录 · ' + status.userName : '已验证'
-  if (status.state === 'invalid') return '已失效'
-  return '待验证'
+  if (!status) return t('knowledge.docs.sections.media-settings-tab.reading')
+  if (status.state === 'unavailable') return t('knowledge.docs.sections.media-settings-tab.could-not-read-status')
+  if (status.storageAvailable === false) return t('knowledge.docs.sections.media-settings-tab.secure-storage-unavailable')
+  if (!status.configured) return t('knowledge.docs.sections.media-settings-tab.not-configured')
+  if (status.valid) return status.userName ? t('knowledge.docs.sections.media-settings-tab.signed-in') + status.userName : t('knowledge.docs.sections.media-settings-tab.verified')
+  if (status.state === 'invalid') return t('knowledge.docs.sections.media-settings-tab.expired')
+  return t('knowledge.docs.sections.media-settings-tab.not-verified')
 })
 const bilibiliCookieReady = computed(() => bilibiliCookieStatus.value?.valid === true)
 
 async function loadBilibiliCookieStatus() {
   try {
     const result = await fetchBilibiliCookieStatus()
-    if (!result?.success || !result.status) throw new Error(result?.message || 'Cookie 状态接口未响应')
+    if (!result?.success || !result.status) throw new Error(result?.message || t('knowledge.docs.sections.media-settings-tab.cookie-status-service-did-not-respond'))
     bilibiliCookieStatus.value = result.status
     bilibiliCookieInput.value = result.cookie || ''
   } catch (error) {
     bilibiliCookieStatus.value = { configured: false, valid: false, state: 'unavailable', storageAvailable: null, userName: '', userId: '', validatedAt: '' }
     bilibiliCookieFeedbackTone.value = 'error'
-    bilibiliCookieFeedback.value = error?.message || 'Cookie 状态读取失败，请重启应用后重试'
+    bilibiliCookieFeedback.value = error?.message || t('knowledge.docs.sections.media-settings-tab.could-not-read-cookie-status-restart-the-app-and-try-a')
   }
 }
 async function saveBilibiliCookie() {
@@ -91,14 +92,14 @@ async function saveBilibiliCookie() {
   bilibiliCookieFeedback.value = ''
   try {
     const result = await storeBilibiliCookie(cookie)
-    if (!result?.success) throw new Error(result?.message || 'B 站 Cookie 验证失败')
+    if (!result?.success) throw new Error(result?.message || t('knowledge.docs.sections.media-settings-tab.bilibili-cookie-verification-failed'))
     bilibiliCookieStatus.value = result.status
     bilibiliCookieInput.value = cookie
     bilibiliCookieFeedbackTone.value = 'success'
-    bilibiliCookieFeedback.value = 'Cookie 已验证并加密保存'
+    bilibiliCookieFeedback.value = t('knowledge.docs.sections.media-settings-tab.cookie-verified-and-stored-securely')
   } catch (error) {
     bilibiliCookieFeedbackTone.value = 'error'
-    bilibiliCookieFeedback.value = error?.message || 'B 站 Cookie 验证失败'
+    bilibiliCookieFeedback.value = error?.message || t('knowledge.docs.sections.media-settings-tab.bilibili-cookie-verification-failed')
   } finally {
     bilibiliCookieBusy.value = false
   }
@@ -129,15 +130,15 @@ watch(() => props.visible, (vis) => {
                 class="text-[12px] font-semibold"
                 :class="isDark ? 'text-wt-main' : 'text-lt-main'"
               >
-                音视频解析偏好
+                {{ $t('knowledge.docs.sections.media-settings-tab.audio-video-processing-preferences') }}
               </div>
-              <span class="media-ready-pill">本地字幕闭环可用</span>
+              <span class="media-ready-pill">{{ $t('knowledge.docs.sections.media-settings-tab.local-subtitle-workflow-is-ready') }}</span>
             </div>
             <div
               class="text-[10.5px] leading-relaxed mt-1"
               :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
             >
-              自动读取媒体信息并优先使用已有字幕；无字幕媒体会按下方配置调用语音转文字。付费云端转录、远程下载和关键帧任务仍遵循确认策略。
+              {{ $t('knowledge.docs.sections.media-settings-tab.media-information-is-read-automatically-and-existing-s') }}
             </div>
           </div>
         </div>
@@ -145,7 +146,7 @@ watch(() => props.visible, (vis) => {
         <div class="settings-selector-grid">
           <div class="compact-select">
             <div class="compact-select__label" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              上传后解析
+              {{ $t('knowledge.docs.sections.media-settings-tab.process-after-upload') }}
             </div>
             <button
               type="button"
@@ -190,7 +191,7 @@ watch(() => props.visible, (vis) => {
 
           <div class="compact-select">
             <div class="compact-select__label" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              默认解析场景
+              {{ $t('knowledge.docs.sections.media-settings-tab.default-processing-scenario') }}
             </div>
             <button
               type="button"
@@ -235,7 +236,7 @@ watch(() => props.visible, (vis) => {
 
           <div class="compact-select">
             <div class="compact-select__label" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              字幕与转录语言
+              {{ $t('knowledge.docs.sections.media-settings-tab.subtitle-and-transcript-language') }}
             </div>
             <button
               type="button"
@@ -281,7 +282,7 @@ watch(() => props.visible, (vis) => {
 
           <div class="compact-select">
             <div class="compact-select__label" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              语音转文字服务
+              {{ $t('knowledge.docs.sections.media-settings-tab.speech-to-text-service') }}
             </div>
             <button
               type="button"
@@ -343,17 +344,17 @@ watch(() => props.visible, (vis) => {
           <div class="min-w-0 flex-1">
             <strong :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{
               speechProviderReady
-                ? `当前解析使用：${selectedMediaModel?.title || '自动选择'}`
-                : '尚未配置语音转文字服务'
+                ? t('knowledge.docs.sections.media-settings-tab.this-processing-uses-value', { value1: (selectedMediaModel?.title || t('knowledge.docs.sections.media-settings-tab.select-automatically')) })
+                : t('knowledge.docs.sections.media-settings-tab.no-speech-to-text-service-configured')
             }}</strong>
             <small :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{
               speechProviderReady
-                ? `${selectedMediaModel?.desc || '无字幕媒体将按所选服务继续转录。'}${model.mediaModelRef === 'auto' || !model.mediaModelRef ? ' 仅自动模式会使用默认服务商。' : ' 显式选择不会被默认服务商覆盖。'}`
-                : '已有字幕媒体仍可正常解析；无字幕媒体会保持部分可用。'
+                ? `${selectedMediaModel?.desc || t('knowledge.docs.sections.media-settings-tab.media-without-subtitles-will-be-transcribed-using-the')}${model.mediaModelRef === 'auto' || !model.mediaModelRef ? t('knowledge.docs.sections.media-settings-tab.the-default-provider-is-used-only-in-automatic-mode') : t('knowledge.docs.sections.media-settings-tab.an-explicit-selection-is-not-overridden-by-the-default')}`
+                : t('knowledge.docs.sections.media-settings-tab.media-with-subtitles-can-be-processed-normally-media-w')
             }}</small>
           </div>
           <button type="button" @click="emit('open-speech-settings')">
-            <i class="ri-settings-4-line" />配置语音模型
+            <i class="ri-settings-4-line" />{{ $t('knowledge.docs.sections.media-settings-tab.configure-speech-model') }}
           </button>
         </div>
 
@@ -364,9 +365,9 @@ watch(() => props.visible, (vis) => {
           >
             <span class="media-option-row__icon"><i class="ri-closed-captioning-line" /></span>
             <span class="media-option-row__copy"
-              ><strong :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">始终优先使用已有字幕</strong
+              ><strong :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.docs.sections.media-settings-tab.always-prefer-existing-subtitles') }}</strong
               ><small :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
-                >sidecar 字幕优先级最高，其次平台人工字幕、内嵌字幕和自动字幕。</small
+                >{{ $t('knowledge.docs.sections.media-settings-tab.sidecar-subtitles-take-priority-followed-by-platform-e') }}</small
               ></span
             >
             <button
@@ -384,9 +385,9 @@ watch(() => props.visible, (vis) => {
           >
             <span class="media-option-row__icon"><i class="ri-gallery-view-2" /></span>
             <span class="media-option-row__copy"
-              ><strong :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">视频关键帧</strong
+              ><strong :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.docs.sections.media-settings-tab.video-keyframes') }}</strong
               ><small :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
-                >限量抽帧并关联附近字幕；不会自动执行 OCR 或视觉摘要。</small
+                >{{ $t('knowledge.docs.sections.media-settings-tab.extract-a-limited-number-of-frames-with-nearby-subtitl') }}</small
               ></span
             >
             <div class="media-keyframe-control">
@@ -397,7 +398,7 @@ watch(() => props.visible, (vis) => {
                 max="60"
                 :disabled="!model.mediaExtractKeyframes"
               />
-              <span>帧</span>
+              <span>{{ $t('knowledge.docs.sections.media-settings-tab.frames') }}</span>
               <button
                 type="button"
                 class="media-switch"
@@ -418,10 +419,10 @@ watch(() => props.visible, (vis) => {
             <span class="bilibili-cookie__icon"><i class="ri-bilibili-line" /></span>
             <div class="min-w-0 flex-1">
               <div class="bilibili-cookie__title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-                B 站用户Cookie
+                {{ $t('knowledge.docs.sections.media-settings-tab.bilibili-user-cookie') }}
               </div>
               <div class="bilibili-cookie__desc" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                可选。有效 Cookie 会用于获取账号有权限的高清字幕、音轨和视频关键帧；未配置、失效或请求失败时自动使用匿名解析，不会中断任务。
+                {{ $t('knowledge.docs.sections.media-settings-tab.optional-a-valid-cookie-can-access-high-quality-subtit') }}
               </div>
             </div>
             <span
@@ -441,13 +442,13 @@ watch(() => props.visible, (vis) => {
                 autocomplete="off"
                 spellcheck="false"
                 :disabled="bilibiliCookieBusy"
-                :placeholder="bilibiliCookieStatus?.configured ? '输入新 Cookie 以替换当前配置' : '粘贴完整 Cookie（需包含 SESSDATA）'"
+                :placeholder="bilibiliCookieStatus?.configured ? t('knowledge.docs.sections.media-settings-tab.enter-a-new-cookie-to-replace-the-current-one') : t('knowledge.docs.sections.media-settings-tab.paste-the-full-cookie-must-include-sessdata')"
                 @keydown.enter.prevent="saveBilibiliCookie"
               />
               <button
                 type="button"
-                :title="bilibiliCookieVisible ? '隐藏 Cookie' : '显示 Cookie'"
-                :aria-label="bilibiliCookieVisible ? '隐藏 Cookie' : '显示 Cookie'"
+                :title="bilibiliCookieVisible ? t('knowledge.docs.sections.media-settings-tab.hide-cookie') : t('knowledge.docs.sections.media-settings-tab.show-cookie')"
+                :aria-label="bilibiliCookieVisible ? t('knowledge.docs.sections.media-settings-tab.hide-cookie') : t('knowledge.docs.sections.media-settings-tab.show-cookie')"
                 @click="bilibiliCookieVisible = !bilibiliCookieVisible"
               >
                 <i :class="bilibiliCookieVisible ? 'ri-eye-off-line' : 'ri-eye-line'" />
@@ -460,7 +461,7 @@ watch(() => props.visible, (vis) => {
               @click="saveBilibiliCookie"
             >
               <i :class="bilibiliCookieBusy ? 'ri-loader-4-line animate-spin' : 'ri-save-3-line'" />
-              保存并验证
+              {{ $t('knowledge.docs.sections.media-settings-tab.save-and-verify') }}
             </button>
           </div>
           <div
@@ -469,9 +470,7 @@ watch(() => props.visible, (vis) => {
           >
             <i class="ri-information-line text-[20px]" />
             <span>
-              <strong>使用须知：</strong>Cookie高频请求可能触发风控导致账号受限。
-              本工具仅供个人学习与技术研究。
-              使用者应自行遵守平台协议及版权法规，Reviva 不对账号异常、数据损失及侵权责任承担任何责任。
+              <strong>{{ $t('knowledge.docs.sections.media-settings-tab.important') }}</strong>{{ $t('knowledge.docs.sections.media-settings-tab.frequent-cookie-requests-may-trigger-account-restricti') }}
             </span>
           </div>
 

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
@@ -10,10 +11,11 @@ const props = defineProps({
   canShowOlder: Boolean,
   canShowNewer: Boolean,
   olderLoading: Boolean,
-  olderLabel: { type: String, default: '显示更早的问答' },
+  olderLabel: { type: String, default: '' },
 })
 
 const emit = defineEmits(['select', 'show-older', 'show-newer'])
+const { t } = useI18n()
 
 const rootRef = ref(null)
 const itemRefs = new Map()
@@ -26,14 +28,19 @@ const totalRoundCount = computed(() => props.totalRounds || props.items.length |
 
 const roundCountLabel = computed(() => {
   const total = totalRoundCount.value
-  return total > props.items.length ? `${props.items.length} / ${total} 轮` : `${total} 轮`
+  return total > props.items.length
+    ? t('workchat.navigation.rounds', { current: props.items.length, total })
+    : t('workchat.navigation.roundCount', { count: total })
 })
 
 const triggerLabel = computed(() => (
-  `${isExpanded.value ? '收起' : '展开'}对话目录，共 ${totalRoundCount.value} 轮问答`
+  t('workchat.navigation.directoryLabel', {
+    state: t(isExpanded.value ? 'workchat.navigation.collapse' : 'workchat.navigation.expand'),
+    count: totalRoundCount.value,
+  })
 ))
 
-const triggerTitle = computed(() => isExpanded.value ? '收起对话目录' : '展开对话目录')
+const triggerTitle = computed(() => t(isExpanded.value ? 'workchat.navigation.collapseDirectory' : 'workchat.navigation.expandDirectory'))
 const triggerIcon = computed(() => isExpanded.value ? 'ri-close-line' : 'ri-list-unordered')
 
 function setItemRef(el, id) {
@@ -97,19 +104,19 @@ onBeforeUnmount(() => {
       :title="triggerTitle"
       @click="toggleDirectory">
       <i :class="[triggerIcon, 'text-[18px]']" />
-      <span class="directory-trigger-label">目录</span>
+      <span class="directory-trigger-label">{{ $t('workchat.navigation.directory') }}</span>
       <span class="directory-trigger-count text-red" aria-hidden="true">{{ totalRoundCount }}</span>
     </button>
 
-    <nav :id="panelId" class="directory-panel" aria-label="对话目录">
+    <nav :id="panelId" class="directory-panel" :aria-label="$t('workchat.navigation.conversationDirectory')">
       <div class="directory-header">
         <div class="directory-title-wrap">
 <span class="directory-title-icon"><i class="ri-list-unordered" /></span>
-          <p class="directory-title">对话目录</p>
+          <p class="directory-title">{{ $t('workchat.navigation.conversationDirectory') }}</p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <span class="directory-count">{{ roundCountLabel }}</span>
-          <button type="button" class="directory-close" aria-label="收起对话目录" title="收起目录"
+          <button type="button" class="directory-close" :aria-label="$t('workchat.navigation.collapseDirectory')" :title="$t('workchat.navigation.collapse')"
             @click="closeDirectory">
             <i class="ri-close-line text-[16px]" />
           </button>
@@ -124,7 +131,7 @@ onBeforeUnmount(() => {
           :disabled="olderLoading"
           @click="emit('show-older')">
           <i :class="olderLoading ? 'ri-loader-4-line directory-spinner' : 'ri-arrow-up-s-line'" class="text-[14px]" />
-          <span>{{ olderLoading ? '正在加载更早对话…' : olderLabel }}</span>
+          <span>{{ olderLoading ? $t('workchat.navigation.loadingOlder') : (olderLabel || $t('workchat.navigation.olderQuestions')) }}</span>
         </button>
 
         <button
@@ -141,7 +148,7 @@ onBeforeUnmount(() => {
           <span class="directory-item-content">
             <span class="directory-item-meta">
               <i class="ri-user-3-line" />
-              <span>用户提问</span>
+              <span>{{ $t('workchat.navigation.userQuestion') }}</span>
             </span>
             <span class="directory-question">{{ item.question }}</span>
             <span v-if="item.summary" class="directory-summary" :class="{ 'is-streaming': item.summaryState === 'streaming' }">
@@ -159,13 +166,13 @@ onBeforeUnmount(() => {
           type="button"
           class="directory-more directory-more-bottom"
           @click="emit('show-newer')">
-          <span>显示更新的问答</span>
+          <span>{{ $t('workchat.navigation.newerQuestions') }}</span>
           <i class="ri-arrow-down-s-line text-[14px]" />
         </button>
       </div>
 
       <p v-if="activeItem" class="directory-live" aria-live="polite">
-        当前阅读：{{ activeItem.questionFull }}
+        {{ $t('workchat.navigation.reading', { label: activeItem.questionFull }) }}
       </p>
     </nav>
   </aside>

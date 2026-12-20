@@ -34,6 +34,7 @@ declare module 'vue' {
     MsMessageContainer: typeof import('./src/components/MsMessage/MsMessageContainer.vue')['default']
     MsModal: typeof import('./src/components/MsModal/MsModal.vue')['default']
     MsTreeItem: typeof import('./src/components/MsTreeItem/MsTreeItem.vue')['default']
+    NavigationBar: typeof import('./src/components/layout/NavigationBar.vue')['default']
     NButton: typeof import('naive-ui')['NButton']
     NDrawer: typeof import('naive-ui')['NDrawer']
     NDrawerContent: typeof import('naive-ui')['NDrawerContent']

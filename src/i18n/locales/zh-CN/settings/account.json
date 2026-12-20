@@ -1,0 +1,34 @@
+{
+  "profile": {
+    "center": "账号中心",
+    "knowledgeQuota": "知识库配额",
+    "documentsCapacity": "文档容量",
+    "monthlyTokens": "本月 Token",
+    "items": "/ {count} 个",
+    "registeredOn": "注册于 {date}"
+  },
+  "connection": {
+    "title": "云端连接",
+    "knowledgeService": "云端知识库服务",
+    "knowledgeDescription": "用于解析、向量化与检索",
+    "status": {
+      "connected": "已连接",
+      "degraded": "部分降级",
+      "offline": "服务不可用",
+      "error": "连接异常",
+      "connecting": "连接中...",
+      "disconnected": "未连接"
+    },
+    "check": "检查",
+    "searchAgent": "联网搜索代理",
+    "searchDescription": "为 Agent 提供网络搜索能力",
+    "available": "可用",
+    "requestFailed": "网络请求失败"
+  },
+  "actions": {
+    "title": "账号操作",
+    "changePassword": "修改密码",
+    "privacy": "隐私与数据",
+    "logout": "退出登录"
+  }
+}

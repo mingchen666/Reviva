@@ -1,0 +1,69 @@
+{
+  "types": {
+    "command": { "label": "Quick prompt", "shortLabel": "Prompts", "description": "Save a full prompt or task you use often" },
+    "context": { "label": "Context", "shortLabel": "Context", "description": "Add learning background, goals, or ongoing preferences" },
+    "format": { "label": "Response format", "shortLabel": "Format", "description": "Set the structure, tone, or style of a response" }
+  },
+  "placeholders": {
+    "command": "Enter a full prompt or task you use often.\nExample: Explain this concept with the Feynman technique. Start with the key idea, then give a real-world example.",
+    "context": "Add information that helps the Agent understand your learning background, goals, or preferences.\nExample: I'm preparing for an English exam. My level is intermediate, so use common words and explain unfamiliar terms.",
+    "format": "Set the structure, tone, or style you want for responses.\nExample: Use four parts: Key concepts, Examples, Common mistakes, and Practice questions.\nOr use a Markdown table with columns for Concept, Definition, Example, and Common mistakes."
+  },
+  "errors": {
+    "titleRequired": "Enter a name for this quick input",
+    "titleTooLong": "Names must be 20 characters or fewer",
+    "contentRequired": "Enter the content to insert",
+    "invalidType": "Choose a valid type",
+    "duplicate": "That name is already in use. Choose another one.",
+    "save": "Couldn't save. Try again in a moment.",
+    "reorder": "Couldn't save the new order"
+  },
+  "messages": {
+    "created": "Quick input created",
+    "updated": "Quick input updated",
+    "deleted": "Quick input deleted",
+    "deleteTitle": "Delete quick input?",
+    "deleteMessage": "Delete “{name}”? Content snapshots in existing messages won't be affected.",
+    "deleteConfirm": "Delete",
+    "cancel": "Cancel"
+  },
+  "page": {
+    "title": "Quick inputs",
+    "intro": "Type {trigger} in chat to search and insert saved content. It appears as a {trigger}name token and expands when sent. Retries and edited resends use the original content snapshot. Quick inputs are stored in the authorized workspace and are off by default.",
+    "typesIntro": "Quick prompts save full prompts or tasks. Context adds learning background, goals, and ongoing preferences. Response formats set the structure, tone, or style of an answer.",
+    "enable": "Enable quick inputs",
+    "disable": "Turn off quick inputs",
+    "search": "Search quick inputs",
+    "all": "All",
+    "enabledCount": "enabled",
+    "new": "New",
+    "noMatches": "No quick inputs match",
+    "empty": "No quick inputs yet",
+    "tryAnother": "Try another search or type",
+    "createHint": "Create one, then type {trigger} in chat to find it",
+    "disableItem": "Disable",
+    "enableItem": "Enable",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "edit": "Edit",
+    "delete": "Delete"
+  },
+  "modal": {
+    "editTitle": "Edit quick input",
+    "newTitle": "New quick input",
+    "name": "Name",
+    "namePlaceholder": "e.g. Polish a paper",
+    "type": "Type",
+    "description": "Description",
+    "optional": "Optional",
+    "descriptionPlaceholder": "Used in search and as a helpful note",
+    "content": "Content to insert",
+    "enabledAfterCreate": "Enable after creating",
+    "disabledHint": "Disabled items won't appear in {trigger} search results",
+    "disableItem": "Disable this quick input",
+    "enableItem": "Enable this quick input",
+    "cancel": "Cancel",
+    "saving": "Saving...",
+    "save": "Save"
+  }
+}

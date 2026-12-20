@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useTasksStore } from '@/stores/tasks'
@@ -9,6 +10,7 @@ const appStore = useAppStore()
 const tasksStore = useTasksStore()
 const outputsStore = useOutputsStore()
 const router = useRouter()
+const { t, locale } = useI18n()
 
 const ROUTE_STUDY = '/workchat'
 const ROUTE_SPACES = '/docs-manage'
@@ -35,7 +37,7 @@ const QQ_GROUP_ID = '1131466242'
 const shareToast = ref('idle')
 
 async function copyShareLink() {
-  const text = `Reviva —— 以 Agent 为核心的本地 AI 学习工作台：${WEBSITE_URL}`
+  const text = t('home.welcome.shareText', { url: WEBSITE_URL })
   try {
     await navigator.clipboard.writeText(text)
   } catch {
@@ -53,17 +55,20 @@ const prefersReducedMotion =
 
 function getGreeting() {
   const hour = new Date().getHours()
-  if (hour < 6) return '夜深了'
-  if (hour < 12) return '早上好'
-  if (hour < 14) return '中午好'
-  if (hour < 18) return '下午好'
-  return '晚上好'
+  if (hour < 6) return t('home.greeting.late')
+  if (hour < 12) return t('home.greeting.morning')
+  if (hour < 14) return t('home.greeting.noon')
+  if (hour < 18) return t('home.greeting.afternoon')
+  return t('home.greeting.evening')
 }
 
 const greeting = computed(getGreeting)
 
 const todayLabel = computed(() => {
   const d = new Date()
+  if (locale.value === 'en') {
+    return new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', weekday: 'short' }).format(d)
+  }
   const week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()]
   return `${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${week}`
 })
@@ -94,33 +99,34 @@ const vReveal = {
 }
 
 /* 工作路径：对齐 README Learning Loop，Agent 居中 */
-const workflowSteps = [
-  { icon: 'ri-folder-2-line', label: '导入', desc: '文档、音视频、网页，统一进来' },
-  { icon: 'ri-message-ai-3-line', label: 'Agent 对话', desc: '选择 Agent 与上下文，围绕资料提问' },
-  { icon: 'ri-quill-pen-ai-line', label: '生成成果', desc: '测验、闪卡、导图、PPT、研究报告等' },
-  { icon: 'ri-bookmark-3-line', label: '沉淀复用', desc: '存进笔记与 Wiki，持续学习' },
-]
+const workflowSteps = computed(() => [
+  'ri-folder-2-line', 'ri-message-ai-3-line', 'ri-quill-pen-ai-line', 'ri-bookmark-3-line',
+].map((icon, index) => ({
+  icon,
+  label: t('home.workflow.' + index + '.label'),
+  desc: t('home.workflow.' + index + '.description'),
+})))
 
 const recentTasks = computed(() =>
   tasks.value.slice(0, 3).map((task) => ({
     id: task.id,
-    name: task.name || '未命名任务',
+    name: task.name || t('home.tasks.unknownName'),
     type: task.type,
     status: task.status,
     time: formatTime(task.createdAt),
-    agent: task.agentId || (task.type === 'skill' ? 'Skill' : task.type === 'upload' ? '资料导入' : '未指定 Agent'),
+    agent: task.agentId || (task.type === 'skill' ? 'Skill' : task.type === 'upload' ? t('home.tasks.upload') : t('home.tasks.unspecifiedAgent')),
   })),
 )
 
 const recentOutputs = computed(() =>
   outputs.value.slice(0, 3).map((output) => ({
     id: output.id,
-    name: output.name || '未命名结果',
+    name: output.name || t('home.outputs.unknownName'),
     type: output.type,
     typeLabel: typeLabel(output.type),
-    format: output.format || '未标注格式',
+    format: output.format || t('home.outputs.unknownFormat'),
     time: formatTime(output.createdAt),
-    source: output.category === 'agent' ? 'Agent' : '学习台',
+    source: output.category === 'agent' ? t('home.outputs.agent') : t('home.outputs.workchat'),
   })),
 )
 
@@ -150,15 +156,15 @@ function typeTone(type) {
 
 function typeLabel(type) {
   const labels = {
-    summary: '摘要',
-    outline: '大纲',
-    flashcards: '闪卡',
-    quiz: '测验题',
-    quizzes: '测验题',
-    mindmap: '思维导图',
-    cram_sheet: '速记表',
+    summary: t('home.types.summary'),
+    outline: t('home.types.outline'),
+    flashcards: t('home.types.flashcards'),
+    quiz: t('home.types.quiz'),
+    quizzes: t('home.types.quiz'),
+    mindmap: t('home.types.mindmap'),
+    cram_sheet: t('home.types.cram_sheet'),
   }
-  return labels[type] || type || '其他结果'
+  return labels[type] || type || t('home.tasks.unknownType')
 }
 
 function statusTone(status) {
@@ -171,33 +177,33 @@ function statusTone(status) {
 
 function statusLabel(status) {
   const labels = {
-    running: '进行中',
-    processing: '进行中',
-    done: '已完成',
-    completed: '已完成',
-    failed: '失败',
-    pending: '等待中',
-    cancelled: '已取消',
+    running: t('home.statuses.running'),
+    processing: t('home.statuses.running'),
+    done: t('home.statuses.done'),
+    completed: t('home.statuses.done'),
+    failed: t('home.statuses.failed'),
+    pending: t('home.statuses.pending'),
+    cancelled: t('home.statuses.cancelled'),
   }
-  return labels[status] || '状态未知'
+  return labels[status] || t('home.tasks.statusUnknown')
 }
 
 function formatTime(value) {
-  if (!value) return '时间未知'
+  if (!value) return t('home.time.unknown')
   const timestamp = new Date(value).getTime()
-  if (!Number.isFinite(timestamp)) return '时间未知'
+  if (!Number.isFinite(timestamp)) return t('home.time.unknown')
 
   const diff = Math.max(0, Date.now() - timestamp)
   const minutes = Math.floor(diff / 60000)
-  if (minutes < 1) return '刚刚'
-  if (minutes < 60) return minutes + ' 分钟前'
+  if (minutes < 1) return t('home.time.justNow')
+  if (minutes < 60) return t('home.time.minutes', { count: minutes })
 
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return hours + ' 小时前'
+  if (hours < 24) return t('home.time.hours', { count: hours })
 
   const days = Math.floor(hours / 24)
-  if (days < 7) return days + ' 天前'
-  return new Date(timestamp).toLocaleDateString('zh-CN')
+  if (days < 7) return t('home.time.days', { count: days })
+  return new Date(timestamp).toLocaleDateString(locale.value)
 }
 </script>
 
@@ -210,25 +216,25 @@ function formatTime(value) {
             {{ greeting }}，<span class="welcome-date">{{ todayLabel }}</span>
           </p>
           <p class="welcome-note">
-            你的本地 Agent 学习工作空间。<button
+            {{ t('home.welcome.note') }}<button
               class="welcome-note__link"
               type="button"
-              :title="`遇到问题或想交流？加交流群（群号 ${QQ_GROUP_ID}）`"
-              @click="openExternal(QQ_GROUP_URL)">遇到问题可以加群交流<i class="ri-arrow-right-line" aria-hidden="true" /></button>
+              :title="t('home.welcome.communityTitle', { id: QQ_GROUP_ID })"
+              @click="openExternal(QQ_GROUP_URL)">{{ t('home.welcome.community') }}<i class="ri-arrow-right-line" aria-hidden="true" /></button>
           </p>
         </div>
         <div class="welcome-actions">
-          <button class="icon-action" type="button" title="在 GitHub 上点个 Star" @click="openExternal(GITHUB_URL)">
+          <button class="icon-action" type="button" :title="t('home.welcome.github')" @click="openExternal(GITHUB_URL)">
             <i class="ri-github-line text-20px" aria-hidden="true" />
           </button>
           <button
             class="icon-action"
             type="button"
-            :title="shareToast === 'copied' ? '已复制链接，去发给朋友吧' : '推荐给朋友'"
+            :title="shareToast === 'copied' ? t('home.welcome.copied') : t('home.welcome.recommend')"
             @click="copyShareLink">
             <i :class="shareToast === 'copied' ? 'ri-check-line text-20px' : 'ri-share-forward-line text-20px'" aria-hidden="true" />
           </button>
-          <button class="icon-action icon-action--heart" type="button" title="支持作者" @click="openExternal(SPONSOR_URL)">
+          <button class="icon-action icon-action--heart" type="button" :title="t('home.welcome.support')" @click="openExternal(SPONSOR_URL)">
             <i class="ri-heart-3-line text-20px" aria-hidden="true" />
           </button>
         </div>
@@ -236,29 +242,26 @@ function formatTime(value) {
 
       <section class="hero-section" aria-labelledby="dashboard-hero-title">
         <div class="hero-copy reveal" v-reveal>
-          <h1 id="dashboard-hero-title">Reviva——<em>以Agent为核心的AI学习工作台</em>。</h1>
-          <p>
-            Reviva 将资料库、Wiki 知识库、Agent、技能与创作工具放进同一个本地工作空间。不是又一个聊天框——Agent
-            理解你的资料、调用工具，把结果变成可复习、可复用的成果。
-          </p>
+          <h1 id="dashboard-hero-title">{{ t('home.hero.title') }}<em>{{ t('home.hero.subtitle') }}</em></h1>
+          <p>{{ t('home.hero.description') }}</p>
           <div class="hero-actions">
             <button class="hero-cta hero-cta--primary" type="button" @click="router.push(ROUTE_STUDY)">
               <i class="ri-message-ai-3-line" aria-hidden="true" />
-              打开学习台
+              {{ t('home.hero.openWorkchat') }}
             </button>
             <button class="hero-cta" type="button" @click="router.push(ROUTE_SPACES)">
               <i class="ri-upload-cloud-2-line" aria-hidden="true" />
-              导入资料
+              {{ t('home.hero.import') }}
             </button>
             <button class="hero-cta hero-cta--tutorial" type="button" @click="openExternal('https://www.reviva.cn/tutorial')">
               <i class="ri-graduation-cap-line" aria-hidden="true" />
-              新手教程
+              {{ t('home.hero.tutorial') }}
               <i class="ri-arrow-right-up-line hero-cta__ext" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <ol class="workflow-path reveal" v-reveal :style="{ '--reveal-delay': '140ms' }" aria-label="Reviva 学习路径">
+        <ol class="workflow-path reveal" v-reveal :style="{ '--reveal-delay': '140ms' }" :aria-label="t('home.workflowLabel')">
           <li v-for="(step, index) in workflowSteps" :key="step.label" class="workflow-step">
             <div class="workflow-marker">
               <span class="workflow-index">{{ String(index + 1).padStart(2, '0') }}</span>
@@ -275,8 +278,8 @@ function formatTime(value) {
       <section class="continuation-section" aria-labelledby="continuation-title">
         <div class="section-heading reveal" v-reveal>
           <div>
-            <h2 id="continuation-title">继续学习</h2>
-            <p>最近的任务与成果都在这里，随时接着上次的进度往下走。</p>
+            <h2 id="continuation-title">{{ t('home.continue.title') }}</h2>
+            <p>{{ t('home.continue.description') }}</p>
           </div>
         </div>
 
@@ -287,11 +290,11 @@ function formatTime(value) {
             aria-labelledby="recent-tasks-title">
             <header class="activity-header">
               <div>
-                <p class="activity-caption">任务</p>
-                <h3 id="recent-tasks-title">最近运行</h3>
+                <p class="activity-caption">{{ t('home.tasks.caption') }}</p>
+                <h3 id="recent-tasks-title">{{ t('home.tasks.title') }}</h3>
               </div>
               <button class="section-link" type="button" @click="router.push('/tasks')">
-                查看任务
+                {{ t('home.tasks.view') }}
                 <i class="ri-arrow-right-line" aria-hidden="true" />
               </button>
             </header>
@@ -304,7 +307,7 @@ function formatTime(value) {
                 role="button"
                 tabindex="0"
                 :style="{ '--row-delay': index * 70 + 'ms' }"
-                :aria-label="`查看任务：${task.name}`"
+                :aria-label="t('home.tasks.viewNamed', { name: task.name })"
                 @click="router.push('/tasks')"
                 @keyup.enter="router.push('/tasks')">
                 <div class="activity-icon" :class="typeTone(task.type)" aria-hidden="true">
@@ -327,8 +330,8 @@ function formatTime(value) {
 
             <div v-else class="empty-state">
               <i class="ri-chat-new-line" aria-hidden="true" />
-              <p>还没有任务记录。</p>
-              <span>打开学习台，选择一份资料和 Agent 开始对话，新的任务会出现在这里。</span>
+              <p>{{ t('home.tasks.emptyTitle') }}</p>
+              <span>{{ t('home.tasks.emptyDescription') }}</span>
             </div>
           </section>
 
@@ -339,11 +342,11 @@ function formatTime(value) {
             aria-labelledby="recent-outputs-title">
             <header class="activity-header">
               <div>
-                <p class="activity-caption">成果</p>
-                <h3 id="recent-outputs-title">最近生成</h3>
+                <p class="activity-caption">{{ t('home.outputs.caption') }}</p>
+                <h3 id="recent-outputs-title">{{ t('home.outputs.title') }}</h3>
               </div>
               <button class="section-link" type="button" @click="router.push('/outputs')">
-                查看输出
+                {{ t('home.outputs.view') }}
                 <i class="ri-arrow-right-line" aria-hidden="true" />
               </button>
             </header>
@@ -356,7 +359,7 @@ function formatTime(value) {
                 role="button"
                 tabindex="0"
                 :style="{ '--row-delay': index * 70 + 'ms' }"
-                :aria-label="`查看输出：${output.name}`"
+                :aria-label="t('home.outputs.viewNamed', { name: output.name })"
                 @click="router.push('/outputs')"
                 @keyup.enter="router.push('/outputs')">
                 <div class="activity-icon" :class="typeTone(output.type)" aria-hidden="true">
@@ -375,8 +378,8 @@ function formatTime(value) {
 
             <div v-else class="empty-state">
               <i class="ri-file-add-line" aria-hidden="true" />
-              <p>还没有学习成果。</p>
-              <span>测验、闪卡、思维导图、知识图谱、播客等成果会在生成后汇集到这里。</span>
+              <p>{{ t('home.outputs.emptyTitle') }}</p>
+              <span>{{ t('home.outputs.emptyDescription') }}</span>
             </div>
           </section>
         </div>
@@ -543,6 +546,11 @@ function formatTime(value) {
   white-space: nowrap;
   cursor: pointer;
   transition: opacity var(--home-duration) var(--home-ease-out);
+}
+
+:lang(en) .welcome-note__link {
+  white-space: normal;
+  text-align: left;
 }
 
 .welcome-note__link::before {
@@ -861,6 +869,12 @@ function formatTime(value) {
     color var(--home-duration) var(--home-ease-out),
     border-color var(--home-duration) var(--home-ease-out),
     opacity var(--home-duration) var(--home-ease-out);
+}
+
+:lang(en) .section-link {
+  white-space: normal;
+  text-align: right;
+  line-height: 1.35;
 }
 
 .section-link i {
@@ -1190,6 +1204,17 @@ function formatTime(value) {
 
   .workflow-copy {
     grid-template-columns: 4.25rem minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 65rem) {
+  :lang(en) .hero-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--home-space-8);
+  }
+
+  :lang(en) .activity-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

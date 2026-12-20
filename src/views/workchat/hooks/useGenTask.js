@@ -1,4 +1,5 @@
 import { parseModelRef } from '@/utils/modelRef'
+import { t } from '@/i18n'
 import { readableGenerationContexts } from '@/utils/generationContext'
 import { BASE_URL } from '@/apis/http'
 import { useMessage } from '@/components/MsMessage/useMessage'
@@ -139,26 +140,26 @@ async function handleGenTaskSubmit(payload) {
 
 
   if (!window.electronAPI?.genTasks?.create) {
-    msg.error('生成服务未就绪')
+    msg.error(t('workchat.generation.errors.serviceNotReady'))
     return
   }
 
   if (mode === 'cloud' && !userStore.token) {
-    msg.error('请先登录云端账号')
+    msg.error(t('workchat.generation.errors.loginRequired'))
     return
   }
 
   const providerInfo = resolveGenerationProviderInfo()
 
   if (mode === 'local' && !providerInfo) {
-    msg.error('请先在设置中配置可用的默认模型 Provider')
+    msg.error(t('workchat.generation.errors.defaultProviderRequired'))
     return
   }
 
   const ctxSnapshot = JSON.parse(JSON.stringify(currentCtxItems.value || []))
   const needsTopicOrSource = ['mindmap', 'graph', 'flashcard', 'quiz', 'chart', 'qa', 'glossary', 'cheatsheet', 'studycard'].includes(toolId)
   if (needsTopicOrSource && !String(payload.topic || '').trim() && !readableGenerationContexts(ctxSnapshot).length && !selectedWikiRefs.value.length) {
-    msg.warning('请填写主题，或选择具体文件、知识库或 Wiki')
+    msg.warning(t('workchat.generation.errors.topicOrSourcesRequired'))
     return
   }
 
@@ -186,13 +187,13 @@ async function handleGenTaskSubmit(payload) {
 
   const res = await window.electronAPI.genTasks.create(req)
   if (!res?.success) {
-    msg.error(res?.error || '任务创建失败')
+    msg.error(res?.error || t('workchat.generation.errors.taskCreateFailed'))
     return
   }
 
   // Notify right-panel to refresh task list
   window.dispatchEvent(new CustomEvent('reviva:gen-task-created', { detail: res.task }))
-  msg.success(`已开始生成${{ mindmap: '思维导图', graph: '知识图谱', flashcard: '闪卡', studycard: '知识卡片', quiz: '测验', chart: '图表', qa: 'Q&A 问答卡', glossary: '术语表', cheatsheet: '速查表', podcast: '播客', research: '深度研究', ppt: 'PPT', studyguide: '学习指南' }[toolId] || ''}`)
+  msg.success(t('workchat.generation.started', { name: t('workchat.generation.types.' + toolId) }))
 }
 
 async function handleResearchStart({ requirement, settings }) {
@@ -201,7 +202,7 @@ async function handleResearchStart({ requirement, settings }) {
   const fileNames = sourceItems.map(i => i.name || i.path).join('、')
   const mode = settings?.mode === 'cloud' ? 'cloud' : 'local'
   if (mode === 'local' && !sourceItems.length) {
-    msg.warning('请先选择要研究的文件、文件夹、知识库或 Wiki')
+    msg.warning(t('workchat.generation.errors.researchSourcesRequired'))
     return
   }
   await handleGenTaskSubmit({
@@ -228,7 +229,7 @@ async function handleStudyguideStart({ requirement, guideType, settings }) {
   const fileNames = sourceItems.map(i => i.name || i.path).join('、')
   const mode = settings?.mode === 'cloud' ? 'cloud' : 'local'
   if (mode === 'local' && !sourceItems.length) {
-    msg.warning('请先选择要学习的文件、文件夹、知识库或 Wiki')
+    msg.warning(t('workchat.generation.errors.guideSourcesRequired'))
     return
   }
   await handleGenTaskSubmit({
@@ -258,7 +259,7 @@ async function handlePptStart({ requirement, settings }) {
   const mode = settings?.mode === 'cloud' ? 'cloud' : 'local'
   const outputFormat = normalizePptOutputFormat(settings?.format)
   if (mode === 'local' && !sourceItems.length) {
-    msg.warning('请先选择要处理的文件、文件夹、知识库或 Wiki')
+    msg.warning(t('workchat.generation.errors.pptSourcesRequired'))
     return
   }
   await handleGenTaskSubmit({

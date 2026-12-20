@@ -18,6 +18,7 @@ import { PdfRepository } from './db/repositories/PdfRepository.js'
 import { WebImportRepository } from './db/repositories/WebImportRepository.js'
 import { QuickInputRepository } from './db/repositories/QuickInputRepository.js'
 import { LearningRunResultRepository } from './db/repositories/LearningRunResultRepository.js'
+import { LearningSpaceRepository } from './db/repositories/LearningSpaceRepository.js'
 import { WechatBotReminderRepository } from './db/repositories/WechatBotReminderRepository.js'
 import { WechatBotReminderLogRepository } from './db/repositories/WechatBotReminderLogRepository.js'
 import { MediaRepository } from './media/persistence/MediaRepository.js'
@@ -73,6 +74,7 @@ export class DatabaseService {
     this._webImportRepository = new WebImportRepository(this._context)
     this._quickInputRepository = new QuickInputRepository(this._context)
     this._learningRunResultRepository = new LearningRunResultRepository(this._context)
+    this._learningSpaceRepository = new LearningSpaceRepository(this._context)
     this._wechatBotReminderRepository = new WechatBotReminderRepository(this._context)
     this._wechatBotReminderLogRepository = new WechatBotReminderLogRepository(this._context)
     this._mediaRepository = new MediaRepository(this._context)
@@ -174,6 +176,7 @@ export class DatabaseService {
   }
 
   get learningRunResults() { return this._learningRunResultRepository }
+  get learningSpace() { return this._learningSpaceRepository }
 
   // ─── Spaces ───
 
@@ -218,6 +221,7 @@ export class DatabaseService {
   getMsg(id) { return this._conversationRepository.getMsg(id) }
   getPreviousUserMsg(convId, assistantMsgId) { return this._conversationRepository.getPreviousUserMsg(convId, assistantMsgId) }
   listMsgsPaginated(convId, limit = 30, offset = 0) { return this._conversationRepository.listMsgsPaginated(convId, limit, offset) }
+  listMsgsBefore(convId, options) { return this._conversationRepository.listMsgsBefore(convId, options) }
   countMsgs(convId) { return this._conversationRepository.countMsgs(convId) }
   createMsg(data) { return this._conversationRepository.createMsg(data) }
   deleteMsg(id) { return this._conversationRepository.deleteMsg(id) }

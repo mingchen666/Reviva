@@ -1,4 +1,5 @@
 import { normalizeFilePath } from '@/utils/fileUrl'
+import { t } from '@/i18n'
 
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'svg'])
 
@@ -58,7 +59,7 @@ function readAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(reader.error || new Error('文件读取失败'))
+    reader.onerror = () => reject(reader.error || new Error(t('workchat.extras.markdown.attachmentReadFailed')))
     reader.readAsDataURL(file)
   })
 }

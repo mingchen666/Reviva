@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
@@ -10,10 +11,11 @@ const props = defineProps({
   canShowOlder: Boolean,
   canShowNewer: Boolean,
   olderLoading: Boolean,
-  olderLabel: { type: String, default: '显示更早的问答' },
+  olderLabel: { type: String, default: '' },
 })
 
 const emit = defineEmits(['select', 'show-older', 'show-newer'])
+const { t } = useI18n()
 
 const totalRoundCount = computed(() => props.totalRounds || props.items.length || (props.hasRounds ? 1 : 0))
 
@@ -52,19 +54,19 @@ function visualStyleFor(item) {
 
 function summaryLabel(item) {
   if (item.summary) return item.summary
-  if (item.summaryState === 'streaming') return '正在生成回复…'
-  if (item.summaryState === 'error') return '该轮回复未完成'
-  if (item.summaryState === 'cancelled') return '该轮回复已取消'
-  return '尚未生成回复摘要'
+  if (item.summaryState === 'streaming') return t('workchat.navigation.generating')
+  if (item.summaryState === 'error') return t('workchat.navigation.unfinished')
+  if (item.summaryState === 'cancelled') return t('workchat.navigation.cancelled')
+  return t('workchat.navigation.noSummary')
 }
 
 function roundLabel(item) {
   const index = Number.isFinite(item.directoryIndex) ? item.directoryIndex + 1 : item.localIndex + 1
-  return `第 ${index} 轮，共 ${totalRoundCount.value} 轮`
+  return t('workchat.navigation.round', { current: index, total: totalRoundCount.value })
 }
 
 function itemAriaLabel(item) {
-  return `${roundLabel(item)}。用户提问：${item.questionFull || item.question}。${summaryLabel(item)}`
+  return [roundLabel(item), t('workchat.navigation.userQuestion'), item.questionFull || item.question, summaryLabel(item)].join(' · ')
 }
 </script>
 
@@ -73,20 +75,20 @@ function itemAriaLabel(item) {
     v-if="hasRounds || items.length"
     class="chat-minimap-nav"
     :class="{ 'is-dark': isDark }"
-    aria-label="对话缩略导航">
+    :aria-label="$t('workchat.navigation.minimap')">
     <button
       v-if="canShowOlder"
       type="button"
       class="minimap-page minimap-page-up"
       :disabled="olderLoading"
-      :title="olderLoading ? '正在加载更早对话…' : olderLabel"
-      :aria-label="olderLoading ? '正在加载更早对话' : olderLabel"
+      :title="olderLoading ? $t('workchat.navigation.loadingOlder') : (olderLabel || $t('workchat.navigation.olderQuestions'))"
+      :aria-label="olderLoading ? $t('workchat.navigation.loading') : (olderLabel || $t('workchat.navigation.olderQuestions'))"
       @click="emit('show-older')">
       <i :class="olderLoading ? 'ri-loader-4-line minimap-spinner' : 'ri-arrow-up-s-line'" />
     </button>
     <span v-else class="minimap-page-placeholder" aria-hidden="true" />
 
-    <nav class="minimap-track" aria-label="对话轮次">
+    <nav class="minimap-track" :aria-label="$t('workchat.navigation.roundsTitle')">
       <button
         v-for="item in renderedItems"
         :key="item.userMessageId"
@@ -129,8 +131,8 @@ function itemAriaLabel(item) {
       v-if="canShowNewer"
       type="button"
       class="minimap-page minimap-page-down"
-      title="显示更新的问答"
-      aria-label="显示更新的问答"
+      :title="$t('workchat.navigation.newerQuestions')"
+      :aria-label="$t('workchat.navigation.newerQuestions')"
       @click="emit('show-newer')">
       <i class="ri-arrow-down-s-line" />
     </button>

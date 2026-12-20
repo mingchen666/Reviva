@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -28,7 +29,7 @@ async function ensureLoaded() {
     if (!space.value) await spacesStore.loadSystemKbList()
     await spacesStore.loadDocs(spaceId.value)
   } catch (e) {
-    msg.error(e?.detail || '加载失败')
+    msg.error(e?.detail || t('knowledge.spaces.detail.could-not-load'))
   }
 }
 
@@ -38,22 +39,22 @@ async function refresh() {
       isSystemSpace.value ? spacesStore.refreshSystemKbList() : spacesStore.refreshKbList(),
       spacesStore.refreshDocs(spaceId.value),
     ])
-    msg.success('已刷新')
+    msg.success(t('knowledge.spaces.detail.refreshed'))
   } catch (e) {
-    msg.error(e?.detail || '刷新失败')
+    msg.error(e?.detail || t('knowledge.spaces.detail.could-not-refresh'))
   }
 }
 
 async function deleteDoc(docId) {
   if (isSystemSpace.value) {
-    msg.warning('系统知识库文档不可删除')
+    msg.warning(t('knowledge.spaces.detail.documents-in-system-knowledge-bases-cannot-be-deleted'))
     return
   }
   try {
     await spacesStore.deleteDoc(spaceId.value, docId)
-    msg.success('文档已删除')
+    msg.success(t('knowledge.spaces.detail.document-deleted'))
   } catch (e) {
-    msg.error(e?.detail || '删除失败')
+    msg.error(e?.detail || t('knowledge.spaces.detail.could-not-delete'))
   }
 }
 
@@ -70,15 +71,15 @@ watch(spaceId, ensureLoaded)
         :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
         <i class="ri-lock-line text-[28px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
       </div>
-      <h2 class="text-[16px] font-bold mb-2" :class="isDark ? 'text-wt-main' : 'text-lt-main'">请先登录</h2>
-      <p class="text-[12px] mb-5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">登录后可查看知识库详情</p>
+      <h2 class="text-[16px] font-bold mb-2" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.spaces.detail.please-sign-in-first') }}</h2>
+      <p class="text-[12px] mb-5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.spaces.detail.sign-in-to-view-knowledge-base-details') }}</p>
       <div class="flex gap-3 justify-center">
         <button
           @click="router.push('/login')"
           class="px-5 py-2.5 rounded-xl text-[13px] font-medium transition-colors"
           :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'">
           <i class="ri-login-box-line text-[12px] mr-1" />
-          登录
+          {{ $t('knowledge.spaces.detail.sign-in') }}
         </button>
       </div>
     </div>
@@ -105,7 +106,7 @@ watch(spaceId, ensureLoaded)
         <div>
           <h1 class="text-[18px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ space.name }}</h1>
           <span class="text-[11px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-            {{ space.docCount }} 篇文档 · {{ space.description || '暂无描述' }}
+            {{ space.docCount }} {{ $t('knowledge.spaces.detail.documents') }} {{ space.description || t('knowledge.spaces.detail.no-description') }}
           </span>
           <span
             v-if="isSystemSpace"
@@ -115,7 +116,7 @@ watch(spaceId, ensureLoaded)
                 ? 'text-brand-300 bg-brand-400/8 border-brand-400/20'
                 : 'text-brand-600 bg-brand-50 border-brand-100'
             ">
-            系统内置
+            {{ $t('knowledge.spaces.detail.built-in') }}
           </span>
         </div>
       </div>
@@ -129,7 +130,7 @@ watch(spaceId, ensureLoaded)
           "
           @click="refresh">
           <i class="ri-refresh-line text-[11px]" :class="loading ? 'animate-spin' : ''" />
-          刷新
+          {{ $t('knowledge.spaces.detail.refresh') }}
         </button>
         <button
           class="px-3 py-1.5 rounded-lg text-[12px] font-medium"
@@ -140,7 +141,7 @@ watch(spaceId, ensureLoaded)
           "
           @click="router.push('/workchat')">
           <i class="ri-chat-smile-2-line text-[11px] mr-1" />
-          学习台
+          {{ $t('knowledge.spaces.detail.workchat') }}
         </button>
       </div>
     </div>
@@ -153,11 +154,11 @@ watch(spaceId, ensureLoaded)
       <div
         class="grid grid-cols-[1fr_100px_100px_120px_80px] gap-4 px-4 py-2.5 text-[11px] font-semibold"
         :class="isDark ? 'bg-d3/50 text-wt-aux' : 'bg-l3 text-lt-aux'">
-        <span>文件名</span>
-        <span>类型</span>
-        <span>大小</span>
-        <span>状态</span>
-        <span>操作</span>
+        <span>{{ $t('knowledge.spaces.detail.file-name') }}</span>
+        <span>{{ $t('knowledge.spaces.detail.type') }}</span>
+        <span>{{ $t('knowledge.spaces.detail.size') }}</span>
+        <span>{{ $t('knowledge.spaces.detail.status') }}</span>
+        <span>{{ $t('knowledge.spaces.detail.actions') }}</span>
       </div>
       <!-- Rows -->
       <div :class="isDark ? 'divide-d4' : 'divide-bdrF'" class="divide-y">
@@ -186,7 +187,7 @@ watch(spaceId, ensureLoaded)
               class="text-[11px]"
               :class="isDark ? 'text-wt-dim hover:text-red-400' : 'text-lt-aux hover:text-red-400'"
               @click="deleteDoc(doc.id)">
-              删除
+              {{ $t('knowledge.spaces.detail.delete') }}
             </button>
           </div>
         </div>
@@ -194,13 +195,13 @@ watch(spaceId, ensureLoaded)
           v-if="docs.length === 0"
           class="px-4 py-8 text-center text-[12px]"
           :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          暂无文档，回到列表页点击"导入"添加资料
+          {{ $t('knowledge.spaces.detail.no-documents-yet-return-to-the-list-and-select-import') }}
         </div>
       </div>
     </div>
   </div>
   <div v-else class="max-w-6xl mx-auto px-6 py-5 text-center">
-    <p class="text-[14px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">知识库不存在或未加载</p>
-    <button class="mt-3 text-brand-400 text-[12px]" @click="router.push('/spaces')">返回知识库列表</button>
+    <p class="text-[14px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.spaces.detail.knowledge-base-not-found-or-not-loaded') }}</p>
+    <button class="mt-3 text-brand-400 text-[12px]" @click="router.push('/spaces')">{{ $t('knowledge.spaces.detail.back-to-knowledge-bases') }}</button>
   </div>
 </template>

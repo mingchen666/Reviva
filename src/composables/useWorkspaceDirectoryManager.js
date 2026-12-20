@@ -1,6 +1,19 @@
 import { computed, onMounted, ref } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
+import { t } from '@/i18n'
+
+function failure(key, cause) {
+  return { ok: false, key, error: cause?.error || cause?.message, errorCode: cause?.errorCode, errorParams: cause?.errorParams }
+}
+
+function dialog(action, params) {
+  return {
+    title: t(`settings.directory.${action}.title`),
+    message: t(`settings.directory.${action}.message`, params),
+    confirmText: t(`settings.directory.${action}.confirm`),
+  }
+}
 
 export function useWorkspaceDirectoryManager() {
   const settingsStore = useSettingsStore()
@@ -28,10 +41,6 @@ export function useWorkspaceDirectoryManager() {
   const cleaningMigration = ref(false)
   const canCleanupFailedMigration = computed(() => !!pendingNewPath.value && migrateResult.value?.ok === false)
 
-  function basename(filePath) {
-    return String(filePath || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '新授权根目录'
-  }
-
   async function relaunchApp() {
     restarting.value = true
     try {
@@ -39,7 +48,7 @@ export function useWorkspaceDirectoryManager() {
       if (result?.error) throw new Error(result.error)
     } catch (error) {
       restarting.value = false
-      verifyResult.value = { ok: false, message: error.message || '应用重启失败' }
+      verifyResult.value = failure('restartFailed', error)
     }
   }
 
@@ -63,73 +72,69 @@ export function useWorkspaceDirectoryManager() {
     showChangeModeModal.value = true
   }
 
-  async function chooseDirectory(title) {
-    const result = await window.electronAPI?.workspace?.selectDirectory({ title })
-    if (!result || result.canceled) return ''
-    if (result.error) verifyResult.value = { ok: false, message: result.error }
-    return result.path || ''
+  async function chooseDirectory(action) {
+    try {
+      const result = await window.electronAPI?.workspace?.selectDirectory({ title: t(`native.workspace.${action}`) })
+      if (!result || result.canceled) return ''
+      if (result.error) verifyResult.value = failure('selectFailed', result)
+      return result.path || ''
+    } catch (error) {
+      verifyResult.value = failure('selectFailed', error)
+      return ''
+    }
   }
 
   async function createIndependentWorkspace() {
     showChangeModeModal.value = false
-    const rootPath = await chooseDirectory('选择新的授权根目录（工作空间）')
+    const rootPath = await chooseDirectory('create')
     if (!rootPath) return
-    const name = await messageBox.prompt({
-      title: '新建独立授权根目录',
-      message: '该目录将拥有独立的模型配置、Agent、对话、文档和笔记。请选择一个空目录。',
-      inputValue: basename(rootPath),
-      inputPlaceholder: '工作空间名称',
-      confirmText: '确认新建',
-      cancelText: '取消',
-    })
+    const name = await messageBox.prompt(() => ({
+      ...dialog('create', { path: rootPath }),
+      defaultValue: rootPath.replace(/[\\/]+$/, '').split(/[\\/]/).pop(),
+      placeholder: t('settings.directory.create.name'),
+    }))
     if (!name?.trim()) return
     try {
       const hadActiveWorkspace = !!activeWorkspace.value
       const result = await settingsStore.createWorkspace({ rootPath, name: name.trim() })
       if (!result?.success) {
-        verifyResult.value = { ok: false, message: result?.error || '新建授权根目录失败' }
+        verifyResult.value = failure('createFailed', result)
         return
       }
-      verifyResult.value = { ok: true, message: `已添加独立授权根目录：${rootPath}` }
+      verifyResult.value = { ok: true, key: 'created', params: { path: rootPath } }
       showRestartConfirmation({ required: !hadActiveWorkspace })
     } catch (error) {
-      verifyResult.value = { ok: false, message: error.message || '新建授权根目录失败' }
+      verifyResult.value = failure('createFailed', error)
     }
   }
 
   async function openExistingWorkspace() {
     showChangeModeModal.value = false
-    const rootPath = await chooseDirectory('选择已有授权根目录（工作空间）')
+    const rootPath = await chooseDirectory('open')
     if (!rootPath) return
-    const confirmed = await messageBox.confirm({
-      title: '打开已有授权根目录',
-      message: `验证并添加以下授权根目录：\n${rootPath}`,
-      confirmText: '验证并添加',
-      cancelText: '取消',
-      icon: 'ri-folder-open-line',
-    })
+    const confirmed = await messageBox.confirm(() => dialog('open', { path: rootPath }))
     if (!confirmed) return
     try {
       const hadActiveWorkspace = !!activeWorkspace.value
       const result = await settingsStore.openWorkspace({ rootPath })
       if (!result?.success) {
-        verifyResult.value = { ok: false, message: result?.error || '打开授权根目录失败' }
+        verifyResult.value = failure('openFailed', result)
         return
       }
-      verifyResult.value = { ok: true, message: result.pendingRestart ? '授权根目录已添加，重启后切换' : '当前已是该授权根目录' }
+      verifyResult.value = { ok: true, key: result.pendingRestart ? 'opened' : 'alreadyActive' }
       if (result.pendingRestart) showRestartConfirmation({ required: !hadActiveWorkspace })
     } catch (error) {
-      verifyResult.value = { ok: false, message: error.message || '打开授权根目录失败' }
+      verifyResult.value = failure('openFailed', error)
     }
   }
 
   async function prepareMigration() {
     showChangeModeModal.value = false
     if (!activeWorkspace.value) return
-    const rootPath = await chooseDirectory('选择完整迁移目标目录')
+    const rootPath = await chooseDirectory('migrate')
     if (!rootPath) return
     pendingNewPath.value = rootPath
-    pendingWorkspaceName.value = `${activeWorkspace.value.name} 副本`
+    pendingWorkspaceName.value = t('settings.directory.migrate.copyName', { name: activeWorkspace.value.name })
     migrateResult.value = null
     showMigrateModal.value = true
   }
@@ -142,13 +147,15 @@ export function useWorkspaceDirectoryManager() {
         targetRoot: pendingNewPath.value,
         name: pendingWorkspaceName.value,
       })
-      if (!result?.success) throw new Error(result?.error || '完整迁移失败')
-      migrateResult.value = { ok: true, message: '授权根目录已完整迁移，新旧目录彼此独立' }
-      verifyResult.value = { ok: true, message: `已完整迁移至 ${pendingNewPath.value}` }
+      if (!result?.success) {
+        migrateResult.value = failure('migrateFailed', result)
+        return
+      }
+      verifyResult.value = { ok: true, key: 'migrated', params: { path: pendingNewPath.value } }
       showMigrateModal.value = false
       showRestartConfirmation()
     } catch (error) {
-      migrateResult.value = { ok: false, message: error.message }
+      migrateResult.value = failure('migrateFailed', error)
     } finally {
       migrating.value = false
     }
@@ -156,23 +163,22 @@ export function useWorkspaceDirectoryManager() {
 
   async function cleanupFailedMigration() {
     if (!canCleanupFailedMigration.value || cleaningMigration.value) return
-    const confirmed = await messageBox.confirm({
-      title: '清理未完成迁移',
-      message: `将删除本次失败迁移在目标目录中创建的 docs、notes、wikis、agents、skills 和 .reviva 数据：\n${pendingNewPath.value}`,
-      confirmText: '确认清理',
-      cancelText: '取消',
-      danger: true,
-      icon: 'ri-delete-bin-line',
-    })
+    const confirmed = await messageBox.confirm(() => ({
+      ...dialog('cleanup', { path: pendingNewPath.value }),
+      variant: 'danger',
+    }))
     if (!confirmed) return
     cleaningMigration.value = true
     try {
       const result = await settingsStore.cleanupFailedWorkspaceMigration(pendingNewPath.value)
-      if (!result?.success) throw new Error(result?.error || '清理失败')
-      migrateResult.value = null
-      verifyResult.value = { ok: true, message: '失败迁移产生的目录已清理，可以重新迁移' }
+      if (!result?.success) {
+        migrateResult.value = failure('cleanupFailed', result)
+        return
+      }
+      migrateResult.value = { ok: true, key: 'cleaned' }
+      verifyResult.value = migrateResult.value
     } catch (error) {
-      migrateResult.value = { ok: false, message: error.message }
+      migrateResult.value = failure('cleanupFailed', error)
     } finally {
       cleaningMigration.value = false
     }
@@ -186,23 +192,17 @@ export function useWorkspaceDirectoryManager() {
   }
 
   async function switchWorkspace(workspace) {
-    const confirmed = await messageBox.confirm({
-      title: '切换授权根目录',
-      message: `确定切换到“${workspace.name}”吗？当前任务仍使用现目录，重启应用后正式生效。`,
-      confirmText: '确认切换',
-      cancelText: '取消',
-      icon: 'ri-arrow-left-right-line',
-    })
+    const confirmed = await messageBox.confirm(() => dialog('switch', { name: workspace.name, path: workspace.rootPath }))
     if (!confirmed) return
     try {
       const result = await settingsStore.switchWorkspace(workspace.id)
       if (!result?.success) {
-        verifyResult.value = { ok: false, message: result?.error || '切换失败' }
+        verifyResult.value = failure('switchFailed', result)
         return
       }
       showRestartConfirmation()
     } catch (error) {
-      verifyResult.value = { ok: false, message: error.message || '切换失败' }
+      verifyResult.value = failure('switchFailed', error)
     }
   }
 
@@ -213,10 +213,12 @@ export function useWorkspaceDirectoryManager() {
         requiresImmediateRestart.value = false
         showRestartPrompt.value = false
         showRestartModal.value = false
-        verifyResult.value = { ok: true, message: '已取消待切换授权根目录' }
+        verifyResult.value = { ok: true, key: 'canceled' }
+      } else {
+        verifyResult.value = failure('cancelFailed', result)
       }
     } catch (error) {
-      verifyResult.value = { ok: false, message: error.message || '取消切换失败' }
+      verifyResult.value = failure('cancelFailed', error)
     }
   }
 
@@ -224,13 +226,17 @@ export function useWorkspaceDirectoryManager() {
     verifying.value = true
     verifyResult.value = null
     try {
-      await settingsStore.loadWorkspaceState()
-      const current = settingsStore.workspaceState.activeWorkspace
+      const state = await settingsStore.loadWorkspaceState()
+      if (state?.error) {
+        verifyResult.value = failure('verifyFailed', state)
+        return
+      }
+      const current = state?.activeWorkspace
       verifyResult.value = current?.available === false
-        ? { ok: false, message: current.error || '授权根目录验证失败' }
-        : { ok: !!current, message: current ? '授权根目录验证通过' : '尚未配置授权根目录' }
+        ? failure('verifyFailed', current)
+        : { ok: !!current, key: current ? 'verified' : 'empty' }
     } catch (error) {
-      verifyResult.value = { ok: false, message: error.message }
+      verifyResult.value = failure('verifyFailed', error)
     } finally {
       verifying.value = false
     }
@@ -238,12 +244,15 @@ export function useWorkspaceDirectoryManager() {
 
   onMounted(async () => {
     try {
-      await settingsStore.loadWorkspaceState()
-      const state = settingsStore.workspaceState
+      const state = await settingsStore.loadWorkspaceState()
+      if (state?.error) {
+        verifyResult.value = failure('loadFailed', state)
+        return
+      }
       showRestartPrompt.value = !!state.pendingWorkspace
       requiresImmediateRestart.value = !!state.pendingWorkspace && !state.activeWorkspace
     } catch (error) {
-      verifyResult.value = { ok: false, message: error.message || '加载授权根目录状态失败' }
+      verifyResult.value = failure('loadFailed', error)
     }
   })
 

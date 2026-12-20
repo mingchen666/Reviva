@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AgentStepCard from './AgentStepCard.vue'
 
 const props = defineProps({
@@ -9,9 +10,10 @@ const props = defineProps({
 })
 
 const expanded = ref(true)
+const { t } = useI18n()
 
 const stepCount = computed(() => props.steps.length)
-const collapsedLabel = computed(() => `${stepCount} 步执行`)
+const collapsedLabel = computed(() => t('workchat.agent.execution', { count: stepCount.value }))
 const hasSteps = computed(() => stepCount > 0)
 
 // Auto-collapse when streaming ends and steps exist
@@ -29,10 +31,10 @@ defineExpose({ onStreamEnd })
       class="flex items-center gap-2 text-[11px] font-medium transition-colors w-full"
       :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'">
       <i :class="expanded ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" class="text-[11px]" />
-      <span>{{ expanded ? '执行步骤' : collapsedLabel }}</span>
+      <span>{{ expanded ? $t('workchat.agent.steps') : collapsedLabel }}</span>
       <span v-if="isStreaming" class="text-[10px] px-1.5 py-0.5 rounded"
         :class="isDark ? 'bg-agent-400/8 text-agent-400' : 'bg-agent-50 text-agent-500'">
-        运行中
+        {{ $t('workchat.agent.running') }}
       </span>
     </button>
     <!-- Steps list -->

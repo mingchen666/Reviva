@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, defineAsyncComponent } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useAgentsStore } from '@/stores/agents'
 import { useMessage } from '@/components/MsMessage/useMessage'
@@ -7,19 +8,21 @@ import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
 import LeftPanel from '@/components/layout/LeftPanel.vue'
 import MainContent from '@/components/layout/MainContent.vue'
 import AgentList from './sections/AgentList.vue'
-import SubAgentList from './sections/SubAgentList.vue'
 import EmptyState from './sections/EmptyState.vue'
-import AgentDetail from './sections/AgentDetail.vue'
-import AgentEdit from './sections/AgentEdit.vue'
-import SubAgentDetail from './sections/SubAgentDetail.vue'
-import SubAgentEdit from './sections/SubAgentEdit.vue'
-import HealthCheckPanel from './sections/HealthCheckPanel.vue'
+
+const SubAgentList = defineAsyncComponent(() => import('./sections/SubAgentList.vue'))
+const AgentDetail = defineAsyncComponent(() => import('./sections/AgentDetail.vue'))
+const AgentEdit = defineAsyncComponent(() => import('./sections/AgentEdit.vue'))
+const SubAgentDetail = defineAsyncComponent(() => import('./sections/SubAgentDetail.vue'))
+const SubAgentEdit = defineAsyncComponent(() => import('./sections/SubAgentEdit.vue'))
+const HealthCheckPanel = defineAsyncComponent(() => import('./sections/HealthCheckPanel.vue'))
 
 const appStore = useAppStore()
 const agentsStore = useAgentsStore()
 const isDark = computed(() => appStore.isDark)
 const msg = useMessage()
 const mbox = useMessageBox()
+const { t } = useI18n()
 
 const subNav = ref('agents')
 const selectedAgent = ref(null)
@@ -33,10 +36,10 @@ const filterCategory = ref('all')
 const checkSelectedIds = ref([])
 const showHealthResults = ref(false)
 
-const sectionNavItems = [
-  { key: 'agents', label: '智能体', icon: 'ri-sparkling-2-line', activeColor: 'agent' },
-  { key: 'subagents', label: 'SubAgents', icon: 'ri-team-line', activeColor: 'amber' },
-]
+const sectionNavItems = computed(() => [
+  { key: 'agents', label: t('capabilities.agents.nav.agents'), icon: 'ri-sparkling-2-line', activeColor: 'agent' },
+  { key: 'subagents', label: t('capabilities.agents.nav.subAgents'), icon: 'ri-team-line', activeColor: 'amber' },
+])
 
 function setSection(s) {
   subNav.value = s
@@ -104,16 +107,16 @@ async function saveEdit() {
     if (isCreate) {
       const result = await agentsStore.addAgent(plain)
       selectedAgent.value = agentsStore.agents.find((a) => a.id === result.id)
-      msg.success('智能体创建成功')
+      msg.success(t('capabilities.agents.messages.created'))
     } else {
       await agentsStore.updateAgent(plain.id, plain)
       selectedAgent.value = agentsStore.agents.find((a) => a.id === plain.id)
-      msg.success('智能体更新成功')
+      msg.success(t('capabilities.agents.messages.updated'))
     }
     showAgentModal.value = false
     modalAgent.value = null
   } catch (e) {
-    msg.error('操作失败：' + e.message)
+    msg.error(t('capabilities.agents.messages.operationFailed', { error: e.message }))
   }
 }
 
@@ -166,18 +169,18 @@ async function duplicateAgent(a) {
   const plain = JSON.parse(JSON.stringify(a))
   const result = await agentsStore.duplicateAgent(plain)
   selectedAgent.value = agentsStore.agents.find((ag) => ag.id === result.id)
-  msg.success('智能体已复制')
+  msg.success(t('capabilities.agents.messages.duplicated'))
 }
 
 async function deleteAgent(a) {
   if (a.builtin) return
   const confirmed = await mbox.confirm({
-    title: '确认删除',
-    subtitle: '此操作不可撤销',
-    message: '删除「' + a.name + '」？其所有配置将永久移除。',
+    title: t('capabilities.agents.messages.deleteTitle'),
+    subtitle: t('capabilities.agents.messages.irreversible'),
+    message: t('capabilities.agents.messages.deleteAgent', { name: a.name }),
     variant: 'danger',
-    confirmText: '确认删除',
-    cancelText: '取消',
+    confirmText: t('capabilities.agents.messages.deleteConfirm'),
+    cancelText: t('capabilities.agents.messages.cancel'),
   })
   if (!confirmed) return
   await agentsStore.removeAgent(a.id)
@@ -190,7 +193,7 @@ async function deleteAgent(a) {
     modalAgent.value = null
   }
   agentsStore.clearHealthCheck(a.id)
-  msg.success('智能体已删除')
+  msg.success(t('capabilities.agents.messages.deleted'))
 }
 
 function navActiveClass(key) {
@@ -257,33 +260,33 @@ async function saveSubEdit() {
     if (isCreate) {
       const result = await agentsStore.addSubAgent(plain)
       selectedSub.value = agentsStore.subAgentList.find((s) => s.id === result.id)
-      msg.success('SubAgent 创建成功')
+      msg.success(t('capabilities.agents.messages.subCreated'))
     } else {
       await agentsStore.updateSubAgent(plain.id, plain)
       selectedSub.value = agentsStore.subAgentList.find((s) => s.id === plain.id)
-      msg.success('SubAgent 更新成功')
+      msg.success(t('capabilities.agents.messages.subUpdated'))
     }
     showSubModal.value = false
     modalSub.value = null
   } catch (e) {
-    msg.error('操作失败：' + e.message)
+    msg.error(t('capabilities.agents.messages.operationFailed', { error: e.message }))
   }
 }
 
 async function deleteSub(sub) {
   if (sub.builtin) return
   const confirmed = await mbox.confirm({
-    title: '确认删除',
-    subtitle: '此操作不可撤销',
-    message: '删除「' + sub.name + '」？其所有配置将永久移除。',
+    title: t('capabilities.agents.messages.deleteTitle'),
+    subtitle: t('capabilities.agents.messages.irreversible'),
+    message: t('capabilities.agents.messages.deleteAgent', { name: sub.name }),
     variant: 'danger',
-    confirmText: '确认删除',
-    cancelText: '取消',
+    confirmText: t('capabilities.agents.messages.deleteConfirm'),
+    cancelText: t('capabilities.agents.messages.cancel'),
   })
   if (!confirmed) return
   await agentsStore.removeSubAgent(sub.id)
   if (selectedSub.value?.id === sub.id) selectedSub.value = null
-  msg.success('SubAgent 已删除')
+  msg.success(t('capabilities.agents.messages.subDeleted'))
 }
 </script>
 
@@ -292,7 +295,7 @@ async function deleteSub(sub) {
     <LeftPanel :width="260" :resizable="false">
       <!-- Module Header -->
       <div class="h-10 flex items-center px-4 shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
-        <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">智能体管理</span>
+        <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('capabilities.agents.nav.management') }}</span>
       </div>
 
       <!-- Vertical Section Navigation -->
@@ -330,7 +333,7 @@ async function deleteSub(sub) {
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="搜索..."
+            :placeholder="$t('capabilities.agents.nav.search')"
             class="w-full h-8 rounded-lg py-0 pl-7 pr-2 text-[12px] outline-none transition-colors"
             :class="
               isDark
@@ -344,9 +347,9 @@ async function deleteSub(sub) {
       <div v-if="subNav === 'agents'" class="px-3 pb-2 flex gap-1">
         <button
           v-for="f in [
-            { key: 'all', label: '全部' },
-            { key: 'custom', label: '自定义' },
-            { key: 'builtin', label: '内置' },
+            { key: 'all', label: $t('capabilities.agents.nav.all') },
+            { key: 'custom', label: $t('capabilities.agents.nav.custom') },
+            { key: 'builtin', label: $t('capabilities.agents.nav.builtin') },
           ]"
           :key="f.key"
           @click="filterCategory = f.key"
@@ -369,11 +372,11 @@ async function deleteSub(sub) {
         <span class="section-title" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
           {{
             subNav === 'agents'
-              ? (filterCategory === 'custom' ? '自定义' : filterCategory === 'builtin' ? '内置' : '全部') +
+              ? (filterCategory === 'custom' ? $t('capabilities.agents.nav.custom') : filterCategory === 'builtin' ? $t('capabilities.agents.nav.builtin') : $t('capabilities.agents.nav.all')) +
                 ' (' +
                 filteredAgents.length +
                 ')'
-              : 'SubAgents (' + filteredSubs.length + ')'
+              : $t('capabilities.agents.nav.subAgents') + ' (' + filteredSubs.length + ')'
           }}
         </span>
       </div>
@@ -388,7 +391,7 @@ async function deleteSub(sub) {
         </div>
         <div v-if="filteredAgents.length === 0" class="text-center py-6">
           <i class="ri-search-line text-[20px] mb-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">没有匹配的智能体</p>
+          <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('capabilities.agents.nav.noMatches') }}</p>
         </div>
       </div>
 
@@ -419,7 +422,7 @@ async function deleteSub(sub) {
               : 'bg-agent-50 text-agent-500 hover:bg-agent-100 border border-agent-100'
           ">
           <i class="ri-add-line text-[14px]" />
-          新建智能体
+          {{ $t('capabilities.agents.nav.createAgent') }}
         </button>
       </div>
       <!-- Footer: Create SubAgent -->
@@ -433,7 +436,7 @@ async function deleteSub(sub) {
               : 'bg-amber-50 text-amber-500 hover:bg-amber-100 border border-amber-100'
           ">
           <i class="ri-add-line text-[12px]" />
-          新建 SubAgent
+          {{ $t('capabilities.agents.nav.createSubAgent') }}
         </button>
       </div>
     </LeftPanel>
@@ -445,8 +448,8 @@ async function deleteSub(sub) {
         <div class="flex items-center justify-between mb-4">
           <div class="flex items-center gap-2">
             <i class="ri-heart-pulse-line text-emerald-400 text-[16px]" />
-            <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">健康检查</span>
-            <span v-if="agentsStore.healthChecking" class="text-[10px] text-brand-400 animate-pulse">检查中...</span>
+            <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('capabilities.agents.health.title') }}</span>
+            <span v-if="agentsStore.healthChecking" class="text-[10px] text-brand-400 animate-pulse">{{ $t('capabilities.agents.health.running') }}</span>
           </div>
           <div class="flex items-center gap-2">
             <button
@@ -463,13 +466,13 @@ async function deleteSub(sub) {
               <i
                 :class="agentsStore.healthChecking ? 'ri-loader-4-line animate-spin' : 'ri-refresh-line'"
                 class="text-[10px]" />
-              重新检查
+              {{ $t('capabilities.agents.health.recheck') }}
             </button>
             <button
               @click="showHealthResults = false"
               class="h-7 px-3 rounded-lg text-[11px] font-medium transition-colors"
               :class="isDark ? 'text-wt-sub hover:text-wt-main bg-d3' : 'text-lt-sub hover:text-lt-main bg-l3'">
-              关闭
+              {{ $t('capabilities.agents.health.close') }}
             </button>
           </div>
         </div>

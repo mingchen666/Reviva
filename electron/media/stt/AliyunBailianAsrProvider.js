@@ -8,6 +8,9 @@ import {
   getAliyunAsrModelCapability,
 } from '../../../src/constants/aliyunAsrModels.js'
 
+import { isSpeechEventStream, readSpeechStream } from './SpeechStreamResponse.js'
+import { requestSpeechWithCompatibility } from './SpeechRequestCompatibility.js'
+
 const TERMINAL = new Set(['SUCCEEDED', 'FAILED', 'CANCELED', 'CANCELLED'])
 const FUN_ASR_FLASH_MODEL = 'fun-asr-flash-2026-06-15'
 const QWEN_FLASH_MODEL = 'qwen3-asr-flash'
@@ -191,13 +194,15 @@ export class AliyunBailianAsrProvider {
     const base = hostFor(config)
     const model = config.model || 'fun-asr'
     const qwenFileTrans = /^qwen3-asr-flash-filetrans/i.test(model)
-    // language_hints 仅适用于 paraformer-v2；fun-asr 走自动语种检测，不能传该字段（官方文档明确限制）。
-    const isParaformerV2 = /^paraformer-v2/i.test(model)
+    // Qwen-Audio 3.1 Filetrans 与 Paraformer 使用 language_hints；旧 Qwen3
+    // 使用 language / enable_words，Fun-ASR 走自动语种检测。
+    const usesLanguageHints = /^paraformer-v2/i.test(model) || /^qwen-audio-3\.1-asr-flash-filetrans$/i.test(model)
+    const languageHint = language || config.language || ''
     const warnings = [...inputWarnings]
     if (qwenFileTrans && config.enableDiarization) warnings.push('Qwen3-ASR Filetrans 不支持说话人分离，已忽略该选项。')
     const parameters = {
       channel_id: [0],
-      ...(language && language !== 'auto' ? (qwenFileTrans ? { language } : isParaformerV2 ? { language_hints: [language] } : {}) : {}),
+      ...(languageHint && languageHint !== 'auto' ? (qwenFileTrans ? { language: languageHint } : usesLanguageHints ? { language_hints: [languageHint] } : {}) : {}),
       ...(config.enableDiarization && !qwenFileTrans ? { diarization_enabled: true } : {}),
       ...(qwenFileTrans ? { enable_words: true } : {}),
       // 用户在模型卡片“额外参数”里配置的覆盖项（如 vocabulary_id、output_format 等）
@@ -220,7 +225,7 @@ export class AliyunBailianAsrProvider {
       const code = response.status === 401 || response.status === 403 ? MEDIA_ERROR_CODES.PROVIDER_AUTH_FAILED : response.status === 429 ? MEDIA_ERROR_CODES.PROVIDER_RATE_LIMITED : MEDIA_ERROR_CODES.STT_FAILED
       throw new MediaError(code, payload?.message || payload?.code || `阿里云百炼提交失败（HTTP ${response.status}）。`, { provider: this.id, stage: 'stt', status: response.status, retryable: response.status >= 500 || response.status === 429 })
     }
-    const submitted = { providerJobId: payload.output.task_id, providerJobStatus: payload.output.task_status || 'PENDING', language: language || config.language || '', warnings: [...new Set(warnings)] }
+    const submitted = { providerJobId: payload.output.task_id, providerJobStatus: payload.output.task_status || 'PENDING', language: languageHint, warnings: [...new Set(warnings)] }
     if (typeof onSubmitted === 'function') await onSubmitted(submitted)
     return submitted
   }
@@ -245,23 +250,41 @@ export class AliyunBailianAsrProvider {
   async transcribeFunAsrFlash(input = {}, config = {}, context = {}) {
     const { data, format } = await this._flashInput(input)
     const model = String(config.model || FUN_ASR_FLASH_MODEL).trim()
-    let response
-    try {
-      response = await fetch(`${hostFor(config)}/services/aigc/multimodal-generation/generation`, {
-        method: 'POST',
-        headers: { ...this._headers(config, true), 'X-DashScope-SSE': 'disable' },
-        body: JSON.stringify({
-          model,
-          input: { messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: { data } }] }] },
-          parameters: { format: format || 'wav', sample_rate: '16000', ...(config.customParams || {}) },
-        }),
-        signal: context.signal,
-      })
-    } catch (error) {
-      if (error?.name === 'AbortError') throw new MediaError(MEDIA_ERROR_CODES.CANCELLED, '阿里云百炼转写已取消。', { provider: this.id, stage: 'stt' })
-      throw new MediaError(MEDIA_ERROR_CODES.STT_FAILED, '阿里云百炼 Flash 网络请求失败。', { provider: this.id, stage: 'stt', retryable: true, cause: error })
+    // Qwen-Audio-ASR 3.1 and Fun-ASR-Flash share the native HTTP/SSE API.
+    const qwenAudio = getAliyunAsrModelCapability(model)?.protocol === ALIYUN_ASR_PROTOCOLS.QWEN_AUDIO_FLASH
+    const language = input.language || config.language || 'auto'
+    const send = async streaming => {
+      let response
+      try {
+        response = await fetch(`${hostFor(config)}/services/aigc/multimodal-generation/generation`, {
+          method: 'POST',
+          headers: { ...this._headers(config, true), ...(streaming ? { 'X-DashScope-SSE': 'enable' } : {}) },
+          body: JSON.stringify({
+            model,
+            input: { messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: { data } }] }] },
+            parameters: {
+              format: format || 'wav',
+              // Encoded recordings carry their actual sample rate in the file.
+              ...(!qwenAudio ? { sample_rate: '16000' } : {}),
+              ...(qwenAudio && config.enableDiarization ? { speaker_diarization_enabled: true } : {}),
+              ...(qwenAudio && !config.enableDiarization && language !== 'auto' ? { language_hints: [language] } : {}),
+              ...(config.customParams || {}),
+            },
+          }),
+          signal: context.signal,
+        })
+      } catch (error) {
+        if (error?.name === 'AbortError') throw new MediaError(MEDIA_ERROR_CODES.CANCELLED, '阿里云百炼转写已取消。', { provider: this.id, stage: 'stt' })
+        throw new MediaError(MEDIA_ERROR_CODES.STT_FAILED, '阿里云百炼 Flash 网络请求失败。', { provider: this.id, stage: 'stt', retryable: true, cause: error })
+      }
+      const payload = response.ok && isSpeechEventStream(response)
+        ? await readSpeechStream(response, { format: 'dashscope', onPartial: context.onPartial, signal: context.signal })
+        : await response.json().catch(() => ({}))
+      return { response, payload }
     }
-    const payload = await response.json().catch(() => ({}))
+    const { response, payload, compatibilityWarnings } = await requestSpeechWithCompatibility({
+      streaming: config.streaming === true, send, signal: context.signal,
+    })
     if (!response.ok) {
       const code = response.status === 401 || response.status === 403 ? MEDIA_ERROR_CODES.PROVIDER_AUTH_FAILED : response.status === 429 ? MEDIA_ERROR_CODES.PROVIDER_RATE_LIMITED : MEDIA_ERROR_CODES.STT_FAILED
       throw new MediaError(code, payload?.message || payload?.code || `阿里云百炼 Flash 请求失败（HTTP ${response.status}）。`, { provider: this.id, stage: 'stt', status: response.status, retryable: response.status === 429 || response.status >= 500 })
@@ -273,14 +296,16 @@ export class AliyunBailianAsrProvider {
       model,
       language: input.language || config.language || '',
       text,
-      segments: sentence && (sentence.begin_time !== undefined || sentence.end_time !== undefined) ? [{
-        startMs: Number(sentence.begin_time) || 0,
-        endMs: Number(sentence.end_time) || Number(sentence.begin_time) || 0,
-        text: sentence.text || text,
-        speaker: sentence.speaker_id === undefined ? null : `speaker_${sentence.speaker_id}`,
-      }] : [],
+      segments: (payload.output?.sentences || (sentence ? [sentence] : []))
+        .filter(item => item.begin_time !== undefined || item.end_time !== undefined)
+        .map(item => ({
+          startMs: Number(item.begin_time) || 0,
+          endMs: Number(item.end_time) || Number(item.begin_time) || 0,
+          text: item.text || text,
+          speaker: item.speaker_id === undefined ? null : `speaker_${item.speaker_id}`,
+        })),
       usage: payload.usage || payload?.output?.usage || {},
-      warnings: [...new Set(context.validationWarnings || [])],
+      warnings: [...new Set([...(context.validationWarnings || []), ...compatibilityWarnings])],
     }
   }
 
@@ -288,28 +313,36 @@ export class AliyunBailianAsrProvider {
     const { data } = await this._flashInput(input)
     const model = String(config.model || QWEN_FLASH_MODEL).trim()
     const language = String(input.language || config.language || '').trim()
-    let response
-    try {
-      response = await fetch(qwenCompatibleEndpoint(config), {
-        method: 'POST',
-        headers: this._headers(config, true),
-        body: JSON.stringify({
-          model,
-          messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: { data } }] }],
-          stream: false,
-          asr_options: {
-            ...(language && language !== 'auto' ? { language } : {}),
-            enable_itn: false,
-            ...(config.customParams || {}),
-          },
-        }),
-        signal: context.signal,
-      })
-    } catch (error) {
-      if (error?.name === 'AbortError') throw new MediaError(MEDIA_ERROR_CODES.CANCELLED, '阿里云百炼转写已取消。', { provider: this.id, stage: 'stt' })
-      throw new MediaError(MEDIA_ERROR_CODES.STT_FAILED, 'Qwen3-ASR-Flash 网络请求失败。', { provider: this.id, stage: 'stt', retryable: true, cause: error })
+    const send = async streaming => {
+      let response
+      try {
+        response = await fetch(qwenCompatibleEndpoint(config), {
+          method: 'POST',
+          headers: this._headers(config, true),
+          body: JSON.stringify({
+            model,
+            messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: { data } }] }],
+            ...(streaming ? { stream: true } : {}),
+            asr_options: {
+              ...(language && language !== 'auto' ? { language } : {}),
+              enable_itn: false,
+              ...(config.customParams || {}),
+            },
+          }),
+          signal: context.signal,
+        })
+      } catch (error) {
+        if (error?.name === 'AbortError') throw new MediaError(MEDIA_ERROR_CODES.CANCELLED, '阿里云百炼转写已取消。', { provider: this.id, stage: 'stt' })
+        throw new MediaError(MEDIA_ERROR_CODES.STT_FAILED, 'Qwen3-ASR-Flash 网络请求失败。', { provider: this.id, stage: 'stt', retryable: true, cause: error })
+      }
+      const payload = response.ok && isSpeechEventStream(response)
+        ? await readSpeechStream(response, { format: 'chat', onPartial: context.onPartial, signal: context.signal })
+        : await response.json().catch(() => ({}))
+      return { response, payload }
     }
-    const payload = await response.json().catch(() => ({}))
+    const { response, payload, compatibilityWarnings } = await requestSpeechWithCompatibility({
+      streaming: config.streaming === true, send, signal: context.signal,
+    })
     if (!response.ok) {
       const code = response.status === 401 || response.status === 403 ? MEDIA_ERROR_CODES.PROVIDER_AUTH_FAILED : response.status === 429 ? MEDIA_ERROR_CODES.PROVIDER_RATE_LIMITED : MEDIA_ERROR_CODES.STT_FAILED
       throw new MediaError(code, payload?.error?.message || payload?.message || payload?.code || `Qwen3-ASR-Flash 请求失败（HTTP ${response.status}）。`, { provider: this.id, stage: 'stt', status: response.status, retryable: response.status === 429 || response.status >= 500 })
@@ -324,7 +357,7 @@ export class AliyunBailianAsrProvider {
       text,
       segments: [],
       usage: payload.usage || {},
-      warnings: [...new Set(context.validationWarnings || [])],
+      warnings: [...new Set([...(context.validationWarnings || []), ...compatibilityWarnings])],
     }
   }
 
@@ -348,7 +381,7 @@ export class AliyunBailianAsrProvider {
       throw new MediaError(code, payload?.message || `阿里云百炼查询失败（HTTP ${response.status}）。`, { provider: this.id, stage: 'waiting_provider', status: response.status, retryable: response.status === 429 || response.status >= 500 })
     }
     const status = String(payload?.output?.task_status || '').toUpperCase()
-    if (!TERMINAL.has(status)) return { pending: true, providerJobId: job.providerJobId, providerJobStatus: status || 'RUNNING' }
+    if (!TERMINAL.has(status)) return { ...job, pending: true, providerJobId: job.providerJobId, providerJobStatus: status || 'RUNNING' }
     if (status !== 'SUCCEEDED') {
       const result = payload?.output?.results?.find(item => item.subtask_status === 'FAILED')
       throw new MediaError(MEDIA_ERROR_CODES.STT_FAILED, result?.message || '阿里云百炼转写失败。', { provider: this.id, stage: 'waiting_provider', retryable: false })
@@ -365,6 +398,7 @@ export class AliyunBailianAsrProvider {
     const transcription = await transcriptionResponse.json().catch(() => ({}))
     if (!transcriptionResponse.ok) throw new MediaError(MEDIA_ERROR_CODES.STT_FAILED, '阿里云百炼转写结果下载失败。', { provider: this.id, stage: 'stt', retryable: true })
     const normalized = parseResult(transcription, job.language || config.language || '')
+    normalized.usage = { ...(payload.usage || {}), ...normalized.usage }
     normalized.warnings = [...new Set([...(normalized.warnings || []), ...(job.warnings || [])])]
     return { pending: false, providerJobId: job.providerJobId, providerJobStatus: status, ...normalized }
   }
@@ -380,7 +414,7 @@ export class AliyunBailianAsrProvider {
     if (protocol === ALIYUN_ASR_PROTOCOLS.QWEN_FLASH_CHAT) {
       return this.transcribeQwenFlash(normalizedInput, config, validatedContext)
     }
-    if (protocol === ALIYUN_ASR_PROTOCOLS.FUN_ASR_FLASH) {
+    if ([ALIYUN_ASR_PROTOCOLS.FUN_ASR_FLASH, ALIYUN_ASR_PROTOCOLS.QWEN_AUDIO_FLASH].includes(protocol)) {
       return this.transcribeFunAsrFlash(normalizedInput, config, validatedContext)
     }
     if (normalizedInput.mode !== SPEECH_TO_TEXT_INPUT_MODES.PUBLIC_URL || !normalizedInput.url) {

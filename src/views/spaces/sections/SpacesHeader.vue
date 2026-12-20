@@ -18,9 +18,9 @@ const emit = defineEmits(['update:activeScope', 'update:searchQuery', 'refresh',
     <div class="flex items-center gap-8 h-full">
       <div class="flex items-baseline gap-2">
         <h1 class="text-[14px] font-semibold tracking-tight" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-          知识库
+          {{ $t('knowledge.spaces.sections.spaces-header.knowledge-bases') }}
         </h1>
-        <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">资料管理工作台</span>
+        <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.spaces-header.materials-workspace') }}</span>
       </div>
 
       <nav class="flex items-center gap-6 h-full">
@@ -73,7 +73,7 @@ const emit = defineEmits(['update:activeScope', 'update:searchQuery', 'refresh',
         <input
           :value="searchQuery"
           type="text"
-          placeholder="搜索知识库名称或描述"
+          :placeholder="$t('knowledge.spaces.sections.spaces-header.search-knowledge-base-names-or-descriptions')"
           class="w-56 h-8 rounded-md pl-8 pr-8 text-[12px] outline-none transition-colors"
           :class="
             isDark
@@ -93,7 +93,7 @@ const emit = defineEmits(['update:activeScope', 'update:searchQuery', 'refresh',
       <button
         class="h-8 w-8 rounded-lg flex items-center justify-center transition-colors"
         :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-        title="刷新"
+        :title="$t('knowledge.spaces.sections.spaces-header.refresh')"
         @click="emit('refresh')">
         <i class="ri-refresh-line text-[15px]" :class="loading ? 'animate-spin' : ''" />
       </button>
@@ -108,7 +108,7 @@ const emit = defineEmits(['update:activeScope', 'update:searchQuery', 'refresh',
         "
         @click="emit('create')">
         <i class="ri-add-line text-[14px]" />
-        新建知识库
+        {{ $t('knowledge.spaces.sections.spaces-header.new-knowledge-base') }}
       </button>
     </div>
   </header>

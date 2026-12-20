@@ -1,32 +1,39 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
 
 const appStore = useAppStore()
 const ss = useSettingsStore()
+const { t } = useI18n({ useScope: 'global' })
 const isDark = computed(() => appStore.isDark)
 
-const SOUND_OPTIONS = [
-  { value: 'complete', label: '完成' },
-  { value: 'chime', label: '风铃' },
-  { value: 'message', label: '消息' },
-  { value: 'drop', label: '水滴' },
-  { value: 'error', label: '错误' },
-]
+const SOUND_OPTIONS = computed(() => ['complete', 'chime', 'message', 'drop', 'error'].map(value => ({
+  value,
+  label: t(`settings.notifications.sounds.${value}`),
+})))
 
-const notificationItems = [
-  { key: 'notifyTaskDone', label: '任务完成提示音', desc: 'Agent 后台完成任务时播放声音', icon: 'ri-checkbox-circle-line', color: 'emerald' },
-  { key: 'notifyTaskFailed', label: '任务失败提示音', desc: 'Agent 后台执行失败时播放声音', icon: 'ri-error-warning-line', color: 'red' },
-  { key: 'notifySound', label: '通知声音', desc: '允许任务提示音播放', icon: 'ri-volume-up-line', color: 'blue' },
-  { key: 'notifyDND', label: '勿扰模式', desc: '暂停所有任务提示音', icon: 'ri-moon-line', color: 'amber' },
-]
+const notificationItems = computed(() => [
+  { key: 'notifyTaskDone', icon: 'ri-checkbox-circle-line', color: 'emerald' },
+  { key: 'notifyTaskFailed', icon: 'ri-error-warning-line', color: 'red' },
+  { key: 'notifySound', icon: 'ri-volume-up-line', color: 'blue' },
+  { key: 'notifyDND', icon: 'ri-moon-line', color: 'amber' },
+].map(item => ({
+  ...item,
+  label: t(`settings.notifications.notifications.${item.key}.label`),
+  desc: t(`settings.notifications.notifications.${item.key}.description`),
+})))
 
-const startupItems = [
-  { key: 'autoStart', label: '开机自启动', desc: '系统启动时自动运行 Reviva', icon: 'ri-rocket-line', color: 'brand' },
-  { key: 'minimizeToTray', label: '关闭时最小化到托盘', desc: '关闭窗口时保持后台运行并在系统托盘显示图标', icon: 'ri-arrow-down-s-line', color: 'agent' },
-  { key: 'singleInstance', label: '单实例运行', desc: '禁止同时运行多个 Reviva 进程', icon: 'ri-shield-check-line', color: 'amber' },
-]
+const startupItems = computed(() => [
+  { key: 'autoStart', icon: 'ri-rocket-line', color: 'brand' },
+  { key: 'minimizeToTray', icon: 'ri-arrow-down-s-line', color: 'agent' },
+  { key: 'singleInstance', icon: 'ri-shield-check-line', color: 'amber' },
+].map(item => ({
+  ...item,
+  label: t(`settings.notifications.startup.${item.key}.label`),
+  desc: t(`settings.notifications.startup.${item.key}.description`),
+})))
 
 function toggle(key) {
   const newValue = !ss[key]
@@ -74,7 +81,7 @@ function getIconColor(item, isDarkMode) {
       <div class="section-title flex items-center gap-2 px-4 pt-4 pb-2.5">
         <span class="w-[3px] h-3.5 rounded-full bg-amber-400 shrink-0" />
         <i class="ri-volume-up-line text-[14px]" :class="isDark ? 'text-amber-400' : 'text-amber-500'" />
-        <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">声音通知</span>
+        <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.notifications.sections.sound') }}</span>
         <button
           class="ml-auto h-7 px-2.5 rounded-lg flex items-center gap-1.5 text-[11px] transition-all"
           :class="ss.notifyDND || !ss.notifySound
@@ -84,7 +91,7 @@ function getIconColor(item, isDarkMode) {
           @click="previewSound"
         >
           <i class="ri-play-mini-fill text-[12px]" />
-          <span>测试声音</span>
+          <span>{{ t('settings.notifications.sections.testSound') }}</span>
         </button>
       </div>
 
@@ -116,7 +123,7 @@ function getIconColor(item, isDarkMode) {
           class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 ml-9.5"
           :class="isDark ? 'bg-d3/30' : 'bg-l3/30'"
         >
-          <span class="text-[11px] shrink-0" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">提示音风格</span>
+          <span class="text-[11px] shrink-0" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.notifications.sections.soundStyle') }}</span>
           <div class="flex items-center gap-1.5 flex-1">
             <button
               v-for="opt in SOUND_OPTIONS"
@@ -134,7 +141,7 @@ function getIconColor(item, isDarkMode) {
             class="w-5 h-5 rounded-md flex items-center justify-center transition-all"
             :class="isDark ? 'hover:bg-d4 text-wt-dim hover:text-wt-sub' : 'hover:bg-l4 text-lt-sub hover:text-lt-main'"
             @click="previewSound"
-            title="试听"
+            :title="t('settings.notifications.sections.preview')"
           >
             <i class="ri-play-mini-fill text-[11px]" />
           </button>
@@ -147,7 +154,7 @@ function getIconColor(item, isDarkMode) {
       <div class="section-title flex items-center gap-2 px-4 pt-4 pb-2.5">
         <span class="w-[3px] h-3.5 rounded-full bg-brand-400 shrink-0" />
         <i class="ri-shut-down-line text-[14px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-        <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">启动与托盘</span>
+        <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.notifications.sections.startupTray') }}</span>
       </div>
 
       <div class="px-4 pb-3.5 space-y-0.5">

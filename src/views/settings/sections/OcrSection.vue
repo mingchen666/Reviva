@@ -5,10 +5,12 @@ import { useWikiStore } from '@/stores/wiki'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import mineruIcon from '@/assets/ocr/mineru.ico'
 import paddleocrIcon from '@/assets/ocr/paddleocr.ico'
+import { t } from '@/i18n'
 
 const appStore = useAppStore()
 const wikiStore = useWikiStore()
 const msg = useMessage()
+const copy = (key, params) => t(`settings.ocr.${key}`, params)
 
 const isDark = computed(() => appStore.isDark)
 const activeType = ref('mineru')
@@ -20,59 +22,34 @@ const error = ref('')
 
 const PADDLE_DEFAULT_URL = 'https://paddleocr.aistudio-app.com/api/v2/ocr/jobs'
 const PADDLE_DEFAULT_MODEL = 'PaddleOCR-VL-1.6'
-const PADDLE_OPTIONS = [
-  {
-    key: 'useDocOrientationClassify',
-    label: '方向矫正',
-    desc: '自动识别并矫正 0、90、180、270 度页面',
-  },
-  {
-    key: 'useDocUnwarping',
-    label: '扭曲矫正',
-    desc: '处理褶皱、倾斜等图像形变',
-  },
-  {
-    key: 'useLayoutDetection',
-    label: '版面分析',
-    desc: '检测文档区域并按阅读顺序整理',
-  },
-  {
-    key: 'useChartRecognition',
-    label: '图表识别',
-    desc: '将图表解析为更易编辑的结构',
-  },
-  {
-    key: 'prettifyMarkdown',
-    label: 'Markdown 美化',
-    desc: '输出更规整的 Markdown 文本',
-  },
-  {
-    key: 'visualize',
-    label: '返回可视化图',
-    desc: '会增加响应体大小和处理耗时',
-  },
+const PADDLE_OPTION_KEYS = [
+  { key: 'useDocOrientationClassify', translationKey: 'orientation' },
+  { key: 'useDocUnwarping', translationKey: 'unwarping' },
+  { key: 'useLayoutDetection', translationKey: 'layout' },
+  { key: 'useChartRecognition', translationKey: 'chart' },
+  { key: 'prettifyMarkdown', translationKey: 'markdown' },
+  { key: 'visualize', translationKey: 'visualize' },
 ]
+const paddleOptions = computed(() => PADDLE_OPTION_KEYS.map(option => ({
+  key: option.key,
+  label: copy(`options.${option.translationKey}.label`),
+  desc: copy(`options.${option.translationKey}.description`),
+})))
 
 const SERVICES = [
   {
     type: 'mineru',
     name: 'MinerU',
-    headline: '文档智能解析',
-    desc: '适合扫描 PDF、论文、表格和公式解析',
     icon: mineruIcon,
     accent: '#6C8AFF',
     urlPlaceholder: 'https://mineru.net',
-    keyPlaceholder: '输入 MinerU API Key',
   },
   {
     type: 'paddleocr',
     name: 'PaddleOCR',
-    headline: 'PaddleOCR-VL 版面解析',
-    desc: '支持异步 Jobs 与本地 PaddleX 版面解析',
     icon: paddleocrIcon,
     accent: '#10B981',
     urlPlaceholder: PADDLE_DEFAULT_URL,
-    keyPlaceholder: '输入 PaddleOCR API Token',
   },
 ]
 
@@ -89,15 +66,19 @@ const activeReady = computed(() => providerReady(activeType.value))
 const showPaddleOptions = computed(() => activeType.value === 'paddleocr')
 const paddleEndpointType = computed(() => detectPaddleEndpoint(activeForm.value?.base_url))
 const paddleEndpointNote = computed(() => {
-  if (paddleEndpointType.value === 'jobs') return '异步 Jobs：提交文件后轮询任务，再下载 JSONL 版面结果。'
-  if (paddleEndpointType.value === 'layout-parsing') return '同步 PaddleX：以 JSON + Base64 提交文件，直接读取版面结果。'
-  return '请求 URL 需要以 /jobs 或 /layout-parsing 结尾。'
+  if (paddleEndpointType.value === 'jobs') return copy('endpoint.jobs')
+  if (paddleEndpointType.value === 'layout-parsing') return copy('endpoint.layoutParsing')
+  return copy('endpoint.invalid')
 })
 const statusText = computed(() => {
-  if (enabledService.value) return `${enabledService.value.name} 生效中`
-  return '远程 OCR 已停用'
+  if (enabledService.value) return copy('page.activeProvider', { provider: enabledService.value.name })
+  return copy('messages.remoteDisabled')
 })
-const saveButtonText = computed(() => saving.value ? '保存中...' : '保存配置')
+const saveButtonText = computed(() => saving.value ? copy('page.saving') : copy('page.save'))
+
+function serviceText(service, field) {
+  return copy(`providers.${service.type}.${field}`)
+}
 
 onMounted(loadProviders)
 
@@ -163,7 +144,7 @@ async function loadProviders() {
     normalizeEnabled(firstEnabled?.type || '')
     activeType.value = firstEnabled?.type || activeType.value || SERVICES[0].type
   } catch (err) {
-    error.value = err.message || '加载 OCR 配置失败'
+    error.value = err.message || copy('messages.loadFailed')
   } finally {
     loading.value = false
   }
@@ -227,8 +208,8 @@ function providerReady(type) {
 }
 
 function providerOptionMeta(type) {
-  if (forms[type]?.enabled) return '当前使用'
-  return providerReady(type) ? '已配置' : '待配置'
+  if (forms[type]?.enabled) return copy('page.active')
+  return providerReady(type) ? copy('page.configured') : copy('page.needsSetup')
 }
 
 function defaultConfig(type) {
@@ -272,11 +253,11 @@ function pickPaddleConfig(config) {
 function buildPayload(type) {
   const service = SERVICES.find(item => item.type === type)
   const form = forms[type]
-  if (!service || !form) throw new Error('未知 OCR 服务商')
-  if (form.enabled && !form.base_url.trim()) throw new Error(`请填写 ${service.name} 服务 URL`)
-  if (type !== 'paddleocr' && form.enabled && !form.api_key_ref.trim()) throw new Error(`请填写 ${service.name} API Key`)
+  if (!service || !form) throw new Error(copy('validation.unknownProvider'))
+  if (form.enabled && !form.base_url.trim()) throw new Error(copy('validation.serviceUrlRequired', { provider: service.name }))
+  if (type !== 'paddleocr' && form.enabled && !form.api_key_ref.trim()) throw new Error(copy('validation.apiKeyRequired', { provider: service.name }))
   if (type === 'paddleocr' && form.enabled && detectPaddleEndpoint(form.base_url) === 'unsupported') {
-    throw new Error('PaddleOCR 请求 URL 必须以 /jobs 或 /layout-parsing 结尾')
+    throw new Error(copy('validation.unsupportedEndpoint'))
   }
   return {
     id: form.id || undefined,
@@ -305,9 +286,9 @@ async function saveCurrent() {
       if (saved) fillForm(type, saved)
     }
     normalizeEnabled(enabledService.value?.type || '')
-    msg.success(enabledService.value ? `${enabledService.value.name} 已设为当前 OCR` : 'OCR 配置已保存')
+    msg.success(enabledService.value ? copy('messages.providerSet', { provider: enabledService.value.name }) : copy('messages.saved'))
   } catch (err) {
-    error.value = err.message || '保存 OCR 配置失败'
+    error.value = err.message || copy('messages.saveFailed')
     msg.error(error.value)
   } finally {
     saving.value = false
@@ -316,17 +297,17 @@ async function saveCurrent() {
 </script>
 
 <template>
-  <div class="max-w-6xl mx-auto px-4 lg:px-6 py-4 space-y-4">
+  <div class="ocr-page max-w-6xl mx-auto px-4 lg:px-6 py-4 space-y-4">
     <div
       class="rounded-xl p-3 flex items-start gap-2.5"
       :class="isDark ? 'bg-emerald-400/6 border border-emerald-400/20' : 'bg-emerald-50/60 border border-emerald-100'">
       <i class="ri-scan-2-line text-emerald-400 text-[14px] mt-[1px] shrink-0" />
       <div class="flex-1 min-w-0">
         <div class="text-[12px] font-semibold mb-0.5" :class="isDark ? 'text-emerald-400' : 'text-emerald-600'">
-          OCR 服务商配置
+          {{ copy('page.title') }}
         </div>
         <p class="text-[11px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-          选择当前要使用的 OCR 服务商，下面会显示对应的 URL 和 Key。两个服务商只能有一个生效。
+          {{ copy('page.description') }}
         </p>
       </div>
       <button
@@ -335,7 +316,7 @@ async function saveCurrent() {
         :disabled="loading"
         @click="loadProviders">
         <i class="ri-refresh-line text-[12px]" />
-        刷新
+        {{ copy('page.refresh') }}
       </button>
     </div>
 
@@ -350,7 +331,7 @@ async function saveCurrent() {
     <section class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
       <div class="flex items-center justify-between gap-3 mb-4">
         <div class="min-w-0">
-          <div class="section-title mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">当前服务商</div>
+          <div class="section-title mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('page.currentProvider') }}</div>
           <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
             {{ statusText }}
           </div>
@@ -361,7 +342,7 @@ async function saveCurrent() {
             ? (isDark ? 'bg-emerald-400/8 text-emerald-400 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100')
             : (isDark ? 'bg-d0 text-wt-dim border border-d4' : 'bg-l2 text-lt-aux border border-bdrF')">
           <span class="status-dot" :class="enabledService ? 'bg-emerald-400' : (isDark ? 'bg-wt-dim' : 'bg-lt-aux')" />
-          {{ enabledService ? '已启用' : '未启用' }}
+          {{ enabledService ? copy('page.enabled') : copy('page.disabled') }}
         </span>
       </div>
 
@@ -378,10 +359,10 @@ async function saveCurrent() {
           </span>
           <span class="provider-copy">
             <span class="provider-name">{{ activeService.name }}</span>
-            <span class="provider-desc">{{ activeService.headline }} · {{ activeService.desc }}</span>
+            <span class="provider-desc">{{ serviceText(activeService, 'headline') }} · {{ serviceText(activeService, 'description') }}</span>
           </span>
           <span class="provider-ready" :class="{ 'is-ready': activeReady }">
-            {{ activeReady ? '已配置' : '待配置' }}
+            {{ activeReady ? copy('page.configured') : copy('page.needsSetup') }}
           </span>
           <i class="ri-arrow-down-s-line selector-arrow" :class="{ 'is-open': selectorOpen }" />
         </button>
@@ -402,7 +383,7 @@ async function saveCurrent() {
             </span>
             <span class="provider-copy">
               <span class="provider-name">{{ service.name }}</span>
-              <span class="provider-desc">{{ service.desc }}</span>
+              <span class="provider-desc">{{ serviceText(service, 'description') }}</span>
             </span>
             <span
               class="option-meta"
@@ -418,7 +399,7 @@ async function saveCurrent() {
           class="config-row"
           :class="isDark ? 'bg-d0/70 border border-d4' : 'bg-l2/70 border border-bdrF'">
           <i class="ri-link-m text-[14px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <span class="field-label" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">请求 URL</span>
+          <span class="field-label" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.requestUrl') }}</span>
           <input
             v-model="activeForm.base_url"
             class="config-input"
@@ -439,19 +420,19 @@ async function saveCurrent() {
           class="config-row"
           :class="isDark ? 'bg-d0/70 border border-d4' : 'bg-l2/70 border border-bdrF'">
           <i class="ri-key-2-line text-[14px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <span class="field-label" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">API Key</span>
+          <span class="field-label" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.apiKey') }}</span>
           <div class="config-input-wrap">
             <input
               v-model="activeForm.api_key_ref"
               :type="showApiKey ? 'text' : 'password'"
               class="config-input"
               :class="isDark ? 'text-wt-sub placeholder:text-wt-dim' : 'text-lt-sub placeholder:text-lt-aux'"
-              :placeholder="showPaddleOptions ? '可选；云端服务通常需要 Token' : activeService.keyPlaceholder" />
+              :placeholder="showPaddleOptions ? copy('fields.optionalToken') : serviceText(activeService, 'keyPlaceholder')" />
             <button
               class="key-toggle"
               type="button"
-              :title="showApiKey ? '隐藏 API Key' : '显示 API Key'"
-              :aria-label="showApiKey ? '隐藏 API Key' : '显示 API Key'"
+              :title="showApiKey ? copy('fields.hideApiKey') : copy('fields.showApiKey')"
+              :aria-label="showApiKey ? copy('fields.hideApiKey') : copy('fields.showApiKey')"
               :aria-pressed="showApiKey"
               @click="showApiKey = !showApiKey">
               <i :class="showApiKey ? 'ri-eye-off-line' : 'ri-eye-line'" />
@@ -464,7 +445,7 @@ async function saveCurrent() {
           class="config-row"
           :class="isDark ? 'bg-d0/70 border border-d4' : 'bg-l2/70 border border-bdrF'">
           <i class="ri-cpu-line text-[14px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <span class="field-label" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型 ID</span>
+          <span class="field-label" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.modelId') }}</span>
           <input
             v-model="activeForm.model"
             class="config-input"
@@ -477,14 +458,14 @@ async function saveCurrent() {
           class="rounded-xl p-3"
           :class="isDark ? 'bg-d0/70 border border-d4' : 'bg-l2/70 border border-bdrF'">
           <div class="flex items-center justify-between gap-2 mb-2.5">
-            <div class="field-label wide" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">解析参数</div>
+            <div class="field-label wide" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('fields.parameters') }}</div>
             <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              作为 optionalPayload 提交
+              {{ copy('fields.payloadNote') }}
             </div>
           </div>
           <div class="paddle-options-grid">
             <label
-              v-for="option in PADDLE_OPTIONS"
+              v-for="option in paddleOptions"
               :key="option.key"
               class="paddle-option"
               :class="[
@@ -507,7 +488,7 @@ async function saveCurrent() {
         :class="isDark ? 'bg-brand-400/6 border border-brand-400/15' : 'bg-brand-50/60 border border-brand-100'">
         <i class="ri-information-line text-brand-400 text-[13px] mt-[1px] shrink-0" />
         <div class="text-[10.5px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-          Wiki 会在扫描 PDF、图片型 PDF 或本地抽取失败时调用当前服务商；普通文本类文档仍优先使用本地解析。
+          {{ copy('usage') }}
         </div>
       </div>
 
@@ -517,7 +498,7 @@ async function saveCurrent() {
           :class="isDark ? 'text-wt-aux hover:text-red-300 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'"
           type="button"
           @click="disableAll">
-          停用远程 OCR
+          {{ copy('page.disableRemote') }}
         </button>
         <div class="flex items-center gap-2">
           <button
@@ -526,7 +507,7 @@ async function saveCurrent() {
             :disabled="loading || saving"
             @click="loadProviders">
             <i class="ri-refresh-line text-[12px]" />
-            重新载入
+            {{ copy('page.reload') }}
           </button>
           <button
             class="h-8 px-3 rounded-lg text-[12px] font-semibold bg-brand-500 text-white hover:bg-brand-600 transition-colors disabled:opacity-50"
@@ -657,12 +638,10 @@ async function saveCurrent() {
 }
 
 .provider-desc {
-  overflow: hidden;
   color: #8a8a9e;
   font-size: 11px;
   line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .provider-ready,

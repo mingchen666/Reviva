@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import md, { parseFrontmatter } from '@/utils/markdown'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import TreeItem from './TreeItem.vue'
@@ -11,6 +12,7 @@ const props = defineProps({
 
 const emit = defineEmits(['edit', 'delete'])
 const msg = useMessage()
+const { t } = useI18n()
 
 const fileTree = ref([])
 const expandedDirs = ref({})
@@ -96,12 +98,12 @@ async function saveFile() {
   fileSaving.value = true
   try {
     const result = await window.electronAPI?.skill?.writeFile?.(props.skill.id, selectedPath.value, fileDraft.value)
-    if (!result?.success) throw new Error(result?.error || '文件保存失败')
+    if (!result?.success) throw new Error(result?.error || t('capabilities.skills.detail.fileSaveFailed'))
     fileContent.value = fileDraft.value
     fileEditing.value = false
-    msg.success('文件已保存')
+    msg.success(t('capabilities.skills.detail.fileSaved'))
   } catch (err) {
-    msg.error(err.message || '文件保存失败')
+    msg.error(err.message || t('capabilities.skills.detail.fileSaveFailed'))
   } finally {
     fileSaving.value = false
   }
@@ -123,19 +125,19 @@ watch(() => props.skill?.id, () => { fileTree.value = []; selectedPath.value = '
       :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
       <div class="flex items-center gap-2.5">
         <span class="text-[14px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ skill.name }}</span>
-        <span v-if="skill.source === 'platform'" class="ctx-pill" :class="isDark ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-100'">平台</span>
-        <span v-else-if="skill.builtin" class="ctx-pill" :class="isDark ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-100'">内置</span>
-        <span v-else class="ctx-pill" :class="isDark ? 'bg-agent-400/8 text-agent-400 border border-agent-400/20' : 'bg-agent-50 text-agent-500 border border-agent-100'">自定义</span>
+        <span v-if="skill.source === 'platform'" class="ctx-pill" :class="isDark ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-100'">{{ t('capabilities.skills.detail.platform') }}</span>
+        <span v-else-if="skill.builtin" class="ctx-pill" :class="isDark ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-100'">{{ t('capabilities.skills.detail.builtin') }}</span>
+        <span v-else class="ctx-pill" :class="isDark ? 'bg-agent-400/8 text-agent-400 border border-agent-400/20' : 'bg-agent-50 text-agent-500 border border-agent-100'">{{ t('capabilities.skills.detail.custom') }}</span>
         <span v-if="skill.author" class="ctx-pill" :class="isDark ? 'bg-d4 text-wt-dim border border-bdr' : 'bg-l4 text-lt-aux border border-bdrF'">
           {{ skill.author }}
         </span>
         <span v-if="skill.usedBy && skill.usedBy.length" class="ctx-pill" :class="isDark ? 'bg-agent-400/8 text-agent-400 border border-agent-400/20' : 'bg-agent-50 text-agent-500 border border-agent-100'">
-          {{ skill.usedBy.length }} Agent 使用
+          {{ t('capabilities.skills.detail.agentUsage') }}: {{ skill.usedBy.length }}
         </span>
       </div>
       <div v-if="!skill.builtin && skill.source !== 'platform'" class="flex items-center gap-1.5">
-        <button @click="emit('edit')" class="ctx-pill cursor-pointer" :class="isDark ? 'text-brand-400 bg-brand-400/8 border border-brand-400/20 hover:bg-brand-400/15' : 'text-brand-500 bg-brand-50 border border-brand-100 hover:bg-brand-100'"><i class="ri-edit-line text-[12px]" /> 编辑</button>
-        <button @click="emit('delete')" class="ctx-pill cursor-pointer" :class="isDark ? 'text-red-400 bg-red-400/8 border border-red-400/20 hover:bg-red-400/15' : 'text-red-500 bg-red-50 border border-red-100 hover:bg-red-100'"><i class="ri-delete-bin-line text-[12px]" /> 删除</button>
+        <button @click="emit('edit')" class="ctx-pill cursor-pointer" :class="isDark ? 'text-brand-400 bg-brand-400/8 border border-brand-400/20 hover:bg-brand-400/15' : 'text-brand-500 bg-brand-50 border border-brand-100 hover:bg-brand-100'"><i class="ri-edit-line text-[12px]" /> {{ t('capabilities.skills.detail.edit') }}</button>
+        <button @click="emit('delete')" class="ctx-pill cursor-pointer" :class="isDark ? 'text-red-400 bg-red-400/8 border border-red-400/20 hover:bg-red-400/15' : 'text-red-500 bg-red-50 border border-red-100 hover:bg-red-100'"><i class="ri-delete-bin-line text-[12px]" /> {{ t('capabilities.skills.detail.delete') }}</button>
       </div>
     </div>
 
@@ -151,10 +153,10 @@ watch(() => props.skill?.id, () => { fileTree.value = []; selectedPath.value = '
             <span class="text-[11px] font-mono" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ skill.id }}/{{ selectedPath }}</span>
             <div v-if="canEditFile" class="flex items-center gap-1">
               <template v-if="fileEditing">
-                <button class="ctx-pill cursor-pointer" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'" @click="fileEditing = false; fileDraft = fileContent">取消</button>
-                <button class="ctx-pill cursor-pointer" :class="isDark ? 'text-brand-400 bg-brand-400/8' : 'text-brand-500 bg-brand-50'" @click="saveFile"><i :class="fileSaving ? 'ri-loader-4-line animate-spin' : 'ri-save-line'" /> 保存</button>
+                <button class="ctx-pill cursor-pointer" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'" @click="fileEditing = false; fileDraft = fileContent">{{ t('capabilities.skills.detail.cancel') }}</button>
+                <button class="ctx-pill cursor-pointer" :class="isDark ? 'text-brand-400 bg-brand-400/8' : 'text-brand-500 bg-brand-50'" @click="saveFile"><i :class="fileSaving ? 'ri-loader-4-line animate-spin' : 'ri-save-line'" /> {{ t('capabilities.skills.detail.save') }}</button>
               </template>
-              <button v-else class="ctx-pill cursor-pointer" :class="isDark ? 'text-wt-aux hover:text-brand-400' : 'text-lt-aux hover:text-brand-500'" @click="fileEditing = true; fileDraft = fileContent"><i class="ri-edit-line" /> 编辑文件</button>
+              <button v-else class="ctx-pill cursor-pointer" :class="isDark ? 'text-wt-aux hover:text-brand-400' : 'text-lt-aux hover:text-brand-500'" @click="fileEditing = true; fileDraft = fileContent"><i class="ri-edit-line" /> {{ t('capabilities.skills.detail.editFile') }}</button>
             </div>
           </div>
           <!-- Content with inner scroll -->
@@ -187,7 +189,7 @@ watch(() => props.skill?.id, () => { fileTree.value = []; selectedPath.value = '
                 :class="isDark ? 'bg-d0 text-wt-sub' : 'bg-l2 text-lt-sub'">{{ fileContent }}</pre>
             </div>
             <div v-else class="flex items-center justify-center py-12">
-              <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">从右侧目录选择文件</p>
+              <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.skills.detail.selectFile') }}</p>
             </div>
           </div>
         </div>
@@ -209,7 +211,7 @@ watch(() => props.skill?.id, () => { fileTree.value = []; selectedPath.value = '
               @toggle-dir="toggleDir"
               @select-file="selectFile" />
             <div v-if="!fileTree.length" class="py-6 text-center">
-              <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">目录未安装到磁盘</p>
+              <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.skills.detail.notInstalled') }}</p>
             </div>
           </div>
         </div>

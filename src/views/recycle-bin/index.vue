@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useRecycleBinStore } from '@/stores/recycleBin'
 import { useSettingsStore } from '@/stores/settings'
+import { useI18n } from 'vue-i18n'
 import LeftPanel from '@/components/layout/LeftPanel.vue'
 import MainContent from '@/components/layout/MainContent.vue'
 import TrashSidebar from './TrashSidebar.vue'
@@ -12,6 +13,7 @@ import TrashModals from './TrashModals.vue'
 const appStore = useAppStore()
 const recycleBinStore = useRecycleBinStore()
 const settingsStore = useSettingsStore()
+const { t } = useI18n()
 const isDark = computed(() => appStore.isDark)
 const isReady = computed(() => settingsStore.isWorkspaceReady)
 
@@ -26,25 +28,25 @@ const locateId = ref(null)
 
 // ─── Category helpers ───
 const categoryMeta = {
-  folder:      { icon: 'ri-folder-3-line', color: '#FACC15', label: '文件夹' },
-  document:    { icon: 'ri-file-text-line', color: '#6C8AFF', label: '文档' },
-  image:       { icon: 'ri-image-line', color: '#EC4899', label: '图片' },
-  video:       { icon: 'ri-movie-line', color: '#A78BFA', label: '视频' },
-  audio:       { icon: 'ri-music-line', color: '#38BDF8', label: '音频' },
-  archive:     { icon: 'ri-file-zip-line', color: '#FACC15', label: '压缩包' },
-  code:        { icon: 'ri-code-line', color: '#34D399', label: '代码' },
-  chat:        { icon: 'ri-message-3-line', color: '#A78BFA', label: '对话' },
-  note:        { icon: 'ri-booklet-line', color: '#34D399', label: '笔记' },
-  note_folder: { icon: 'ri-folder-3-line', color: '#34D399', label: '笔记文件夹' },
-  artifact: { icon: 'ri-sparkling-line', color: '#68F399', label: '创作产物' },
-  task:      { icon: 'ri-task-line', color: '#60A5FA', label: '任务记录' },
-  conv_group:{ icon: 'ri-group-line', color: '#A78BFA', label: '对话分组' },
-  other:       { icon: 'ri-file-line', color: '#78788a', label: '其他' },
+  folder:      { icon: 'ri-folder-3-line', color: '#FACC15' },
+  document:    { icon: 'ri-file-text-line', color: '#6C8AFF' },
+  image:       { icon: 'ri-image-line', color: '#EC4899' },
+  video:       { icon: 'ri-movie-line', color: '#A78BFA' },
+  audio:       { icon: 'ri-music-line', color: '#38BDF8' },
+  archive:     { icon: 'ri-file-zip-line', color: '#FACC15' },
+  code:        { icon: 'ri-code-line', color: '#34D399' },
+  chat:        { icon: 'ri-message-3-line', color: '#A78BFA' },
+  note:        { icon: 'ri-booklet-line', color: '#34D399' },
+  note_folder: { icon: 'ri-folder-3-line', color: '#34D399' },
+  artifact: { icon: 'ri-sparkling-line', color: '#68F399' },
+  task:      { icon: 'ri-task-line', color: '#60A5FA' },
+  conv_group:{ icon: 'ri-group-line', color: '#A78BFA' },
+  other:       { icon: 'ri-file-line', color: '#78788a' },
 }
 
 function getCategoryIcon(cat) { return categoryMeta[cat]?.icon || 'ri-file-line' }
 function getCategoryColor(cat) { return categoryMeta[cat]?.color || '#78788a' }
-function getCategoryLabel(cat) { return categoryMeta[cat]?.label || cat }
+function getCategoryLabel(cat) { return t(`recycleBin.categories.${cat}`, cat || t('recycleBin.categories.other')) }
 
 function formatSize(bytes) {
   if (!bytes || bytes === 0) return '--'
@@ -56,12 +58,12 @@ function formatSize(bytes) {
 // Format size/metric per item type. DB-typed items use semantic units (msgs / chars)
 function formatItemSize(item) {
   if (!item) return '--'
-  const t = item.item_type
-  if (t === 'conversation') return `${item.size || 0} 条消息`
-  if (t === 'conv_group') return `${item.size || 0} 个对话`
-  if (t === 'task') return item.file_type || '任务'
-  if (t === 'note') return `${item.size || 0} 字`
-  if (t === 'note_folder') return '文件夹'
+  const itemType = item.item_type
+  if (itemType === 'conversation') return t('recycleBin.units.messages', { count: item.size || 0 })
+  if (itemType === 'conv_group') return t('recycleBin.units.conversations', { count: item.size || 0 })
+  if (itemType === 'task') return item.file_type || t('recycleBin.units.task')
+  if (itemType === 'note') return t('recycleBin.units.chars', { count: item.size || 0 })
+  if (itemType === 'note_folder') return t('recycleBin.units.folder')
   return formatSize(item.size)
 }
 

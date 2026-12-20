@@ -1,0 +1,18 @@
+{
+  "title": "欢迎使用 Reviva",
+  "description": "按这个顺序完成基础配置，后续对话、资料和 Agent 才能稳定工作",
+  "progress": "基础准备",
+  "progressHint": "根目录必须设置，其余可稍后完善",
+  "required": "必须",
+  "recommended": "推荐",
+  "optional": "可选",
+  "status": { "set": "已设置", "unset": "未设置", "ready": "已可用", "pending": "待配置", "confirmed": "已确认", "check": "建议检查", "start": "可开始" },
+  "workspace": { "title": "设置授权根目录", "description": "用于保存文档、笔记、Agent 产出与技能配置，也是 Agent 文件读写的安全边界", "action": "设置目录" },
+  "models": { "title": "配置模型服务", "action": "配置模型", "ready": "官方云端模型服务已可用", "configure": "可填写自己的 API Key，或使用官方云端模型按积分付费", "configured": "已配置 {names}{more}", "moreProviders": " 等 {count} 个服务商" },
+  "defaults": { "title": "确认默认模型", "action": "默认模型", "configure": "建议为对话、标题生成、翻译分别确认默认模型", "chat": "对话", "titleModel": "标题", "translation": "翻译", "model": "{label}: {name}" },
+  "agents": { "title": "使用和编辑 Agent", "action": "查看 Agent", "create": "创建 Agent", "configured": "{builtin} 个内置 Agent · {custom} 个自定义 Agent", "available": "内置 Agent 可直接使用，也可以创建自己的 Agent" },
+  "tip": "内置 Agent 配好模型后即可使用；需要更贴合自己流程时，可以在 Agent 页面编辑工具权限、提示词、模型和执行限制。",
+  "tutorial": "新手教程",
+  "later": "稍后再说",
+  "setRoot": "先设置根目录"
+}

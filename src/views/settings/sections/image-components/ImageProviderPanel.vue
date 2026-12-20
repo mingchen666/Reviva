@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { useImageModelsStore, IMAGE_API_FORMATS } from '@/stores/imageModels'
 import OptionSelector from '@/components/OptionSelector.vue'
 import ImageModelCard from './ImageModelCard.vue'
+import { imageApiFormatOptions, imageCopy, imageProviderDescription, imageProviderName } from './imageI18n.js'
 
 const props = defineProps({
   providerId: { type: String, default: null },
@@ -14,12 +15,13 @@ const props = defineProps({
 const emit = defineEmits(['toggle-enabled', 'fetch-models', 'add-model', 'remove-provider', 'save'])
 
 const store = useImageModelsStore()
+const copy = imageCopy
 const showApiKey = ref(false)
 const expanded = ref({})
 
 const provider = computed(() => store.getProvider(props.providerId))
 const isBuiltin = computed(() => !!provider.value?.builtin)
-const formatOptions = IMAGE_API_FORMATS.map(f => ({ value: f.value, label: f.label, description: f.desc }))
+const formatOptions = computed(() => imageApiFormatOptions(IMAGE_API_FORMATS))
 const canFetch = computed(() => provider.value?.apiFormat === 'openai_images' && store.providerConfiguredById(props.providerId))
 
 watch(() => props.providerId, () => {
@@ -51,7 +53,7 @@ function removeModel(mid) { store.removeModelFromProvider(props.providerId, mid)
 </script>
 
 <template>
-  <div v-if="provider" class="flex-1 min-w-0 flex flex-col" :class="isDark ? 'bg-d1' : 'bg-l1'">
+  <div v-if="provider" class="image-provider-panel flex-1 min-w-0 flex flex-col" :class="isDark ? 'bg-d1' : 'bg-l1'">
     <!-- header with actions -->
     <div class="px-5 py-3 shrink-0 border-b" :class="isDark ? 'border-d4' : 'border-bdrL'">
       <div class="flex items-center gap-3">
@@ -61,23 +63,23 @@ function removeModel(mid) { store.removeModelFromProvider(props.providerId, mid)
         </div>
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2">
-            <span class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ provider.name }}</span>
+            <span class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ imageProviderName(provider) }}</span>
             <span v-if="provider.builtin" class="text-[10px] px-1.5 py-0.5 rounded"
-              :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">内置</span>
+              :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">{{ copy('rail.builtin') }}</span>
             <span v-if="provider.configured" class="flex items-center gap-0.5 text-[10px] text-emerald-400">
-              <i class="ri-checkbox-circle-fill text-[11px]" /> 已配置
+              <i class="ri-checkbox-circle-fill text-[11px]" /> {{ copy('status.configured') }}
             </span>
             <span v-else class="flex items-center gap-0.5 text-[10px] text-amber-400">
-              <i class="ri-error-warning-line text-[11px]" /> 未配置
+              <i class="ri-error-warning-line text-[11px]" /> {{ copy('status.unconfigured') }}
             </span>
           </div>
-          <p class="text-[11.5px] mt-0.5 truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ provider.desc || provider.baseUrl }}</p>
+          <p class="text-[11.5px] mt-0.5 break-words leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ imageProviderDescription(provider) }}</p>
         </div>
         <!-- action buttons -->
         <button v-if="!isBuiltin"
           class="h-8 px-2.5 rounded-md text-[11.5px] font-medium border border-red-400/20 text-red-400 hover:bg-red-400/8 transition-colors shrink-0"
           @click="emit('remove-provider')">
-          <i class="ri-delete-bin-line text-[12px]" /> 删除
+          <i class="ri-delete-bin-line text-[12px]" /> {{ copy('provider.delete') }}
         </button>
         <button
           class="h-7 px-3 rounded-md text-[12px] font-medium text-white flex items-center gap-1 transition-opacity shrink-0"
@@ -86,7 +88,7 @@ function removeModel(mid) { store.removeModelFromProvider(props.providerId, mid)
           :class="{ 'opacity-50 cursor-not-allowed': saving }"
           @click="emit('save')">
           <i :class="saving ? 'ri-loader-4-line animate-spin' : 'ri-save-3-line'" class="text-[14px]" />
-          {{ saving ? '保存中' : '保存' }}
+          {{ saving ? copy('provider.saving') : copy('provider.save') }}
         </button>
         <label class="img-switch" :class="provider.enabled ? 'on' : ''">
           <input type="checkbox" :checked="provider.enabled" @change="emit('toggle-enabled', provider)">
@@ -96,16 +98,16 @@ function removeModel(mid) { store.removeModelFromProvider(props.providerId, mid)
     </div>
 
     <!-- content -->
-    <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+    <div class="image-provider-scroll flex-1 overflow-y-auto px-5 py-4 space-y-4">
       <!-- connection card -->
       <div class="rounded-xl border p-4" :class="isDark ? 'border-d4 bg-d2' : 'border-bdrL bg-l2'">
-        <div class="flex items-center gap-2 mb-3">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
           <i class="ri-link text-[14px] text-sky-400" />
-          <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">连接配置</span>
+          <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('provider.connection') }}</span>
         </div>
         <div class="space-y-3">
           <div v-if="!isBuiltin">
-            <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">API 格式</label>
+            <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('provider.apiFormat') }}</label>
             <OptionSelector
               :model-value="provider.apiFormat"
               @update:model-value="v => store.updateProvider(props.providerId, { apiFormat: v })"
@@ -113,14 +115,14 @@ function removeModel(mid) { store.removeModelFromProvider(props.providerId, mid)
               default-accent="sky" size="compact" trigger-class="w-full h-9" />
           </div>
           <div>
-            <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">Base URL</label>
+            <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('provider.baseUrl') }}</label>
             <input :value="provider.baseUrl"
               @input="e => store.updateProvider(props.providerId, { baseUrl: e.target.value })"
               class="w-full h-8 rounded-sm px-3 text-[13px] border outline-none transition-colors"
               :class="inputCls" placeholder="https://api.example.com/v1" />
           </div>
           <div>
-            <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">API Key</label>
+            <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('provider.apiKey') }}</label>
             <div class="relative">
               <input :value="provider.apiKey"
                 :type="showApiKey ? 'text' : 'password'"
@@ -137,10 +139,10 @@ function removeModel(mid) { store.removeModelFromProvider(props.providerId, mid)
           </div>
           <div>
             <div class="flex items-center gap-1.5 mb-1.5">
-              <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">服务商自定义参数</span>
+              <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('provider.providerParams') }}</span>
               <button class="text-[11px] px-1.5 py-0.5 rounded border transition-colors"
                 :class="isDark ? 'border-d4 hover:bg-d3' : 'border-bdrL hover:bg-l3'" :style="{ color: accentHex }"
-                @click="addPParam"><i class="ri-add-line" /> 添加</button>
+                @click="addPParam"><i class="ri-add-line" /> {{ copy('actions.add') }}</button>
             </div>
             <div v-for="(pv, pk) in provider.customParams" :key="pk" class="flex items-center gap-2 mb-1.5">
               <input :value="pk" @change="e => renPParam(pk, e)"
@@ -154,7 +156,7 @@ function removeModel(mid) { store.removeModelFromProvider(props.providerId, mid)
             </div>
             <p v-if="!provider.customParams || !Object.keys(provider.customParams).length"
               class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              暂无。可添加覆盖该服务商所有模型的请求参数。
+              {{ copy('provider.providerParamsEmpty') }}
             </p>
           </div>
         </div>
@@ -162,9 +164,9 @@ function removeModel(mid) { store.removeModelFromProvider(props.providerId, mid)
 
       <!-- model list section -->
       <div>
-        <div class="flex items-center gap-2 mb-3">
+        <div class="flex flex-wrap items-center gap-2 mb-3">
           <i class="ri-stack-line text-[14px] text-sky-400" />
-          <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">模型列表</span>
+          <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('provider.models') }}</span>
           <span class="text-[11px] px-1.5 py-0.5 rounded"
             :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">{{ provider.models.length }}</span>
           <div class="flex-1" />
@@ -174,13 +176,13 @@ function removeModel(mid) { store.removeModelFromProvider(props.providerId, mid)
             :disabled="fetching"
             @click="emit('fetch-models')">
             <i :class="fetching ? 'ri-loader-4-line animate-spin' : 'ri-download-cloud-2-line'" class="text-[13px]" />
-            {{ fetching ? '拉取中...' : '拉取模型' }}
+            {{ fetching ? copy('provider.fetching') : copy('provider.fetch') }}
           </button>
           <button
             class="flex items-center gap-1 px-2.5 py-1 rounded-sm text-[11px] font-medium text-white transition-opacity"
             :style="{ background: accentHex }"
             @click="emit('add-model')">
-            <i class="ri-add-line text-[13px]" /> 添加模型
+            <i class="ri-add-line text-[13px]" /> {{ copy('provider.addModel') }}
           </button>
         </div>
         <div class="space-y-2">
@@ -197,7 +199,7 @@ function removeModel(mid) { store.removeModelFromProvider(props.providerId, mid)
           :class="isDark ? 'border-d4' : 'border-bdrL'">
           <i class="ri-image-add-line text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <p class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            暂无模型，点击「添加模型」或「拉取模型」
+            {{ copy('provider.modelsEmpty') }}
           </p>
         </div>
       </div>

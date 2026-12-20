@@ -8,6 +8,7 @@ import { ImageProviderRepository } from '../../repositories/ImageProviderReposit
 import { createSpeechProviderTables } from '../../schema/SpeechProviderSchema.js'
 import { createLearningMemoryTables } from '../../../learning-memory/LearningMemorySchema.js'
 import { createLearningRunResultTables } from '../LearningRunResultSchema.js'
+import { createLearningSpaceTables, migrateLearningTutorSessions, migrateLearningReviewModes, migrateLearningNoteLinks, migrateLearningConceptIdentities, migrateLearningDocumentIndexes } from '../LearningSpaceSchema.js'
 
 export class VersionedMigrationManager extends BaseRepository {
   _ensureSchemaMigrationsTable() {
@@ -290,6 +291,49 @@ export class VersionedMigrationManager extends BaseRepository {
           // 提醒推送历史：每次到点推送（成功/失败/跳过）落一条，供前端"推送记录"查看
           db.exec("CREATE TABLE IF NOT EXISTS wechat_bot_reminder_log (id TEXT PRIMARY KEY, reminder_id TEXT, reminder_name TEXT NOT NULL DEFAULT '', content TEXT NOT NULL DEFAULT '', target_user_id TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', error TEXT, fired_at TEXT NOT NULL DEFAULT (datetime('now'))); CREATE INDEX IF NOT EXISTS idx_wxbot_reminder_log_fired_at ON wechat_bot_reminder_log(fired_at DESC);")
         },
+      },
+      {
+        version: 16,
+        name: 'create_learning_space',
+        up: db => {
+          createLearningSpaceTables(db)
+          const columns = new Set(db.prepare('PRAGMA table_info(messages)').all().map(item => item.name))
+          if (!columns.has('agent_id')) db.exec("ALTER TABLE messages ADD COLUMN agent_id TEXT DEFAULT ''")
+        },
+      },
+      {
+        version: 17,
+        name: 'index_message_history_cursor',
+        up: db => {
+          // SQLite indexes include rowid as their final tie breaker, including
+          // messages created in the same second. No history rewrite is needed.
+          db.exec("CREATE INDEX IF NOT EXISTS idx_messages_history ON messages(conversation_id, COALESCE(created_at, ''))")
+        },
+      },
+      {
+        version: 18,
+        name: 'learning_tutor_sessions',
+        up: db => migrateLearningTutorSessions(db),
+      },
+      {
+        version: 19,
+        name: 'learning_review_modes_and_attachments',
+        up: db => migrateLearningReviewModes(db),
+      },
+      {
+        version: 20,
+        name: 'learning_note_directory_links',
+        up: db => migrateLearningNoteLinks(db),
+      },
+      {
+        version: 21,
+        name: 'learning_concept_identities',
+        up: db => migrateLearningConceptIdentities(db),
+      },
+      {
+        version: 22,
+        name: 'learning_document_indexes',
+        up: db => migrateLearningDocumentIndexes(db),
       },
     ]
   }

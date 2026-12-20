@@ -2,149 +2,58 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useAppStore } from '@/stores/app';
 import { getAppVersion } from '@/utils/tools'
+import { useI18n } from 'vue-i18n'
 
 const appVersion = getAppVersion()
+const { t } = useI18n()
 const appStore = useAppStore();
 const isDark = computed(() => appStore.isDark);
 
 const mobileOpen = ref(false);
 const visMap = ref(new Set());
 
-const features = [
-  {
-    icon: 'ri-brain-line',
-    title: '智能体系统',
-    desc: '创建专属 AI Agent，绑定模型、Skills 与工具，像和真人助手协作一样自然。',
-    tags: ['多轮对话', '上下文管理', '流式响应', '角色提示词'],
-    accent: '#6C8AFF'
-  },
-  {
-    icon: 'ri-flashlight-line',
-    title: 'Skills 市场',
-    desc: '一键安装 Prompt 能力模块，即装即用，为 Agent 注入专业技能。',
-    tags: ['翻译助手', '文档摘要', '代码审查', '创意写作'],
-    accent: '#A78BFA'
-  },
-  {
-    icon: 'ri-database-2-line',
-    title: '知识库',
-    desc: '导入本地资料，建立结构化知识知识库，Agent 可直接检索引用。',
-    tags: ['向量检索', '40+ 格式', '知识库隔离', '批量管理'],
-    accent: '#34D399'
-  },
-  {
-    icon: 'ri-chat-smile-2-line',
-    title: '学习台',
-    desc: '不是被动阅读，而是主动探索——AI 根据你的理解程度动态调整学习路径。',
-    tags: ['对话问答', '闪卡记忆', '智能测验', '学习统计'],
-    accent: '#F59E0B'
-  },
-  {
-    icon: 'ri-folder-line',
-    title: '文档中心',
-    desc: '树形目录管理，拖拽上传，统一回收站，误删可还原。',
-    tags: ['PDF / DOCX / MD', '拖拽上传', '批量操作', '软删除'],
-    accent: '#F472B6'
-  },
-  {
-    icon: 'ri-shield-check-line',
-    title: '安全沙箱',
-    desc: '授权根目录隔离，Agent 所有文件读写限制在安全区域内。',
-    tags: ['路径沙箱', '权限控制', '操作审计', '系统隔离'],
-    accent: '#38BDF8'
-  },
-  {
-    icon: 'ri-note-line',
-    title: '笔记系统',
-    desc: 'Markdown 笔记与文件夹管理，支持嵌套目录，和对话、文档统一回收站。',
-    tags: ['Markdown', '文件夹', '软删除', '搜索'],
-    accent: '#8B5CF6'
-  },
-  {
-    icon: 'ri-dashboard-3-line',
-    title: '仪表盘',
-    desc: '一览今日学习进度、活跃 Agent、最近文档和任务状态。',
-    tags: ['学习统计', '快捷入口', '最近活动', '任务概览'],
-    accent: '#EC4899'
-  },
-  {
-    icon: 'ri-tools-line',
-    title: '工具管理',
-    desc: '注册自定义工具供 Agent 调用，支持 MCP 协议接入外部工具服务器。',
-    tags: ['自定义工具', 'MCP 协议', '参数配置', '调试面板'],
-    accent: '#14B8A6'
-  }
-];
+const featureIcons = [
+  ['ri-brain-line', '#6C8AFF'], ['ri-flashlight-line', '#A78BFA'], ['ri-database-2-line', '#34D399'],
+  ['ri-chat-smile-2-line', '#F59E0B'], ['ri-folder-line', '#F472B6'], ['ri-shield-check-line', '#38BDF8'],
+  ['ri-note-line', '#8B5CF6'], ['ri-dashboard-3-line', '#EC4899'], ['ri-tools-line', '#14B8A6'],
+]
+const features = computed(() => featureIcons.map(([icon, accent], index) => ({
+  icon, accent,
+  title: t('landing.features.' + index + '.title'),
+  desc: t('landing.features.' + index + '.description'),
+  tags: [0, 1, 2, 3].map(tag => t('landing.features.' + index + '.tags.' + tag)),
+})))
 
-const localReasons = [
-  {
-    icon: 'ri-lock-line',
-    title: '数据不出本机',
-    desc: '所有笔记、对话、文档、Agent 配置都存在你自己的磁盘上。不经过任何第三方服务器，不需要信任任何云服务商。'
-  },
-  {
-    icon: 'ri-speed-line',
-    title: '零延迟响应',
-    desc: '本地 SQLite 查询、本地文件读写、本地索引检索——没有网络往返，没有加载转圈。'
-  },
-  {
-    icon: 'ri-wifi-off-line',
-    title: '离线可用',
-    desc: '断网不影响笔记编辑、文档浏览、知识库管理。AI 对话需要网络，但其他一切照常工作。'
-  },
-  {
-    icon: 'ri-hard-drive-2-line',
-    title: '你的数据你做主',
-    desc: '标准 SQLite 数据库 + 普通文件目录。随时可以备份、迁移、用其他工具读取。没有锁定，没有专有格式。'
-  }
-];
+const localIcons = ['ri-lock-line', 'ri-speed-line', 'ri-wifi-off-line', 'ri-hard-drive-2-line']
+const localReasons = computed(() => localIcons.map((icon, index) => ({
+  icon,
+  title: t('landing.localReasons.' + index + '.title'),
+  desc: t('landing.localReasons.' + index + '.description'),
+})))
 
-const modules = [
-  { icon: 'ri-dashboard-3-line', name: '仪表盘', desc: '学习进度、快捷入口、最近活动' },
-  { icon: 'ri-chat-smile-2-line', name: '学习台', desc: 'AI 对话问答、闪卡、测验' },
-  { icon: 'ri-sparkling-2-line', name: '智能体', desc: '创建和管理 AI Agent' },
-  { icon: 'ri-flashlight-line', name: 'Skills', desc: '能力模块市场' },
-  { icon: 'ri-tools-line', name: '工具', desc: '自定义工具管理' },
-  { icon: 'ri-database-2-line', name: '知识库', desc: '结构化知识知识库' },
-  { icon: 'ri-folder-line', name: '文档', desc: '文件管理与预览' },
-  { icon: 'ri-note-line', name: '笔记', desc: 'Markdown 笔记系统' },
-  { icon: 'ri-list-check-3', name: '任务', desc: '学习任务跟踪' },
-  { icon: 'ri-file-chart-line', name: '输出中心', desc: 'Agent 产出物管理' }
-];
+const moduleIcons = [
+  'ri-dashboard-3-line', 'ri-chat-smile-2-line', 'ri-sparkling-2-line', 'ri-flashlight-line', 'ri-tools-line',
+  'ri-database-2-line', 'ri-folder-line', 'ri-note-line', 'ri-list-check-3', 'ri-file-chart-line',
+]
+const modules = computed(() => moduleIcons.map((icon, index) => ({
+  icon,
+  name: t('landing.modules.' + index + '.name'),
+  desc: t('landing.modules.' + index + '.description'),
+})))
 
-const workflowSteps = [
-  { num: '01', title: '导入资料', desc: '拖入 PDF、笔记、文档，Reviva 自动归类到知识库' },
-  { num: '02', title: '创建 Agent', desc: '选择模型、绑定 Skills、设定角色提示词，打造专属助手' },
-  { num: '03', title: '对话协作', desc: '基于你的资料进行问答、分析、创作，实时流式响应' },
-  { num: '04', title: '产出沉淀', desc: '输出文档、闪卡、思维导图，回到知识库形成闭环' }
-];
+const workflowSteps = computed(() => [0, 1, 2, 3].map(index => ({
+  num: String(index + 1).padStart(2, '0'),
+  title: t('landing.workflowSteps.' + index + '.title'),
+  desc: t('landing.workflowSteps.' + index + '.description'),
+})))
 
-const archCards = [
-  {
-    icon: 'ri-server-line',
-    title: '多 Provider 适配',
-    desc: '支持 6 大模型服务商，Anthropic Claude 和 OpenAI GPT 双适配器架构，自动路由切换。',
-    items: ['Anthropic Claude', 'OpenAI GPT', '6 大模型服务商', '自动路由切换']
-  },
-  {
-    icon: 'ri-puzzle-line',
-    title: '可扩展架构',
-    desc: '基于 DeepAgents 框架和 MCP 协议，Skills、工具、Agent 均可自由扩展。',
-    items: ['DeepAgents 框架', 'MCP 工具协议', '自定义 Skills', 'Sub-Agent 编排']
-  },
-  {
-    icon: 'ri-database-2-line',
-    title: '本地优先存储',
-    desc: 'better-sqlite3 驱动的本地数据库，文件系统管理，软删除回收站，数据完全可控。',
-    items: ['SQLite 数据库', '文件系统管理', '软删除回收站', '数据导入导出']
-  },
-  {
-    icon: 'ri-palette-line',
-    title: '精致桌面体验',
-    desc: 'Electron 30 跨平台，Naive UI 组件库，暗色浅色主题，面板自由拖拽。',
-    items: ['暗色 / 浅色主题', '面板自由拖拽', '全局快捷键', '系统通知集成']
-  }
-];
+const archIcons = ['ri-server-line', 'ri-puzzle-line', 'ri-database-2-line', 'ri-palette-line']
+const archCards = computed(() => archIcons.map((icon, index) => ({
+  icon,
+  title: t('landing.architecture.' + index + '.title'),
+  desc: t('landing.architecture.' + index + '.description'),
+  items: [0, 1, 2, 3].map(item => t('landing.architecture.' + index + '.items.' + item)),
+})))
 
 let observer = null;
 
@@ -183,26 +92,26 @@ function scrollTo(id) {
           <span class="nav__name">Reviva</span>
         </a>
         <nav class="nav__links" :class="{ 'nav__links--open': mobileOpen }">
-          <button @click="scrollTo('features')">功能</button>
-          <button @click="scrollTo('local')">本地优先</button>
-          <button @click="scrollTo('workflow')">工作流</button>
-          <button @click="scrollTo('modules')">模块</button>
-          <button @click="scrollTo('architecture')">架构</button>
-          <button @click="scrollTo('download')">下载</button>
+          <button @click="scrollTo('features')">{{ t('landing.nav.features') }}</button>
+          <button @click="scrollTo('local')">{{ t('landing.nav.local') }}</button>
+          <button @click="scrollTo('workflow')">{{ t('landing.nav.workflow') }}</button>
+          <button @click="scrollTo('modules')">{{ t('landing.nav.modules') }}</button>
+          <button @click="scrollTo('architecture')">{{ t('landing.nav.architecture') }}</button>
+          <button @click="scrollTo('download')">{{ t('landing.nav.download') }}</button>
         </nav>
         <div class="nav__right">
           <button
             class="nav__theme"
             @click="appStore.isDark = !isDark"
-            :title="isDark ? '浅色模式' : '深色模式'"
+            :title="isDark ? t('landing.nav.lightMode') : t('landing.nav.darkMode')"
           >
             <i :class="isDark ? 'ri-sun-line' : 'ri-moon-line'" />
           </button>
-          <a class="nav__gh" href="https://github.com" target="_blank" rel="noopener">
-            <i class="ri-github-fill" />
+          <a class="nav__gh" href="https://github.com" target="_blank" rel="noopener" :aria-label="t('landing.nav.github')">
+            <i class="ri-github-fill" aria-hidden="true" />
           </a>
-          <button class="nav__cta" @click="scrollTo('download')">下载</button>
-          <button class="nav__burger" @click="mobileOpen = !mobileOpen">
+          <button class="nav__cta" @click="scrollTo('download')">{{ t('landing.nav.download') }}</button>
+          <button class="nav__burger" :aria-label="t(mobileOpen ? 'landing.nav.closeMenu' : 'landing.nav.openMenu')" :aria-expanded="mobileOpen" @click="mobileOpen = !mobileOpen">
             <i :class="mobileOpen ? 'ri-close-line' : 'ri-menu-line'" />
           </button>
         </div>
@@ -215,26 +124,25 @@ function scrollTo(id) {
         <div class="hero__text">
           <div class="hero__kicker">
             <span class="hero__dot" />
-            本地优先 · 开源免费 · 跨平台
+            {{ t('landing.hero.kicker') }}
           </div>
           <h1 class="hero__h1">
-            你的第二大脑，
+            {{ t('landing.hero.title') }}
             <br />
-            在桌面上觉醒
+            {{ t('landing.hero.titleSecond') }}
           </h1>
           <p class="hero__p">
-            Reviva 是一个
-            <strong>本地学习工作平台</strong>
-            ——将资料管理、知识库、AI Agent、笔记、文档整合在一个桌面应用里。
-            不是又一个聊天窗口，而是一个让知识真正流动起来的学习知识库。
+            {{ t('landing.hero.description') }}
+            <strong>{{ t('landing.hero.platform') }}</strong>
+            {{ t('landing.hero.descriptionRest') }}
           </p>
           <div class="hero__actions">
             <button class="btn btn--primary" @click="scrollTo('download')">
               <i class="ri-download-2-line" />
-              免费下载
+              {{ t('landing.hero.download') }}
             </button>
             <button class="btn btn--outline" @click="scrollTo('features')">
-              了解更多
+              {{ t('landing.hero.more') }}
               <i class="ri-arrow-right-line" />
             </button>
           </div>
@@ -262,17 +170,17 @@ function scrollTo(id) {
               <span class="mockup__dot mockup__dot--r" />
               <span class="mockup__dot mockup__dot--y" />
               <span class="mockup__dot mockup__dot--g" />
-              <span class="mockup__title">Reviva — 学习台</span>
+              <span class="mockup__title">{{ t('landing.demo.title') }}</span>
             </div>
             <div class="mockup__body">
               <aside class="mockup__side">
                 <div class="mockup__navi mockup__navi--active">
                   <i class="ri-chat-smile-2-line" />
-                  <span>学习台</span>
+                  <span>{{ t('landing.demo.workchat') }}</span>
                 </div>
                 <div class="mockup__navi">
                   <i class="ri-sparkling-2-line" />
-                  <span>智能体</span>
+                  <span>{{ t('landing.demo.agents') }}</span>
                 </div>
                 <div class="mockup__navi">
                   <i class="ri-flashlight-line" />
@@ -280,19 +188,19 @@ function scrollTo(id) {
                 </div>
                 <div class="mockup__navi">
                   <i class="ri-database-2-line" />
-                  <span>知识库</span>
+                  <span>{{ t('landing.demo.spaces') }}</span>
                 </div>
                 <div class="mockup__navi">
                   <i class="ri-folder-line" />
-                  <span>文档</span>
+                  <span>{{ t('landing.demo.documents') }}</span>
                 </div>
                 <div class="mockup__navi">
                   <i class="ri-note-line" />
-                  <span>笔记</span>
+                  <span>{{ t('landing.demo.notes') }}</span>
                 </div>
                 <div class="mockup__navi">
                   <i class="ri-dashboard-3-line" />
-                  <span>仪表盘</span>
+                  <span>{{ t('landing.demo.dashboard') }}</span>
                 </div>
               </aside>
               <main class="mockup__main">
@@ -300,7 +208,7 @@ function scrollTo(id) {
                   <div class="mockup__avatar"><i class="ri-robot-2-line" /></div>
                   <div>
                     <div class="mockup__agent">Research Agent</div>
-                    <div class="mockup__status">在线 · Claude Sonnet · 3 Skills 已加载</div>
+                    <div class="mockup__status">{{ t('landing.demo.online') }}</div>
                   </div>
                 </div>
                 <div class="mockup__msgs">
@@ -319,10 +227,10 @@ function scrollTo(id) {
                 <div class="mockup__ref">
                   <i class="ri-attachment-line" />
                   <span>论文_深度学习综述.pdf</span>
-                  <span class="mockup__ref-tag">知识库</span>
+                  <span class="mockup__ref-tag">{{ t('landing.demo.referenceTag') }}</span>
                 </div>
                 <div class="mockup__input">
-                  <span>输入消息...</span>
+                  <span>{{ t('landing.demo.input') }}</span>
                   <span class="mockup__send"><i class="ri-send-plane-fill" /></span>
                 </div>
               </main>
@@ -336,9 +244,9 @@ function scrollTo(id) {
     <section class="statement">
       <div class="statement__inner">
         <p class="statement__text">
-          大多数 AI 工具只给你一个对话框。
+          {{ t('landing.statement.first') }}
           <br />
-          <strong>Reviva 给你一整个本地学习工作知识库。</strong>
+          <strong>{{ t('landing.statement.second') }}</strong>
         </p>
       </div>
     </section>
@@ -347,12 +255,12 @@ function scrollTo(id) {
     <section id="features" class="sec">
       <div class="sec__inner">
         <div class="sec__head" data-a-id="f-head">
-          <div class="sec__tag" :class="{ 'fade-up': vis('f-head') }">核心功能</div>
+          <div class="sec__tag" :class="{ 'fade-up': vis('f-head') }">{{ t('landing.section.featuresTag') }}</div>
           <h2 class="sec__h2" :class="{ 'fade-up': vis('f-head') }">
-            不只是聊天，是完整的学习链路
+            {{ t('landing.section.featuresTitle') }}
           </h2>
           <p class="sec__p" :class="{ 'fade-up': vis('f-head') }">
-            从资料导入到知识产出，Reviva 覆盖学习的每一个环节
+            {{ t('landing.section.featuresDescription') }}
           </p>
         </div>
 
@@ -380,10 +288,10 @@ function scrollTo(id) {
     <section id="local" class="sec sec--alt">
       <div class="sec__inner">
         <div class="sec__head" data-a-id="loc-head">
-          <div class="sec__tag" :class="{ 'fade-up': vis('loc-head') }">设计理念</div>
-          <h2 class="sec__h2" :class="{ 'fade-up': vis('loc-head') }">为什么是本地优先？</h2>
+          <div class="sec__tag" :class="{ 'fade-up': vis('loc-head') }">{{ t('landing.section.localTag') }}</div>
+          <h2 class="sec__h2" :class="{ 'fade-up': vis('loc-head') }">{{ t('landing.section.localTitle') }}</h2>
           <p class="sec__p" :class="{ 'fade-up': vis('loc-head') }">
-            你的知识应该住在你的电脑上，而不是别人的服务器里
+            {{ t('landing.section.localDescription') }}
           </p>
         </div>
 
@@ -408,8 +316,8 @@ function scrollTo(id) {
     <section id="workflow" class="sec">
       <div class="sec__inner">
         <div class="sec__head" data-a-id="w-head">
-          <div class="sec__tag" :class="{ 'fade-up': vis('w-head') }">使用流程</div>
-          <h2 class="sec__h2" :class="{ 'fade-up': vis('w-head') }">从资料到产出，四步完成</h2>
+          <div class="sec__tag" :class="{ 'fade-up': vis('w-head') }">{{ t('landing.section.workflowTag') }}</div>
+          <h2 class="sec__h2" :class="{ 'fade-up': vis('w-head') }">{{ t('landing.section.workflowTitle') }}</h2>
         </div>
 
         <div class="steps">
@@ -433,10 +341,10 @@ function scrollTo(id) {
     <section id="modules" class="sec sec--alt">
       <div class="sec__inner">
         <div class="sec__head" data-a-id="m-head">
-          <div class="sec__tag" :class="{ 'fade-up': vis('m-head') }">产品模块</div>
-          <h2 class="sec__h2" :class="{ 'fade-up': vis('m-head') }">一个应用，十个模块</h2>
+          <div class="sec__tag" :class="{ 'fade-up': vis('m-head') }">{{ t('landing.section.modulesTag') }}</div>
+          <h2 class="sec__h2" :class="{ 'fade-up': vis('m-head') }">{{ t('landing.section.modulesTitle') }}</h2>
           <p class="sec__p" :class="{ 'fade-up': vis('m-head') }">
-            从仪表盘到回收站，覆盖完整的本地学习工作流
+            {{ t('landing.section.modulesDescription') }}
           </p>
         </div>
 
@@ -463,10 +371,10 @@ function scrollTo(id) {
     <section id="architecture" class="sec">
       <div class="sec__inner">
         <div class="sec__head" data-a-id="a-head">
-          <div class="sec__tag" :class="{ 'fade-up': vis('a-head') }">技术架构</div>
-          <h2 class="sec__h2" :class="{ 'fade-up': vis('a-head') }">为深度使用而设计</h2>
+          <div class="sec__tag" :class="{ 'fade-up': vis('a-head') }">{{ t('landing.section.architectureTag') }}</div>
+          <h2 class="sec__h2" :class="{ 'fade-up': vis('a-head') }">{{ t('landing.section.architectureTitle') }}</h2>
           <p class="sec__p" :class="{ 'fade-up': vis('a-head') }">
-            灵活的插件架构，本地优先的数据策略，企业级的安全隔离
+            {{ t('landing.section.architectureDescription') }}
           </p>
         </div>
 
@@ -522,8 +430,8 @@ function scrollTo(id) {
     <!-- ===== DOWNLOAD ===== -->
     <section id="download" class="sec sec--cta">
       <div class="sec__inner" data-a-id="cta" :class="{ 'fade-up': vis('cta') }">
-        <h2 class="cta__h2">开始你的智能学习之旅</h2>
-        <p class="cta__p">免费、开源、跨平台。你的数据永远留在本地。</p>
+        <h2 class="cta__h2">{{ t('landing.downloadSection.title') }}</h2>
+        <p class="cta__p">{{ t('landing.downloadSection.description') }}</p>
 
         <div class="dl-grid">
           <button class="dl-card">
@@ -554,7 +462,7 @@ function scrollTo(id) {
 
         <div class="cta__gh">
           <i class="ri-github-fill" />
-          <span>Star on GitHub — 开源项目，欢迎贡献</span>
+          <span>{{ t('landing.downloadSection.github') }}</span>
         </div>
       </div>
     </section>
@@ -569,33 +477,33 @@ function scrollTo(id) {
           </div>
           <div class="foot__cols">
             <div class="foot__col">
-              <h4>产品</h4>
-              <a href="#">功能介绍</a>
-              <a href="#">更新日志</a>
-              <a href="#">路线图</a>
+              <h4>{{ t('landing.footer.product') }}</h4>
+              <a href="#">{{ t('landing.footer.features') }}</a>
+              <a href="#">{{ t('landing.footer.changelog') }}</a>
+              <a href="#">{{ t('landing.footer.roadmap') }}</a>
             </div>
             <div class="foot__col">
-              <h4>资源</h4>
-              <a href="#/docs">文档</a>
+              <h4>{{ t('landing.footer.resources') }}</h4>
+              <a href="#/docs">{{ t('landing.footer.docs') }}</a>
               <a href="#">GitHub</a>
-              <a href="#">API 参考</a>
+              <a href="#">{{ t('landing.footer.api') }}</a>
             </div>
             <div class="foot__col">
-              <h4>社区</h4>
+              <h4>{{ t('landing.footer.community') }}</h4>
               <a href="#">Discord</a>
-              <a href="#">讨论区</a>
-              <a href="#">反馈</a>
+              <a href="#">{{ t('landing.footer.discussion') }}</a>
+              <a href="#">{{ t('landing.footer.feedback') }}</a>
             </div>
             <div class="foot__col">
-              <h4>法律</h4>
-              <a href="#">隐私政策</a>
-              <a href="#">用户协议</a>
-              <a href="#">开源许可</a>
+              <h4>{{ t('landing.footer.legal') }}</h4>
+              <a href="#">{{ t('landing.footer.privacy') }}</a>
+              <a href="#">{{ t('landing.footer.terms') }}</a>
+              <a href="#">{{ t('landing.footer.license') }}</a>
             </div>
           </div>
         </div>
         <div class="foot__bottom">
-          <span>&copy; 2025 Reviva. 本地优先的智能学习工作平台。</span>
+          <span>{{ t('landing.footer.copyright') }}</span>
         </div>
       </div>
     </footer>
@@ -1809,6 +1717,39 @@ function scrollTo(id) {
   }
   .foot__col {
     min-width: 120px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 900px) {
+  :lang(en) .nav__links {
+    display: none;
+  }
+
+  :lang(en) .nav__links--open {
+    display: flex;
+    position: fixed;
+    top: var(--nav-h);
+    left: 0;
+    right: 0;
+    z-index: 199;
+    flex-direction: column;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--glass-b);
+    background: var(--glass);
+    backdrop-filter: blur(16px);
+  }
+
+  :lang(en) .nav__links button {
+    padding: 12px 14px;
+    text-align: left;
+  }
+
+  :lang(en) .nav__burger {
+    display: grid;
+  }
+
+  :lang(en) .nav__cta {
+    display: none;
   }
 }
 </style>

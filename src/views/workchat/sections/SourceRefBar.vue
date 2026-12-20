@@ -1,6 +1,7 @@
 <script setup>
 import { NPopover } from 'naive-ui'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   kbSources: { type: Array, default: () => [] },
@@ -8,13 +9,14 @@ const props = defineProps({
 })
 
 const expandedKeys = ref(new Set())
+const { t } = useI18n()
 
 const sources = computed(() => {
   const seen = new Set()
   const out = []
   for (const source of props.kbSources || []) {
     if (!source) continue
-    const docName = String(source.docName || source.document_name || source.source || source.title || '知识库片段')
+    const docName = String(source.docName || source.document_name || source.source || source.title || t('workchat.sources.knowledgeSnippet'))
     const snippet = String(source.snippet || source.content || source.text || '')
     const documentId = source.documentId || source.document_id || source.metadata?.document_id || ''
     const key = [
@@ -52,11 +54,11 @@ function kbKey(s, idx) {
 
 function recallLabel(type) {
   const labels = {
-    vector_search: '向量',
-    fulltext_search: '全文',
-    graph_search: '图谱',
-    summary_search: '摘要',
-    vision_search: '视觉',
+    vector_search: t('workchat.sources.recall.vector'),
+    fulltext_search: t('workchat.sources.recall.fulltext'),
+    graph_search: t('workchat.sources.recall.graph'),
+    summary_search: t('workchat.sources.recall.summary'),
+    vision_search: t('workchat.sources.recall.vision'),
   }
   return labels[type] || type || ''
 }
@@ -71,12 +73,12 @@ function recallLabel(type) {
         <button class="source-chip"
           :class="isDark ? 'bg-agent-400/8 text-agent-400 border-agent-400/14 hover:bg-agent-400/12' : 'bg-agent-50 text-agent-500 border-agent-100 hover:bg-agent-100'">
           <i class="ri-book-open-line text-[10px]" />
-          <span>知识库 {{ sources.length }}</span>
+          <span>{{ $t('workchat.sources.count', { count: sources.length }) }}</span>
         </button>
       </template>
       <div class="source-panel" :class="isDark ? 'bg-d3 border-bdr' : 'bg-white border-bdrL'">
         <div class="source-panel-title" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-          知识库引用（{{ sources.length }}）
+          {{ $t('workchat.sources.references', { count: sources.length }) }}
         </div>
         <div class="source-list">
           <div
@@ -88,7 +90,7 @@ function recallLabel(type) {
             <div class="src-head">
               <div class="src-name" :title="s.docName || ''" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
                 <span class="src-index" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">#{{ idx + 1 }}</span>
-                <span class="src-doc">{{ s.docName || `文档 ${idx + 1}` }}</span>
+                <span class="src-doc">{{ s.docName || $t('workchat.sources.documentNumber', { index: idx + 1 }) }}</span>
               </div>
               <div class="src-meta">
                 <span v-if="recallLabel(s.recallType)" class="src-recall" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
@@ -103,11 +105,11 @@ function recallLabel(type) {
               class="src-snippet"
               :class="[isDark ? 'text-wt-sub' : 'text-lt-sub', { expanded: isExpanded(kbKey(s, idx)) }]"
             >
-              {{ s.snippet || '暂无内容' }}
+              {{ s.snippet || $t('workchat.artifacts.noContent') }}
             </div>
             <button v-if="(s.snippet || '').length > 80" @click.stop="toggleExpand(kbKey(s, idx))"
               class="src-toggle" :class="isDark ? 'text-agent-400' : 'text-agent-500'">
-              {{ isExpanded(kbKey(s, idx)) ? '收起' : '展开' }}
+              {{ $t(isExpanded(kbKey(s, idx)) ? 'workchat.agent.collapse' : 'workchat.agent.expand') }}
             </button>
           </div>
         </div>

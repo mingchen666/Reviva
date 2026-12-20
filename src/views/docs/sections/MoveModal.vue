@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import MsModal from '@/components/MsModal/MsModal.vue'
 import MoveFolderRow from './MoveFolderRow.vue'
 import { ref, computed, watch } from 'vue'
@@ -88,7 +89,7 @@ function handleSubmit() {
           <i class="ri-folder-transfer-line text-[16px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[13px] font-bold truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">移动到...</div>
+          <div class="text-[13px] font-bold truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.docs.sections.move-modal.move-to') }}</div>
           <div class="text-[10px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
             <i :class="item?.isDirectory ? 'ri-folder-line' : 'ri-file-line'" class="text-[10px] mr-0.5" />
             {{ item?.name }}
@@ -98,7 +99,7 @@ function handleSubmit() {
     </template>
 
     <div class="text-[10px] font-bold uppercase tracking-wider mb-2"
-      :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">选择目标文件夹</div>
+      :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.move-modal.choose-a-destination-folder') }}</div>
 
     <div class="rounded-lg border max-h-[360px] overflow-y-auto thin-scroll"
       :class="isDark ? 'bg-d0 border-d4' : 'bg-l3 border-bdrL'">
@@ -116,10 +117,10 @@ function handleSubmit() {
             : (isDark ? 'hover:bg-white/4' : 'hover:bg-l4')
         ]">
         <i class="ri-home-4-line text-[14px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-        <span class="text-[12px] font-medium flex-1" :class="isDark ? 'text-wt-main' : 'text-lt-main'">全部文档（根目录）</span>
+        <span class="text-[12px] font-medium flex-1" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.docs.sections.move-modal.all-documents-root-folder') }}</span>
         <i v-if="selectedPath === '' && !isDisabled('')" class="ri-check-line text-[14px]"
           :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-        <span v-else-if="isDisabled('')" class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">当前位置</span>
+        <span v-else-if="isDisabled('')" class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.move-modal.current-location') }}</span>
       </div>
 
       <!-- Folder rows -->
@@ -139,7 +140,7 @@ function handleSubmit() {
       </template>
       <div v-else class="px-3 py-6 text-center">
         <i class="ri-folders-line text-[20px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">暂无文件夹</p>
+        <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.move-modal.no-folders-yet') }}</p>
       </div>
     </div>
 
@@ -147,14 +148,14 @@ function handleSubmit() {
     <div class="mt-3 px-3 py-2 rounded-lg flex items-center gap-2"
       :class="isDark ? 'bg-d0' : 'bg-l3'">
       <i class="ri-arrow-right-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-      <span class="text-[10.5px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">目标位置：</span>
+      <span class="text-[10.5px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.move-modal.destination') }}</span>
       <span class="text-[11px] font-medium font-mono truncate"
-        :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ selectedPath || '根目录' }}</span>
+        :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ selectedPath || t('knowledge.docs.sections.move-modal.root-folder') }}</span>
     </div>
 
     <template #footer="{ close }">
       <button @click="close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-        :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+        :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ $t('knowledge.docs.sections.move-modal.cancel') }}</button>
       <button @click="handleSubmit"
         :disabled="!canSubmit"
         class="px-4 py-2 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1.5"
@@ -162,7 +163,7 @@ function handleSubmit() {
           ? (isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600')
           : (isDark ? 'bg-d0 text-wt-dim cursor-not-allowed' : 'bg-l4 text-lt-aux cursor-not-allowed')">
         <i class="ri-folder-transfer-line text-[12px]" />
-        移动到此
+        {{ $t('knowledge.docs.sections.move-modal.move-here') }}
       </button>
     </template>
   </MsModal>

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
@@ -8,6 +9,7 @@ const appStore = useAppStore()
 const isDark = computed(() => appStore.isDark)
 const msg = useMessage()
 const mbox = useMessageBox()
+const { t, tm } = useI18n({ useScope: 'global' })
 
 const loading = ref(true)
 const saving = ref(false)
@@ -22,22 +24,22 @@ const available = computed(() => !!gateway())
 const running = computed(() => !!status.value?.running)
 const keyConfigured = computed(() => !!status.value?.apiKey?.configured)
 const serviceAddress = computed(() => status.value?.address || `http://127.0.0.1:${port.value || 1210}`)
-const maskedKey = computed(() => keyConfigured.value ? `msk_••••••••••••••••••••••••••••${status.value?.apiKey?.hint || ''}` : '尚未创建')
+const maskedKey = computed(() => keyConfigured.value ? `msk_••••••••••••••••••••••••••••${status.value?.apiKey?.hint || ''}` : t('settings.localGateway.key.notCreated'))
 const displayedKey = computed(() => showKey.value && visibleKey.value ? visibleKey.value : maskedKey.value)
 
 const DOCS_URL = 'https://www.reviva.cn'
 
-const endpointGroups = [
+const endpointGroups = computed(() => [
   {
-    label: 'OpenAI 兼容',
+    label: t('settings.localGateway.api.groups.openai'),
     items: [
       {
-        id: 'models', method: 'GET', path: '/v1/models', name: '模型列表', auth: true,
-        desc: '获取可作为 OpenAI model 调用的普通 Agent 列表，返回 OpenAI 兼容的 models list 格式。',
-        requestTitle: '请求示例', requestLang: 'bash',
+        id: 'models', method: 'GET', path: '/v1/models', name: t('settings.localGateway.api.endpoints.models.name'), auth: true,
+        desc: t('settings.localGateway.api.endpoints.models.description'),
+        requestTitle: t('settings.localGateway.api.requestExample'), requestLang: 'bash',
         request: `curl http://127.0.0.1:1210/v1/models \\
   -H "Authorization: Bearer $REVIVA_API_KEY"`,
-        responseTitle: '响应示例', responseLang: 'json',
+        responseTitle: t('settings.localGateway.api.responseExample'), responseLang: 'json',
         response: `{
   "object": "list",
   "data": [
@@ -48,71 +50,59 @@ const endpointGroups = [
     }
   ]
 }`,
-        notes: [
-          '也支持 GET /v1/models/:agentId 查询单个模型',
-        ],
+        notes: tm('settings.localGateway.api.endpoints.models.notes'),
       },
       {
-        id: 'chat', method: 'POST', path: '/v1/chat/completions', name: '对话调用（推荐）', auth: true,
-        desc: 'OpenAI 兼容的 Agent 调用入口。请求中的 model 填 Reviva 的 agentId，支持标准 messages 与 stream 字段。',
-        requestTitle: '请求体', requestLang: 'json',
+        id: 'chat', method: 'POST', path: '/v1/chat/completions', name: t('settings.localGateway.api.endpoints.chat.name'), auth: true,
+        desc: t('settings.localGateway.api.endpoints.chat.description'),
+        requestTitle: t('settings.localGateway.api.requestBody'), requestLang: 'json',
         request: `{
   "model": "agent_123",
   "messages": [
-    { "role": "system", "content": "回答要简洁" },
-    { "role": "user", "content": "介绍一下当前项目" }
+    { "role": "system", "content": "${t('settings.localGateway.api.examples.chatSystem')}" },
+    { "role": "user", "content": "${t('settings.localGateway.api.examples.chatUser')}" }
   ],
   "stream": true,
   "stream_options": { "include_usage": true }
 }`,
-        responseTitle: '响应示例（流式）', responseLang: 'sse',
-        response: `data: {"id":"chatcmpl_xxx","object":"chat.completion.chunk","choices":[{"delta":{"content":"你好"},"finish_reason":null}]}
+        responseTitle: t('settings.localGateway.api.streamResponse'), responseLang: 'sse',
+        response: `data: {"id":"chatcmpl_xxx","object":"chat.completion.chunk","choices":[{"delta":{"content":"${t('settings.localGateway.api.examples.chatResponse')}"},"finish_reason":null}]}
 
 data: [DONE]`,
-        notes: [
-          'model 填 Reviva 的 agentId，而非供应商模型名',
-          'messages[].content 支持多模态（text + image_url），单张图片约 10 MB',
-          '默认临时会话，传入 conversationId 才会长期保留对话',
-          '推理内容在 reasoning_content，不混入正文 content',
-          '流式返回 usage 需设置 stream_options.include_usage=true',
-        ],
+        notes: tm('settings.localGateway.api.endpoints.chat.notes'),
       },
       {
-        id: 'responses', method: 'POST', path: '/v1/responses', name: 'Responses 调用', auth: true,
-        desc: 'OpenAI Responses 风格的调用入口，model 同样填 agentId，支持内置 web_search 工具与推理强度控制。',
-        requestTitle: '请求体', requestLang: 'json',
+        id: 'responses', method: 'POST', path: '/v1/responses', name: t('settings.localGateway.api.endpoints.responses.name'), auth: true,
+        desc: t('settings.localGateway.api.endpoints.responses.description'),
+        requestTitle: t('settings.localGateway.api.requestBody'), requestLang: 'json',
         request: `{
   "model": "agent_123",
-  "instructions": "回答简洁并给出来源",
-  "input": "搜索并总结相关资料",
+  "instructions": "${t('settings.localGateway.api.examples.responsesInstructions')}",
+  "input": "${t('settings.localGateway.api.examples.responsesInput')}",
   "tools": [{ "type": "web_search" }],
   "reasoning": { "effort": "high" },
   "stream": true
 }`,
-        responseTitle: '响应事件（流式）', responseLang: 'text',
+        responseTitle: t('settings.localGateway.api.streamEvents'), responseLang: 'text',
         response: `response.created
 response.reasoning_summary_text.delta
 response.output_text.delta
 response.output_item.added / done
-response.completed   // 含 usage 与 reviva_usage
+response.completed   ${t('settings.localGateway.api.examples.responsesCompletedComment')}
 response.failed`,
-        notes: [
-          'web_search 仅使用 Agent 已配置的联网工具，不会扩大权限',
-          'reasoning.effort 支持 minimal / low / medium / high / xhigh',
-          '客户端自定义 function 工具首期不支持',
-        ],
+        notes: tm('settings.localGateway.api.endpoints.responses.notes'),
       },
     ],
   },
   {
-    label: '服务调试',
+    label: t('settings.localGateway.api.groups.debug'),
     items: [
       {
-        id: 'health', method: 'GET', path: '/api/v1/health', name: '健康检查', auth: false,
-        desc: '返回非敏感服务信息，无需 API Key。客户端启动或排查连通性时应优先调用此接口。',
-        requestTitle: '请求示例', requestLang: 'bash',
+        id: 'health', method: 'GET', path: '/api/v1/health', name: t('settings.localGateway.api.endpoints.health.name'), auth: false,
+        desc: t('settings.localGateway.api.endpoints.health.description'),
+        requestTitle: t('settings.localGateway.api.requestExample'), requestLang: 'bash',
         request: `curl http://127.0.0.1:1210/api/v1/health`,
-        responseTitle: '响应示例', responseLang: 'json',
+        responseTitle: t('settings.localGateway.api.responseExample'), responseLang: 'json',
         response: `{
   "service": "reviva-local-gateway",
   "status": "ok",
@@ -121,18 +111,15 @@ response.failed`,
   "instanceId": "public-instance-fingerprint",
   "lanEnabled": false
 }`,
-        notes: [
-          '无需 API Key，可用于连通性探测',
-          '建议客户端启动时先调用 /health，再调用 /capabilities',
-        ],
+        notes: tm('settings.localGateway.api.endpoints.health.notes'),
       },
       {
-        id: 'status', method: 'GET', path: '/api/v1/gateway/status', name: '服务状态', auth: true,
-        desc: '返回当前会话的服务状态、监听地址与 API Key 的非敏感状态，不会返回完整 Key。',
-        requestTitle: '请求示例', requestLang: 'bash',
+        id: 'status', method: 'GET', path: '/api/v1/gateway/status', name: t('settings.localGateway.api.endpoints.gatewayStatus.name'), auth: true,
+        desc: t('settings.localGateway.api.endpoints.gatewayStatus.description'),
+        requestTitle: t('settings.localGateway.api.requestExample'), requestLang: 'bash',
         request: `curl http://127.0.0.1:1210/api/v1/gateway/status \\
   -H "Authorization: Bearer $REVIVA_API_KEY"`,
-        responseTitle: '响应示例', responseLang: 'json',
+        responseTitle: t('settings.localGateway.api.responseExample'), responseLang: 'json',
         response: `{
   "running": true,
   "address": "http://127.0.0.1:1210",
@@ -150,15 +137,11 @@ response.failed`,
   },
   "protocolVersion": "1.0"
 }`,
-        notes: [
-          '需要 API Key',
-          '不会返回完整 API Key，仅返回 hint',
-          '另有 /gateway/audit-logs 与 /gateway/diagnostics 可供排查',
-        ],
+        notes: tm('settings.localGateway.api.endpoints.gatewayStatus.notes'),
       },
     ],
   },
-]
+])
 
 function methodClass(method) {
   const map = {
@@ -254,9 +237,9 @@ async function testConnection() {
     clearTimeout(timer)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const data = await res.json()
-    testResult.value = { ok: true, message: data?.status === 'ok' ? `服务可达 · v${data.appVersion || '?'}` : '服务可达' }
+    testResult.value = { ok: true, message: data?.status === 'ok' ? t('settings.localGateway.status.reachableVersion', { version: data.appVersion || '?' }) : t('settings.localGateway.status.reachable') }
   } catch (error) {
-    testResult.value = { ok: false, message: error?.name === 'AbortError' ? '连接超时' : '无法连接服务' }
+    testResult.value = { ok: false, message: error?.name === 'AbortError' ? t('settings.localGateway.status.timeout') : t('settings.localGateway.status.unreachable') }
   } finally {
     testing.value = false
   }
@@ -279,7 +262,7 @@ async function refreshStatus() {
     port.value = String(next?.configuredPort || 1210)
     lanHost.value = next?.lanHost || ''
   } catch (error) {
-    msg.error(error?.message || '无法读取本地开放服务状态')
+    msg.error(error?.message || t('settings.localGateway.errors.readStatus'))
   } finally {
     loading.value = false
   }
@@ -293,7 +276,7 @@ async function updateConfig(patch, successText = '') {
     port.value = String(status.value?.configuredPort || 1210)
     if (successText) msg.success(successText)
   } catch (error) {
-    msg.error(error?.message || '保存本地开放服务设置失败')
+    msg.error(error?.message || t('settings.localGateway.errors.saveSettings'))
     await refreshStatus()
   } finally {
     saving.value = false
@@ -301,31 +284,31 @@ async function updateConfig(patch, successText = '') {
 }
 
 async function toggleService() {
-  await updateConfig({ enabled: !status.value?.enabled }, status.value?.enabled ? '本地开放服务已关闭' : '本地开放服务已开启')
+  await updateConfig({ enabled: !status.value?.enabled }, status.value?.enabled ? t('settings.localGateway.status.disabled') : t('settings.localGateway.status.enabled'))
 }
 async function savePort() {
   const value = Number(port.value)
   if (!Number.isInteger(value) || value < 1 || value > 65535) {
-    msg.warning('端口必须是 1 到 65535 之间的整数')
+    msg.warning(t('settings.localGateway.listener.invalidPort'))
     port.value = String(status.value?.configuredPort || 1210)
     return
   }
   if (value === Number(status.value?.configuredPort || 1210)) return
-  await updateConfig({ port: value }, '端口设置已保存')
+  await updateConfig({ port: value }, t('settings.localGateway.listener.portSaved'))
 }
 async function toggleLan() {
   if (!status.value?.lanEnabled && !isLanIpv4(lanHost.value)) {
-    msg.warning('请先填写有效的局域网 IPv4 地址，例如 192.168.1.20')
+    msg.warning(t('settings.localGateway.listener.invalidLanAddressExample'))
     return
   }
   await updateConfig({ lanEnabled: !status.value?.lanEnabled, lanHost: lanHost.value.trim() },
-    status.value?.lanEnabled ? '局域网访问已关闭' : '局域网访问已开启')
+    status.value?.lanEnabled ? t('settings.localGateway.listener.lanClosed') : t('settings.localGateway.listener.lanOpened'))
 }
 async function saveLanHost() {
   const value = lanHost.value.trim()
-  if (value && !isLanIpv4(value)) { msg.warning('请输入有效的局域网 IPv4 地址'); return }
+  if (value && !isLanIpv4(value)) { msg.warning(t('settings.localGateway.listener.invalidLanAddress')); return }
   if (value === String(status.value?.lanHost || '')) return
-  await updateConfig({ lanHost: value }, '局域网地址已保存')
+  await updateConfig({ lanHost: value }, t('settings.localGateway.listener.lanAddressSaved'))
 }
 async function createKey() {
   if (!available.value) return
@@ -334,15 +317,15 @@ async function createKey() {
     visibleKey.value = result.key
     showKey.value = true
     await refreshStatus()
-    msg.success('API Key 已创建，可以随时显示、隐藏或复制')
-  } catch (error) { msg.error(error?.message || '创建 API Key 失败') }
+    msg.success(t('settings.localGateway.key.created'))
+  } catch (error) { msg.error(error?.message || t('settings.localGateway.key.createFailed')) }
 }
 async function resetKey() {
   const confirmed = await mbox.confirm({
-    title: '重新生成 API Key',
-    subtitle: '所有正在使用旧 Key 的集成会立即失效',
-    message: '重新生成后，完整 Key 只在当前页面显示。请及时复制并更新浏览器插件、CLI 或其他软件。',
-    variant: 'warning', confirmText: '重新生成', cancelText: '取消',
+    title: t('settings.localGateway.key.regenerateTitle'),
+    subtitle: t('settings.localGateway.key.regenerateSubtitle'),
+    message: t('settings.localGateway.key.regenerateMessage'),
+    variant: 'warning', confirmText: t('settings.localGateway.key.regenerateConfirm'), cancelText: t('common.cancel'),
   })
   if (!confirmed) return
   try {
@@ -350,23 +333,23 @@ async function resetKey() {
     visibleKey.value = result.key
     showKey.value = true
     await refreshStatus()
-    msg.success('API Key 已重新生成')
-  } catch (error) { msg.error(error?.message || '重新生成 API Key 失败') }
+    msg.success(t('settings.localGateway.key.regenerateSuccess'))
+  } catch (error) { msg.error(error?.message || t('settings.localGateway.key.regenerateFailed')) }
 }
 async function copyText(text, successText) {
   if (!text) return
   try {
     await navigator.clipboard.writeText(text)
     msg.success(successText)
-  } catch { msg.error('复制失败，请手动复制') }
+  } catch { msg.error(t('settings.localGateway.errors.copyFailed')) }
 }
 async function toggleKeyVisibility() {
   if (!keyConfigured.value) return
   if (!visibleKey.value) {
     try { visibleKey.value = await gateway().getKey() }
-    catch (error) { msg.error(error?.message || '读取 API Key 失败'); return }
+    catch (error) { msg.error(error?.message || t('settings.localGateway.key.readFailed')); return }
   }
-  if (!visibleKey.value) { msg.error('当前系统无法读取已保存的 API Key，请重新生成'); return }
+  if (!visibleKey.value) { msg.error(t('settings.localGateway.key.unreadable')); return }
   showKey.value = !showKey.value
 }
 async function restartService() {
@@ -374,8 +357,8 @@ async function restartService() {
   saving.value = true
   try {
     status.value = await gateway().restart()
-    msg.success('本地开放服务已重启')
-  } catch (error) { msg.error(error?.message || '重启服务失败') }
+    msg.success(t('settings.localGateway.status.restarted'))
+  } catch (error) { msg.error(error?.message || t('settings.localGateway.status.restartFailed')) }
   finally { saving.value = false }
 }
 
@@ -392,14 +375,14 @@ onBeforeUnmount(() => {
       <div class="flex items-start gap-2.5">
         <i class="ri-server-line text-brand-400 text-[15px] mt-[1px]" />
         <div class="flex-1 min-w-0">
-          <div class="text-[12px] font-semibold mb-0.5" :class="isDark ? 'text-brand-400' : 'text-brand-600'">Reviva 网关服务</div>
-          <p class="text-[11px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">允许浏览器扩展、IDE、CLI 和其他服务通过 HTTP 调用 Reviva 已公开的能力。局域网 HTTP 为明文传输，只应在可信网络中开启。</p>
+          <div class="text-[12px] font-semibold mb-0.5" :class="isDark ? 'text-brand-400' : 'text-brand-600'">{{ t('settings.localGateway.intro.title') }}</div>
+          <p class="text-[11px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.localGateway.intro.description') }}</p>
         </div>
       </div>
     </div>
 
     <div v-if="!available" class="rounded-xl p-4" :class="isDark ? 'bg-red-400/6 border border-red-400/20' : 'bg-red-50 border border-red-100'">
-      <div class="text-[12px] font-semibold text-red-400">当前版本未加载本地开放服务</div>
+      <div class="text-[12px] font-semibold text-red-400">{{ t('settings.localGateway.intro.unavailable') }}</div>
     </div>
 
     <template v-else>
@@ -411,15 +394,15 @@ onBeforeUnmount(() => {
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">服务状态</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold" :class="running ? (isDark ? 'bg-emerald-400/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600') : (isDark ? 'bg-white/5 text-wt-dim' : 'bg-l4 text-lt-aux')">{{ loading ? '读取中' : running ? '运行中' : '已停止' }}</span>
+                <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.localGateway.status.title') }}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold" :class="running ? (isDark ? 'bg-emerald-400/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600') : (isDark ? 'bg-white/5 text-wt-dim' : 'bg-l4 text-lt-aux')">{{ loading ? t('settings.localGateway.status.loading') : running ? t('settings.localGateway.status.running') : t('settings.localGateway.status.stopped') }}</span>
               </div>
               <div class="text-[11px] font-mono truncate mt-0.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ serviceAddress }}</div>
             </div>
           </div>
           <div class="flex items-center gap-2">
             <button class="h-8 px-3 rounded-lg text-[11px] font-medium disabled:opacity-40" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub hover:bg-white/5' : 'bg-l2 border border-bdrF text-lt-sub hover:bg-l4'" :disabled="saving || !status?.enabled" @click="restartService">
-              <i class="ri-refresh-line mr-1" />重启
+              <i class="ri-refresh-line mr-1" />{{ t('settings.localGateway.status.restart') }}
             </button>
             <div class="toggle" :class="status?.enabled ? 'on' : (isDark ? 'off' : 'light-off')" @click="toggleService" />
           </div>
@@ -428,19 +411,19 @@ onBeforeUnmount(() => {
 
       <div class="rounded-xl p-4 space-y-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
         <div>
-          <div class="flex items-center gap-2 mb-1"><i class="ri-router-line text-brand-400 text-[15px]" /><span class="section-title text-[13px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">监听设置</span></div>
-          <p class="text-[11px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">本机访问始终绑定 127.0.0.1；开启局域网时需要填写本机局域网 IPv4 地址。</p>
+          <div class="flex items-center gap-2 mb-1"><i class="ri-router-line text-brand-400 text-[15px]" /><span class="section-title text-[13px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.localGateway.listener.title') }}</span></div>
+          <p class="text-[11px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.localGateway.listener.description') }}</p>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">端口</label>
+            <label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.localGateway.listener.port') }}</label>
             <input v-model="port" type="number" min="1" max="65535" class="w-full h-8 px-3 rounded-lg text-[14px] font-mono outline-none" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/40' : 'bg-l2 border border-bdrF text-lt-sub focus:border-brand-400'" @blur="savePort">
           </div>
           <div>
-            <label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">本机地址</label>
+            <label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.localGateway.listener.localAddress') }}</label>
             <div class="h-8 px-3 rounded-lg flex items-center justify-between font-mono text-[14px]" :class="isDark ? 'bg-d0 border border-d4 text-wt-aux' : 'bg-l2 border border-bdrF text-lt-aux'">
               <span class="truncate">http://127.0.0.1:{{ port || 1210 }}</span>
-              <button class="ml-2" @click="copyText(`http://127.0.0.1:${port || 1210}`, '本机地址已复制')"><i class="ri-file-copy-line" /></button>
+              <button class="ml-2" @click="copyText(`http://127.0.0.1:${port || 1210}`, t('settings.localGateway.listener.localAddressCopied'))"><i class="ri-file-copy-line" /></button>
             </div>
           </div>
         </div>
@@ -448,13 +431,13 @@ onBeforeUnmount(() => {
         <div class="pt-3 border-t" :class="isDark ? 'border-d4' : 'border-bdrF'">
           <div class="flex items-center justify-between gap-4">
             <div>
-              <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">允许局域网访问</div>
-              <div class="text-[10px] mt-0.5" :class="isDark ? 'text-amber-400' : 'text-amber-600'">HTTP 会明文传输 Key 和内容，请勿在公共 Wi-Fi 中开启。</div>
+              <div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.localGateway.listener.allowLan') }}</div>
+              <div class="text-[10px] mt-0.5" :class="isDark ? 'text-amber-400' : 'text-amber-600'">{{ t('settings.localGateway.listener.lanWarning') }}</div>
             </div>
             <div class="toggle" :class="status?.lanEnabled ? 'on' : (isDark ? 'off' : 'light-off')" @click="toggleLan" />
           </div>
           <div class="mt-3">
-            <label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">局域网监听地址</label>
+            <label class="block text-[11px] font-semibold mb-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.localGateway.listener.lanAddress') }}</label>
             <input v-model="lanHost" type="text" placeholder="192.168.1.20" class="w-full h-8 px-3 rounded-lg text-[14px] font-mono outline-none" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-amber-400/40' : 'bg-l2 border border-bdrF text-lt-sub focus:border-amber-400'" @blur="saveLanHost">
           </div>
         </div>
@@ -464,16 +447,16 @@ onBeforeUnmount(() => {
         <div class="flex items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2"><i class="ri-key-2-line text-amber-400 text-[15px]" /><span class="section-title text-[13px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">API Key</span></div>
-            <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">一个永久 Key 用于所有已公开能力。重新生成后旧 Key 会立即失效。</p>
+            <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.localGateway.key.description') }}</p>
           </div>
-          <button v-if="!keyConfigured" class="h-8 px-3 rounded-lg text-[11px] font-semibold bg-brand-500 text-white hover:bg-brand-600" @click="createKey">创建 Key</button>
-          <button v-else class="h-8 px-3 rounded-lg text-[11px] font-medium" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-amber-400/30' : 'bg-l2 border border-bdrF text-lt-sub hover:border-amber-300'" @click="resetKey">重新生成</button>
+          <button v-if="!keyConfigured" class="h-8 px-3 rounded-lg text-[11px] font-semibold bg-brand-500 text-white hover:bg-brand-600" @click="createKey">{{ t('settings.localGateway.key.create') }}</button>
+          <button v-else class="h-8 px-3 rounded-lg text-[11px] font-medium" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub hover:border-amber-400/30' : 'bg-l2 border border-bdrF text-lt-sub hover:border-amber-300'" @click="resetKey">{{ t('settings.localGateway.key.regenerate') }}</button>
         </div>
 
         <div class="h-8 px-3 rounded-lg flex items-center gap-2" :class="isDark ? 'bg-d0 border border-d4' : 'bg-l2 border border-bdrF'">
           <code class="flex-1 min-w-0 truncate text-[14.5px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ displayedKey }}</code>
-          <button v-if="keyConfigured" class="shrink-0 text-[11.5px] text-brand-400" @click="toggleKeyVisibility"><i :class="showKey ? 'ri-eye-off-line' : 'ri-eye-line'" class="mr-1" />{{ showKey ? '隐藏' : '显示' }}</button>
-          <button v-if="showKey && visibleKey" class="shrink-0 text-[11.5px] text-brand-400" @click="copyText(visibleKey, 'API Key 已复制')"><i class="ri-file-copy-line mr-1" />复制</button>
+          <button v-if="keyConfigured" class="shrink-0 text-[11.5px] text-brand-400" @click="toggleKeyVisibility"><i :class="showKey ? 'ri-eye-off-line' : 'ri-eye-line'" class="mr-1" />{{ showKey ? t('settings.localGateway.key.hide') : t('settings.localGateway.key.show') }}</button>
+          <button v-if="showKey && visibleKey" class="shrink-0 text-[11.5px] text-brand-400" @click="copyText(visibleKey, t('settings.localGateway.key.copied'))"><i class="ri-file-copy-line mr-1" />{{ t('settings.localGateway.key.copy') }}</button>
         </div>
       </div>
 
@@ -482,7 +465,7 @@ onBeforeUnmount(() => {
         <div class="flex items-center justify-between gap-3 flex-wrap">
           <div class="flex items-center gap-2">
             <i class="ri-plug-line text-brand-400 text-[15px]" />
-            <span class="section-title text-[13px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">接口速查</span>
+            <span class="section-title text-[13px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.localGateway.api.title') }}</span>
           </div>
           <div class="flex items-center gap-2">
             <Transition name="fade">
@@ -495,24 +478,24 @@ onBeforeUnmount(() => {
             <button class="h-7 px-2.5 rounded-lg text-[11px] font-medium flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-sub hover:bg-white/5' : 'bg-l2 border border-bdrF text-lt-sub hover:bg-l4'"
               :disabled="!running || testing"
-              :title="running ? '请求 /api/v1/health 验证服务可达性' : '请先开启服务'"
+              :title="running ? t('settings.localGateway.status.testTitle') : t('settings.localGateway.status.enableFirst')"
               @click="testConnection">
               <i :class="testing ? 'ri-loader-4-line animate-spin' : 'ri-pulse-line'" />
-              {{ testing ? '检测中' : '测试连接' }}
+              {{ testing ? t('settings.localGateway.status.testing') : t('settings.localGateway.status.test') }}
             </button>
           </div>
         </div>
 
         <!-- 引导文案 -->
         <p class="text-[11px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-          以下 5 个是最常用的核心接口，点击任意一行查看请求 / 响应示例。完整接口列表、参数说明与错误码请查阅官方文档。
+          {{ t('settings.localGateway.api.guide') }}
         </p>
 
         <!-- 基础地址 -->
         <div class="h-9 px-3 rounded-lg flex items-center gap-2.5" :class="isDark ? 'bg-d0 border border-d4' : 'bg-l2 border border-bdrF'">
-          <span class="text-[11px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">请求地址</span>
+          <span class="text-[11px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.localGateway.api.requestAddress') }}</span>
           <code class="flex-1 min-w-0 truncate text-[13px] font-mono" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ serviceAddress }}</code>
-          <button class="shrink-0 text-[13px] transition-colors" :class="isDark ? 'text-wt-aux hover:text-brand-400' : 'text-lt-aux hover:text-brand-500'" @click="copyText(serviceAddress, '基础地址已复制')">
+          <button class="shrink-0 text-[13px] transition-colors" :class="isDark ? 'text-wt-aux hover:text-brand-400' : 'text-lt-aux hover:text-brand-500'" @click="copyText(serviceAddress, t('settings.localGateway.api.baseAddressCopied'))">
             <i class="ri-file-copy-line" />
           </button>
         </div>
@@ -537,9 +520,9 @@ onBeforeUnmount(() => {
 
         <!-- 官方文档 -->
         <div class="flex items-center justify-between gap-3 pt-3 border-t" :class="isDark ? 'border-d4' : 'border-bdrF'">
-          <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">以上为核心接口，更多接口与错误码见文档</span>
+          <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.localGateway.api.coreFooter') }}</span>
           <button class="flex items-center gap-1 text-[11.5px] font-semibold text-brand-400 transition-colors" :class="isDark ? 'hover:text-brand-300' : 'hover:text-brand-500'" @click="openDocs">
-            查看官方文档 <i class="ri-external-link-line text-[12px]" />
+            {{ t('settings.localGateway.api.openDocs') }} <i class="ri-external-link-line text-[12px]" />
           </button>
         </div>
       </div>
@@ -565,14 +548,14 @@ onBeforeUnmount(() => {
               <div class="flex items-center gap-2 mt-2">
                 <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0"
                   :class="activeEndpoint.auth ? (isDark ? 'bg-amber-400/10 text-amber-400' : 'bg-amber-50 text-amber-600') : (isDark ? 'bg-emerald-400/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600')">
-                  {{ activeEndpoint.auth ? '需要 API Key' : '无需 API Key' }}
+                  {{ activeEndpoint.auth ? t('settings.localGateway.api.authRequired') : t('settings.localGateway.api.authNotRequired') }}
                 </span>
                 <span class="text-[11px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ activeEndpoint.name }}</span>
               </div>
               <!-- URL 栏 -->
               <div class="mt-3 h-8 px-3 rounded-lg flex items-center gap-2" :class="isDark ? 'bg-d0 border border-d4' : 'bg-l2 border border-bdrF'">
                 <code class="flex-1 min-w-0 truncate text-[11.5px] font-mono" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ serviceAddress + activeEndpoint.path }}</code>
-                <button class="shrink-0 text-[13px] transition-colors" :class="isDark ? 'text-wt-aux hover:text-brand-400' : 'text-lt-aux hover:text-brand-500'" @click="copyText(serviceAddress + activeEndpoint.path, '接口地址已复制')">
+                <button class="shrink-0 text-[13px] transition-colors" :class="isDark ? 'text-wt-aux hover:text-brand-400' : 'text-lt-aux hover:text-brand-500'" @click="copyText(serviceAddress + activeEndpoint.path, t('settings.localGateway.api.endpointCopied'))">
                   <i class="ri-file-copy-line" />
                 </button>
               </div>
@@ -591,8 +574,8 @@ onBeforeUnmount(() => {
                     <span class="text-[10px] font-mono font-semibold tracking-wider" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ langMeta(b.lang).label }}</span>
                     <button class="ml-auto flex items-center gap-1 text-[10.5px] font-medium transition-colors"
                       :class="isDark ? 'text-wt-aux hover:text-wt-main' : 'text-lt-aux hover:text-lt-main'"
-                      @click="copyText(b.code, '已复制到剪贴板')">
-                      <i class="ri-file-copy-line text-[12px]" />复制
+                      @click="copyText(b.code, t('settings.localGateway.api.clipboardCopied'))">
+                      <i class="ri-file-copy-line text-[12px]" />{{ t('settings.localGateway.key.copy') }}
                     </button>
                   </div>
                   <pre class="code-pre overflow-x-auto p-3.5 text-[11.5px] leading-relaxed"
@@ -602,7 +585,7 @@ onBeforeUnmount(() => {
 
               <!-- 要点 -->
               <div v-if="activeEndpoint.notes?.length">
-                <div class="text-[11px] font-semibold mb-2" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">要点</div>
+                <div class="text-[11px] font-semibold mb-2" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.localGateway.api.detailsTitle') }}</div>
                 <ul class="space-y-1.5">
                   <li v-for="(note, i) in activeEndpoint.notes" :key="i" class="flex gap-2 text-[11.5px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
                     <span class="w-1 h-1 rounded-full mt-1.5 shrink-0 bg-brand-400" />
@@ -614,9 +597,9 @@ onBeforeUnmount(() => {
 
             <!-- 底部 -->
             <div class="shrink-0 px-5 py-3.5 border-t flex items-center justify-between gap-3" :class="isDark ? 'border-bdr' : 'border-bdrF'">
-              <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">更多接口、参数与错误码</span>
+              <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.localGateway.api.detailsFooter') }}</span>
               <button class="flex items-center gap-1 text-[11.5px] font-semibold text-brand-400 transition-colors" :class="isDark ? 'hover:text-brand-300' : 'hover:text-brand-500'" @click="openDocs">
-                查看官方文档 <i class="ri-external-link-line text-[12px]" />
+                {{ t('settings.localGateway.api.openDocs') }} <i class="ri-external-link-line text-[12px]" />
               </button>
             </div>
           </div>

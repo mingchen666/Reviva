@@ -63,7 +63,7 @@ function saveCurrent(close) {
           />
         </div>
         <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'"
-          >文档解析设置</span
+          >{{ $t('knowledge.docs.sections.pdf-processing-settings-modal.document-processing-settings') }}</span
         >
       </div>
     </template>
@@ -87,7 +87,7 @@ function saveCurrent(close) {
           "
         >
           <i class="ri-file-pdf-2-line text-[12px]" />
-          PDF 解析
+          {{ $t('knowledge.docs.sections.pdf-processing-settings-modal.pdf-processing') }}
         </button>
         <button
           @click="activeTab = 'web'"
@@ -103,7 +103,7 @@ function saveCurrent(close) {
           "
         >
           <i class="ri-global-line text-[12px]" />
-          网页解析
+          {{ $t('knowledge.docs.sections.pdf-processing-settings-modal.web-processing') }}
         </button>
         <button
           @click="activeTab = 'media'"
@@ -119,7 +119,7 @@ function saveCurrent(close) {
           "
         >
           <i class="ri-movie-2-ai-line text-[12px]" />
-          媒体解析
+          {{ $t('knowledge.docs.sections.pdf-processing-settings-modal.media-processing') }}
         </button>
       </div>
 
@@ -167,7 +167,7 @@ function saveCurrent(close) {
         class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
         :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'"
       >
-        取消
+        {{ $t('knowledge.docs.sections.pdf-processing-settings-modal.cancel') }}
       </button>
       <button
         @click="saveCurrent(close)"
@@ -178,7 +178,7 @@ function saveCurrent(close) {
             : 'bg-brand-500 text-white hover:bg-brand-600'
         "
       >
-        保存设置
+        {{ $t('knowledge.docs.sections.pdf-processing-settings-modal.save-settings') }}
       </button>
     </template>
   </MsModal>

@@ -61,6 +61,23 @@ try:
             emit({"success": False, "code": "PDF_ENCRYPTED", "detail": "PDF is encrypted and cannot be opened with an empty password."}, 1)
 
     page_count = doc.page_count
+    if req.get("outputPath"):
+        selected = req.get("selectedPages") or []
+        if not selected or any(page < 1 or page > page_count for page in selected):
+            emit({"success": False, "code": "PDF_PAGE_RANGE_INVALID"}, 1)
+        with fitz.open() as subset:
+            for page in selected:
+                subset.insert_pdf(doc, from_page=page - 1, to_page=page - 1, links=False, annots=False, widgets=False)
+            subset.save(req["outputPath"], garbage=4, deflate=True)
+        emit({"success": True, "pageCount": len(selected)})
+
+    if req.get("outlineOnly"):
+        try:
+            outline = doc.get_toc()
+        except Exception:
+            outline = []
+        emit({"success": True, "pageCount": page_count, "outline": outline})
+
     metadata = {}
     try:
         for key, value in dict(doc.metadata or {}).items():
@@ -257,14 +274,14 @@ export class PdfTextExtractor {
     }
   }
 
-  async readPages(filePath, { startPage = 1, maxPages = 10, timeoutMs = 60000, env = null } = {}) {
+  async readPages(filePath, { startPage = 1, maxPages = 10, timeoutMs = 60000, env = null, outlineOnly = false, outputPath, selectedPages } = {}) {
     let lastMissing = null
     let lastNotFound = null
     let lastFailure = null
     const pythonEnv = await this._pythonEnv(env)
     for (const candidate of getPythonCandidates()) {
       const result = await spawnBuffered(candidate.command, [...candidate.args, '-c', PDF_PYTHON_SCRIPT], {
-        input: JSON.stringify({ path: filePath, startPage, maxPages }),
+        input: JSON.stringify({ path: filePath, startPage, maxPages, outlineOnly, outputPath, selectedPages }),
         shell: false,
         env: pythonEnv,
         timeoutMs,

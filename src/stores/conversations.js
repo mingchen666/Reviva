@@ -11,7 +11,10 @@ export const useConversationsStore = defineStore('conversations', () => {
   const currentConvId = ref(null)
   const currentGroupId = ref('default')
   const messages = ref({}) // { convId: [msg, ...] }
+  const messagesLoading = ref({}) // { convId: boolean }
+  const messagesLoadErrors = ref({}) // { convId: string }
   const loaded = ref(false)
+  const messageLoadPromises = new Map()
 
   // ─── Streaming state ───
   const streamingRuns = ref({}) // { convId: { runId, msgId, content, thinking, toolCalls, subAgents, todos, steps, iteration, usage, startTime } }
@@ -88,18 +91,35 @@ export const useConversationsStore = defineStore('conversations', () => {
   }
 
   async function loadMessages(convId) {
-    if (!window.electronAPI?.db) return
-    try {
-      // Paginated: load only the latest page
-      const total = await dbMsgs().count(convId)
-      msgsTotalCount.value[convId] = total
-      const offset = Math.max(0, total - MSG_PAGE_SIZE)
-      const msgs = await dbMsgs().listPaginated(convId, MSG_PAGE_SIZE, offset)
-      messages.value[convId] = msgs
-      allMsgsLoaded.value[convId] = msgs.length >= total
-    } catch (e) {
-      console.error('Failed to load messages:', e)
-    }
+    if (!convId || !window.electronAPI?.db) return null
+    const pendingLoad = messageLoadPromises.get(convId)
+    if (pendingLoad) return pendingLoad
+
+    messagesLoading.value[convId] = true
+    delete messagesLoadErrors.value[convId]
+
+    const loadPromise = (async () => {
+      try {
+        // Paginated: load only the latest page
+        const total = await dbMsgs().count(convId)
+        msgsTotalCount.value[convId] = total
+        const offset = Math.max(0, total - MSG_PAGE_SIZE)
+        const msgs = await dbMsgs().listPaginated(convId, MSG_PAGE_SIZE, offset)
+        messages.value[convId] = msgs
+        allMsgsLoaded.value[convId] = msgs.length >= total
+        return msgs
+      } catch (e) {
+        console.error('Failed to load messages:', e)
+        messagesLoadErrors.value[convId] = e?.message || 'FAILED_TO_LOAD_MESSAGES'
+        return null
+      } finally {
+        messagesLoading.value[convId] = false
+        messageLoadPromises.delete(convId)
+      }
+    })()
+
+    messageLoadPromises.set(convId, loadPromise)
+    return loadPromise
   }
 
   async function loadMoreMessages(convId) {
@@ -894,7 +914,7 @@ export const useConversationsStore = defineStore('conversations', () => {
   }
 
   return {
-    conversations, groups, currentConvId, currentGroupId, messages, loaded,
+    conversations, groups, currentConvId, currentGroupId, messages, messagesLoading, messagesLoadErrors, loaded,
     currentConv, currentMessages, conversationsByGroup,
     streamingRuns, streamingConvId, streamingMsgId, streamingContent, streamingThinking, isStreaming, streamingToolCalls,
     streamingIteration, streamingUsage, streamingStartTime, agentSteps, runState, isCompressing,

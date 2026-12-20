@@ -52,8 +52,8 @@ watch(() => props.show, (show) => {
         :class="isDark ? 'bg-d2 border border-bdr shadow-black/50' : 'bg-l2 border border-bdrF'">
         <div class="px-5 py-4 border-b flex items-center justify-between" :class="isDark ? 'border-d4 bg-d1/60' : 'border-bdrF bg-l3/50'">
           <div>
-            <h3 class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">新建知识库</h3>
-            <p class="mt-1 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">创建后即可上传文档资料</p>
+            <h3 class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.spaces.sections.create-kb-modal.new-knowledge-base') }}</h3>
+            <p class="mt-1 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.create-kb-modal.upload-documents-after-creating-a-knowledge-base') }}</p>
           </div>
           <button
             class="w-7 h-7 rounded-lg flex items-center justify-center"
@@ -65,32 +65,32 @@ watch(() => props.show, (show) => {
 
         <div class="p-5 space-y-4">
           <label class="block">
-            <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">名称</span>
+            <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.create-kb-modal.name') }}</span>
             <input
               v-model="form.title"
               class="mt-1.5 w-full h-9 rounded-lg px-3 text-[12px] outline-none transition-colors"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-main placeholder-wt-dim focus:border-brand-400/45' : 'bg-l3 border border-bdrF text-lt-main placeholder-lt-aux focus:border-brand-400'"
-              placeholder="例如：课程资料、项目文档"
+              :placeholder="$t('knowledge.spaces.sections.create-kb-modal.for-example-course-materials-or-project-documents')"
               @keydown.enter.prevent="submit" />
           </label>
 
           <label class="block">
-            <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">描述</span>
+            <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.create-kb-modal.description') }}</span>
             <textarea
               v-model="form.description"
               rows="3"
               class="mt-1.5 w-full rounded-lg px-3 py-2 text-[12px] outline-none resize-none transition-colors"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-main placeholder-wt-dim focus:border-brand-400/45' : 'bg-l3 border border-bdrF text-lt-main placeholder-lt-aux focus:border-brand-400'"
-              placeholder="补充这组资料的用途" />
+              :placeholder="$t('knowledge.spaces.sections.create-kb-modal.describe-what-these-materials-are-for')" />
           </label>
 
           <div>
-            <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">图标</span>
+            <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.create-kb-modal.icon') }}</span>
             <IconPicker v-model="form.icon" class="mt-2" :is-dark="isDark" />
           </div>
 
           <div>
-            <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">颜色</span>
+            <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.create-kb-modal.color') }}</span>
             <div class="mt-2 flex items-center gap-2">
               <button
                 v-for="color in colorOptions"
@@ -108,7 +108,7 @@ watch(() => props.show, (show) => {
             class="h-8 px-3 rounded-lg text-[12px] font-medium"
             :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
             @click="emit('close')">
-            取消
+            {{ $t('knowledge.spaces.sections.create-kb-modal.cancel') }}
           </button>
           <button
             class="h-8 px-3 rounded-lg text-[12px] font-medium flex items-center gap-1.5 disabled:opacity-60"
@@ -116,7 +116,7 @@ watch(() => props.show, (show) => {
             :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'"
             @click="submit">
             <i :class="busy ? 'ri-loader-4-line animate-spin' : 'ri-check-line'" class="text-[13px]" />
-            创建
+            {{ $t('knowledge.spaces.sections.create-kb-modal.create') }}
           </button>
         </div>
       </div>

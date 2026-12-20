@@ -18,13 +18,8 @@ export const useAppStore = defineStore('app', () => {
     if (typeof document === 'undefined') return
     const root = document.documentElement
     if (documentThemeClasses.length) root.classList.remove(...documentThemeClasses)
-    documentThemeClasses = []
-    root.removeAttribute('data-theme')
-    root.removeAttribute('data-color-mode')
-
-    // The document root only carries non-default themes so Teleport content is
-    // covered without changing the Classic theme's existing portal styling.
-    if (themeId.value === 'default') return
+    // Every theme, Classic included, lives on the document root so content
+    // teleported to body resolves the same variables as the app.
     documentThemeClasses = [`theme-${themeId.value}`, `theme-${colorMode.value}`]
     root.classList.add(...documentThemeClasses)
     root.dataset.theme = themeId.value

@@ -1,4 +1,5 @@
 import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { t } from '@/i18n'
 import { useMessage } from '@/components/MsMessage/useMessage'
 
 /**
@@ -185,14 +186,14 @@ async function deleteConv(convId) {
   } else if (activeTabId.value === convId) {
     activeTabId.value = null
   }
-  msg.success('对话已删除')
+  msg.success(t('workchat.sidebar.conversation.deleted'))
 }
 
 function onConvRename(data) {
   convStore.updateConv(data.id, { title: data.title })
   const tab = tabs.value.find(t => t.id === data.id)
   if (tab) tab.name = data.title
-  msg.success('对话已重命名')
+  msg.success(t('workchat.sidebar.conversation.renamed'))
 }
 
   watch(() => [
@@ -235,7 +236,11 @@ function onConvRename(data) {
 
   onMounted(() => {
     window.addEventListener('mindspace:workchat-activate-conversation', handleShortcutConversationActivate)
-    ensureConversationTab(currentConvId.value)
+    const initialConvId = currentConvId.value
+    ensureConversationTab(initialConvId)
+    if (initialConvId && !hasConversationMessagesLoaded(initialConvId)) {
+      convStore.setCurrentConv(initialConvId)
+    }
   })
 
   onBeforeUnmount(() => {

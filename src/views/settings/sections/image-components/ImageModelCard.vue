@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useImageModelsStore } from '@/stores/imageModels'
 import OptionSelector from '@/components/OptionSelector.vue'
+import { imageCopy } from './imageI18n.js'
 
 const props = defineProps({
   providerId: { type: String, required: true },
@@ -13,14 +14,15 @@ const props = defineProps({
 const emit = defineEmits(['toggle-expand', 'remove'])
 
 const store = useImageModelsStore()
+const copy = imageCopy
 const m = computed(() => props.model)
 
-const sizeModeOptions = [
-  { value: 'presets', label: '预设列表' },
-  { value: 'free', label: '自由（任意）' },
-]
+const sizeModeOptions = computed(() => [
+  { value: 'presets', label: copy('model.sizeModePresets') },
+  { value: 'free', label: copy('model.sizeModeFree') },
+])
 const defaultSizeOptions = computed(() => [
-  { value: '', label: '未设置' },
+  { value: '', label: copy('default.unset') },
   ...(m.value.sizes || []).map(s => ({ value: s.ratio, label: s.ratio })),
 ])
 
@@ -49,17 +51,17 @@ const inputCls = computed(() =>
 
 <template>
   <div class="rounded-lg border" :class="isDark ? 'border-d4 bg-d2' : 'border-bdrL bg-l2'">
-    <div class="flex items-center gap-2 px-2.5 py-2">
+    <div class="flex flex-wrap items-center gap-2 px-2.5 py-2">
       <button class="w-5 h-5 grid place-items-center shrink-0 transition-colors"
         :class="isDark ? 'text-wt-dim hover:text-wt-main' : 'text-lt-aux hover:text-lt-main'"
         @click="emit('toggle-expand')">
         <i :class="expanded ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" class="text-[16px]" />
       </button>
-      <span class="text-[10.5px] font-mono px-1.5 py-0.5 rounded shrink-0"
+      <span class="text-[10.5px] font-mono px-1.5 py-0.5 rounded max-w-full break-all"
         :class="isDark ? 'bg-d4 text-wt-sub' : 'bg-l4 text-lt-aux'">{{ m.id }}</span>
-      <span class="text-[13px] font-medium truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ m.name }}</span>
-      <span v-if="m.capabilities.generation" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-sky-400 bg-sky-400/8">生图</span>
-      <span v-if="m.capabilities.edit" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-violet-400 bg-violet-400/8">编辑</span>
+      <span class="text-[13px] font-medium truncate min-w-0" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ m.name }}</span>
+      <span v-if="m.capabilities.generation" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-sky-400 bg-sky-400/8">{{ copy('model.generation') }}</span>
+      <span v-if="m.capabilities.edit" class="text-[10px] px-1.5 py-0.5 rounded shrink-0 font-medium text-violet-400 bg-violet-400/8">{{ copy('model.edit') }}</span>
       <div class="flex-1" />
       <label class="img-switch sm" :class="m.enabled ? 'on' : ''">
         <input type="checkbox" :checked="m.enabled" @change="toggleEnabled">
@@ -74,7 +76,7 @@ const inputCls = computed(() =>
     <div v-show="expanded" class="px-3 pb-3 pt-2 border-t" :class="isDark ? 'border-d4' : 'border-bdrL'">
       <div class="grid grid-cols-2 gap-x-5 gap-y-3 pt-2">
         <div>
-          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">能力</label>
+          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('model.capabilities') }}</label>
           <div class="flex gap-2">
             <button
               class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-medium transition-all"
@@ -83,7 +85,7 @@ const inputCls = computed(() =>
                 : (isDark ? 'text-wt-dim bg-d2 border-d4' : 'text-lt-aux bg-l2 border-bdrL')"
               @click="toggleCap('generation')">
               <i :class="m.capabilities.generation ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line'" class="text-[13px]" />
-              生图
+              {{ copy('model.generation') }}
             </button>
             <button
               class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-medium transition-all"
@@ -92,24 +94,24 @@ const inputCls = computed(() =>
                 : (isDark ? 'text-wt-dim bg-d2 border-d4' : 'text-lt-aux bg-l2 border-bdrL')"
               @click="toggleCap('edit')">
               <i :class="m.capabilities.edit ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line'" class="text-[13px]" />
-              编辑
+              {{ copy('model.edit') }}
             </button>
           </div>
         </div>
         <div>
-          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">单次最大张数</label>
+          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('model.maxImages') }}</label>
           <input type="number" :value="m.maxImages" @change="e => setMax(e.target.value)" min="1" max="20"
             class="w-[120px] h-8 rounded-md px-2 text-[12px] border outline-none transition-colors"
             :class="inputCls" />
         </div>
         <div>
-          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">尺寸模式</label>
+          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('model.sizeMode') }}</label>
           <OptionSelector :model-value="m.sizeMode" @update:model-value="setSizeMode"
             :options="sizeModeOptions" :is-dark="isDark" default-accent="sky"
             size="compact" trigger-class="w-[140px] h-8" />
         </div>
         <div>
-          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">默认比例</label>
+          <label class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('model.defaultRatio') }}</label>
           <OptionSelector :model-value="m.defaultSize" @update:model-value="setDefaultSize"
             :options="defaultSizeOptions" :is-dark="isDark" default-accent="sky"
             size="compact" trigger-class="w-[140px] h-8" />
@@ -118,46 +120,46 @@ const inputCls = computed(() =>
 
       <div class="mt-3">
         <div class="flex items-center gap-1.5 mb-1.5">
-          <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">支持的尺寸/比例</span>
+          <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('model.supportedSizes') }}</span>
           <button class="text-[11px] px-1.5 py-0.5 rounded border transition-colors"
             :class="isDark ? 'border-d4 hover:bg-d3' : 'border-bdrL hover:bg-l3'" :style="{ color: accentHex }"
-            @click="addSize"><i class="ri-add-line" /> 添加</button>
+            @click="addSize"><i class="ri-add-line" /> {{ copy('model.addSize') }}</button>
         </div>
         <div v-for="(s, i) in m.sizes" :key="i" class="flex items-center gap-2 mb-1.5">
           <input :value="s.ratio" @input="e => setSizeRatio(i, e.target.value)"
             class="w-[120px] h-8 rounded-md px-2 text-[12px] border outline-none transition-colors"
-            :class="inputCls" placeholder="比例 16:9" />
+            :class="inputCls" :placeholder="copy('model.ratioPlaceholder')" />
           <input :value="s.value" @input="e => setSizeValue(i, e.target.value)"
-            class="flex-1 h-8 rounded-md px-2 text-[12px] border outline-none transition-colors"
-            :class="inputCls" placeholder="格式原生值 如 1792x1024 / 1280*720 / 16:9" />
+            class="flex-1 min-w-0 h-8 rounded-md px-2 text-[12px] border outline-none transition-colors"
+            :class="inputCls" :placeholder="copy('model.rawSizePlaceholder')" />
           <button class="w-8 h-8 rounded-md grid place-items-center text-red-400 hover:bg-red-400/8 shrink-0 transition-colors"
             @click="delSize(i)"><i class="ri-delete-bin-line text-[13px]" /></button>
         </div>
         <p v-if="!m.sizes || !m.sizes.length" class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          {{ m.sizeMode === 'free' ? '自由模式：调用层按范围图校验。' : '暂无尺寸预设。' }}
+          {{ m.sizeMode === 'free' ? copy('model.freeModeHint') : copy('model.noSizePreset') }}
         </p>
       </div>
 
       <div class="mt-3 pt-3 border-t" :class="isDark ? 'border-d4' : 'border-bdrL'">
         <div class="flex items-center gap-1.5 mb-1.5">
-          <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型自定义参数</span>
+          <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('model.customParams') }}</span>
           <button class="text-[11px] px-1.5 py-0.5 rounded border transition-colors"
             :class="isDark ? 'border-d4 hover:bg-d3' : 'border-bdrL hover:bg-l3'" :style="{ color: accentHex }"
-            @click="addParam"><i class="ri-add-line" /> 添加</button>
+            @click="addParam"><i class="ri-add-line" /> {{ copy('model.addSize') }}</button>
         </div>
         <div v-for="(pv, pk) in m.customParams" :key="pk" class="flex items-center gap-2 mb-1.5">
           <input :value="pk" @change="e => renParam(pk, e)"
             class="w-[170px] h-8 rounded-md px-2 text-[12px] border outline-none transition-colors"
-            :class="inputCls" placeholder="key 如 quality" />
+            :class="inputCls" :placeholder="copy('model.keyPlaceholder')" />
           <input v-model="m.customParams[pk]"
             class="flex-1 h-8 rounded-md px-2 text-[12px] border outline-none transition-colors"
-            :class="inputCls" placeholder="value 如 high" />
+            :class="inputCls" :placeholder="copy('model.valuePlaceholder')" />
           <button class="w-8 h-8 rounded-md grid place-items-center text-red-400 hover:bg-red-400/8 shrink-0 transition-colors"
             @click="delParam(pk)"><i class="ri-delete-bin-line text-[13px]" /></button>
         </div>
         <p v-if="!m.customParams || !Object.keys(m.customParams).length" class="text-[11px]"
           :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          暂无。可添加覆盖该模型的请求参数。
+          {{ copy('model.noParams') }}
         </p>
       </div>
     </div>

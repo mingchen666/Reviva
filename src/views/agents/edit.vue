@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter, useRoute } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useAgentsStore } from '@/stores/agents'
@@ -8,6 +9,7 @@ const router = useRouter()
 const route = useRoute()
 const appStore = useAppStore()
 const agentsStore = useAgentsStore()
+const { t, locale } = useI18n()
 
 const isDark = computed(() => appStore.isDark)
 const isEdit = computed(() => !!route.params.id)
@@ -53,17 +55,17 @@ if (isEdit.value) {
   }
 }
 
-const availableTools = [
-  { key: 'web_search_tavily', label: 'Tavily 搜索', icon: 'ri-search-line' },
-  { key: 'web_search_searxng', label: 'SearXNG 搜索', icon: 'ri-search-eye-line' },
-  { key: 'web_search_bing', label: 'Bing 搜索', icon: 'ri-microsoft-line' },
-  { key: 'file_read', label: '文件读取', icon: 'ri-file-text-line' },
-  { key: 'file_write', label: '文件写入', icon: 'ri-edit-line' },
-  { key: 'pptx_export_local', label: 'PPTX 导出', icon: 'ri-file-ppt-line' },
-  { key: 'file_rename', label: '文件重命名', icon: 'ri-price-tag-3-line' },
-  { key: 'file_list', label: '文件列表', icon: 'ri-folder-open-line' },
-  { key: 'kb_search', label: '知识库检索', icon: 'ri-database-2-line' },
-]
+const availableTools = computed(() => [
+  { key: 'web_search_tavily', label: t('capabilities.agents.standaloneToolOptions.search', { provider: 'Tavily' }), icon: 'ri-search-line' },
+  { key: 'web_search_searxng', label: t('capabilities.agents.standaloneToolOptions.search', { provider: 'SearXNG' }), icon: 'ri-search-eye-line' },
+  { key: 'web_search_bing', label: t('capabilities.agents.standaloneToolOptions.search', { provider: 'Bing' }), icon: 'ri-search-line' },
+  { key: 'file_read', label: t('capabilities.agents.standaloneToolOptions.read'), icon: 'ri-file-text-line' },
+  { key: 'file_write', label: t('capabilities.agents.standaloneToolOptions.write'), icon: 'ri-edit-line' },
+  { key: 'pptx_export_local', label: t('capabilities.agents.standaloneToolOptions.export'), icon: 'ri-file-ppt-line' },
+  { key: 'file_rename', label: t('capabilities.agents.standaloneToolOptions.rename'), icon: 'ri-price-tag-3-line' },
+  { key: 'file_list', label: t('capabilities.agents.standaloneToolOptions.files'), icon: 'ri-folder-open-line' },
+  { key: 'kb_search', label: t('capabilities.agents.standaloneToolOptions.knowledge'), icon: 'ri-database-2-line' },
+])
 
 const availableSkills = [
   { key: 'summary', label: '摘要' },
@@ -125,30 +127,30 @@ function save() {
 <template>
   <div class="max-w-4xl mx-auto px-6 lg:px-8 py-5">
     <!-- Header -->
-    <div class="flex items-center justify-between mb-6">
+    <div class="flex items-center justify-between mb-6" :class="locale === 'en' ? 'standalone-agent-header--english' : ''">
       <div class="flex items-center gap-3">
         <button class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'hover:bg-d3 text-wt-aux' : 'hover:bg-l3 text-lt-aux'" @click="router.push('/agents')">
           <i class="ri-arrow-left-line text-[16px]" />
         </button>
-        <h1 class="text-[20px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ isEdit ? '编辑 Agent' : '创建 Agent' }}</h1>
+        <h1 class="text-[20px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t(isEdit ? 'capabilities.agents.standalone.edit' : 'capabilities.agents.standalone.create') }}</h1>
       </div>
       <div class="flex items-center gap-2">
-        <n-button @click="router.push('/agents')">取消</n-button>
-        <n-button type="primary" @click="save">保存</n-button>
+        <n-button @click="router.push('/agents')">{{ t('capabilities.agents.standalone.cancel') }}</n-button>
+        <n-button type="primary" @click="save">{{ t('capabilities.agents.standalone.save') }}</n-button>
       </div>
     </div>
 
     <div class="space-y-6">
       <!-- Basic Info -->
       <section class="rounded-xl p-5" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
-        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">基础信息</h3>
+        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('capabilities.agents.standalone.basic') }}</h3>
         <n-form label-placement="top">
-          <div class="grid grid-cols-2 gap-4">
-            <n-form-item label="名称（必填）">
-              <n-input v-model:value="form.name" placeholder="Agent 名称" />
+          <div class="grid grid-cols-2 gap-4" :class="locale === 'en' ? 'standalone-agent-grid--english' : ''">
+            <n-form-item :label="t('capabilities.agents.standalone.nameRequired')">
+              <n-input v-model:value="form.name" :placeholder="t('capabilities.agents.standalone.namePlaceholder')" />
             </n-form-item>
-            <n-form-item label="描述（可选）">
-              <n-input v-model:value="form.description" placeholder="功能简介" />
+            <n-form-item :label="t('capabilities.agents.standalone.descriptionOptional')">
+              <n-input v-model:value="form.description" :placeholder="t('capabilities.agents.standalone.descriptionPlaceholder')" />
             </n-form-item>
           </div>
         </n-form>
@@ -157,46 +159,46 @@ function save() {
       <!-- Runtime limits -->
       <section class="rounded-xl p-5" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
         <h3 class="text-[14px] font-semibold mb-4 flex items-center gap-2" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-          <i class="ri-timer-line text-brand-400 text-[14px]" />运行限制
+          <i class="ri-timer-line text-brand-400 text-[14px]" />{{ t('capabilities.agents.standalone.runtime') }}
         </h3>
         <n-form label-placement="top">
-          <n-form-item label="最大迭代次数">
-            <n-input-number v-model:value="form.maxIterations" :min="0" :max="200" placeholder="0 = 不限制" style="width: 200px" />
+          <n-form-item :label="t('capabilities.agents.standalone.iterations')">
+            <n-input-number v-model:value="form.maxIterations" :min="0" :max="200" :placeholder="t('capabilities.agents.standalone.unlimited')" style="width: 200px" />
           </n-form-item>
         </n-form>
       </section>
 
       <!-- System Prompt -->
       <section class="rounded-xl p-5" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
-        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">系统提示词</h3>
+        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('capabilities.agents.standalone.prompt') }}</h3>
         <n-input
           v-model:value="form.systemPrompt"
           type="textarea"
-          placeholder="定义 Agent 的行为逻辑、人设、工作流程..."
+          :placeholder="t('capabilities.agents.standaloneToolOptions.promptPlaceholder')"
           :rows="8"
         />
       </section>
 
       <!-- Permissions -->
       <section class="rounded-xl p-5" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
-        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">权限配置</h3>
+        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('capabilities.agents.standalone.permissions') }}</h3>
         <div class="space-y-3">
-          <div v-for="(label, key) in { fileRead: '文件读取权限', fileWrite: '文件写入权限', fileRename: '文件重命名权限', noteRead: '笔记读取权限', noteWrite: '笔记写入权限', kbSearch: '知识库检索权限' }" :key="key" class="flex items-center justify-between py-2">
+          <div v-for="(label, key) in Object.fromEntries(['fileRead', 'fileWrite', 'fileRename', 'noteRead', 'noteWrite', 'kbSearch'].map(key => [key, t(`capabilities.agents.standalone.${key}`)]))" :key="key" class="flex items-center justify-between py-2">
             <div>
               <span class="text-[13px]" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ label }}</span>
-              <span v-if="key === 'kbSearch'" class="text-[10px] ml-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">默认开启</span>
+              <span v-if="key === 'kbSearch'" class="text-[10px] ml-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.standalone.defaultOn') }}</span>
             </div>
             <n-switch v-model:value="form.permissions[key]" />
           </div>
         </div>
         <div class="mt-3 px-3 py-2 rounded-lg text-[11px]" :class="isDark ? 'bg-d3 text-wt-aux' : 'bg-l3 text-lt-aux'">
-          所有文件操作仅限授权根目录内
+          {{ t('capabilities.agents.standalone.filesAuthorized') }}
         </div>
       </section>
 
       <!-- Tools -->
       <section class="rounded-xl p-5" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
-        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">工具配置</h3>
+        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('capabilities.agents.standalone.tools') }}</h3>
         <div class="grid grid-cols-2 gap-2">
           <div
             v-for="tool in availableTools"
@@ -221,7 +223,7 @@ function save() {
 
       <!-- Skills -->
       <section class="rounded-xl p-5" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
-        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">Skills 配置</h3>
+        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('capabilities.agents.standalone.skills') }}</h3>
         <div class="flex flex-wrap gap-2">
           <div
             v-for="skill in availableSkills"
@@ -245,7 +247,7 @@ function save() {
 
       <!-- SubAgents -->
       <section class="rounded-xl p-5" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
-        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">SubAgents 配置</h3>
+        <h3 class="text-[14px] font-semibold mb-4" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('capabilities.agents.standalone.subAgents') }}</h3>
         <div class="flex flex-wrap gap-2">
           <div
             v-for="sub in availableSubAgents"
@@ -269,9 +271,17 @@ function save() {
 
       <!-- Save Button -->
       <div class="flex justify-end gap-3 pt-2 pb-8">
-        <n-button @click="router.push('/agents')">取消</n-button>
-        <n-button type="primary" size="large" @click="save">{{ isEdit ? '保存修改' : '创建 Agent' }}</n-button>
+        <n-button @click="router.push('/agents')">{{ t('capabilities.agents.standalone.cancel') }}</n-button>
+        <n-button type="primary" size="large" @click="save">{{ t(isEdit ? 'capabilities.agents.standalone.saveChanges' : 'capabilities.agents.standalone.create') }}</n-button>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 680px) {
+  .standalone-agent-grid--english { grid-template-columns: minmax(0, 1fr); }
+}
+
+.standalone-agent-header--english { flex-wrap: wrap; gap: 0.75rem; }
+</style>

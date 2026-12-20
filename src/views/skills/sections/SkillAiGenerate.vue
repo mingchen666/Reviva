@@ -1,11 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { runNoteAiTask } from '@/composables/useNoteAi'
 import { useSettingsStore } from '@/stores/settings'
 
 defineProps({ isDark: Boolean })
 const emit = defineEmits(['cancel', 'generate'])
 const settingsStore = useSettingsStore()
+const { t } = useI18n()
 
 const topic = ref('')
 const skillType = ref('general')
@@ -24,12 +26,14 @@ const skillTypeOptions = [
 ]
 
 const selectedType = computed(() => skillTypeOptions.find(item => item.value === skillType.value) || skillTypeOptions[0])
+const typeLabel = value => t(`capabilities.skills.generator.${value}`)
+const typeDescription = value => t(`capabilities.skills.generator.${value}Desc`)
 
 function parseJson(text) {
   const cleaned = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
   const start = cleaned.indexOf('{')
   const end = cleaned.lastIndexOf('}')
-  if (start < 0 || end <= start) throw new Error('模型没有返回有效的 Skill 配置')
+  if (start < 0 || end <= start) throw new Error(t('capabilities.skills.generator.invalidResponse'))
   return JSON.parse(cleaned.slice(start, end + 1))
 }
 
@@ -48,9 +52,9 @@ async function generate() {
     })
     const data = parseJson(response)
     const id = String(data.id || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-    if (!id) throw new Error('模型未生成合法的 Skill ID')
+    if (!id) throw new Error(t('capabilities.skills.generator.invalidGeneratedId'))
     let skillMarkdown = String(data.skillMarkdown || '').trim()
-    if (!skillMarkdown) throw new Error('模型未生成 SKILL.md')
+    if (!skillMarkdown) throw new Error(t('capabilities.skills.generator.missingSkillFile'))
     if (!skillMarkdown.startsWith('---')) skillMarkdown = `---\nname: ${id}\ndescription: ${JSON.stringify(String(data.description || data.name || topic.value))}\n---\n\n${skillMarkdown}`
     generatedSkill.value = {
       id,
@@ -67,7 +71,7 @@ async function generate() {
       _isNew: true,
     }
   } catch (err) {
-    error.value = err.message || '生成失败'
+    error.value = err.message || t('capabilities.skills.generator.generationFailed')
   } finally {
     isGenerating.value = false
   }
@@ -79,31 +83,31 @@ async function generate() {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="emit('cancel')" />
       <div class="relative rounded-xl overflow-hidden w-full max-w-[600px] max-h-[86vh] flex flex-col" :class="isDark ? 'bg-d3 border border-bdr shadow-xl shadow-black/50' : 'bg-l2 border border-bdrL shadow-xl'">
-        <div class="px-5 py-3 flex justify-between items-center shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
-          <div class="flex items-center gap-2"><i class="ri-sparkling-2-line text-agent-400 text-[15px]" /><span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">AI 创建 Skill</span></div>
-          <button class="w-7 h-7 text-[20px] flex items-center justify-center" :class="isDark ? 'text-wt-aux hover:text-wt-main' : 'text-lt-aux hover:text-lt-main'" title="关闭" @click="emit('cancel')"><i class="ri-close-line" /></button>
+          <div class="px-5 py-3 flex justify-between items-center shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
+          <div class="flex items-center gap-2"><i class="ri-sparkling-2-line text-agent-400 text-[15px]" /><span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('capabilities.skills.generator.title') }}</span></div>
+          <button class="w-7 h-7 text-[20px] flex items-center justify-center" :class="isDark ? 'text-wt-aux hover:text-wt-main' : 'text-lt-aux hover:text-lt-main'" :title="t('capabilities.skills.generator.close')" :aria-label="t('capabilities.skills.generator.close')" @click="emit('cancel')"><i class="ri-close-line" /></button>
         </div>
 
         <div class="flex-1 overflow-y-auto p-5 space-y-4">
           <div v-if="!generatedSkill">
-            <label class="block text-[11px] font-semibold mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">你希望 Agent 学会什么？</label>
-            <textarea v-model="topic" rows="4" autofocus placeholder="例如：帮我创建一个学习笔记 Skill，读取相关文档，认真学习，然后再创建笔记。" class="w-full px-3 py-2.5 rounded-lg text-[12px] outline-none resize-none leading-relaxed" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l3 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400'" />
+            <label class="block text-[11px] font-semibold mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.skills.generator.question') }}</label>
+            <textarea v-model="topic" rows="4" autofocus :placeholder="t('capabilities.skills.generator.example')" class="w-full px-3 py-2.5 rounded-lg text-[12px] outline-none resize-none leading-relaxed" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l3 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400'" />
 
-            <label class="block text-[11px] font-semibold mt-4 mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">能力方向</label>
+            <label class="block text-[11px] font-semibold mt-4 mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.skills.generator.direction') }}</label>
             <div class="grid grid-cols-3 gap-2">
               <button v-for="item in skillTypeOptions" :key="item.value" class="h-[58px] rounded-lg border flex items-center gap-2 px-3 text-left transition-colors" :class="skillType === item.value ? (isDark ? 'border-agent-400/50 bg-agent-400/8' : 'border-agent-300 bg-agent-50') : (isDark ? 'border-d4 bg-d0 hover:border-bdr' : 'border-bdrF bg-l3 hover:border-bdrL')" @click="skillType = item.value">
                 <i :class="item.icon + ' text-[15px]'" :style="{ color: item.color }" />
-                <div><div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ item.label }}</div><div class="text-[9px] mt-0.5 line-clamp-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ item.desc }}</div></div>
+                <div><div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ typeLabel(item.value) }}</div><div class="text-[9px] mt-0.5 line-clamp-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ typeDescription(item.value) }}</div></div>
               </button>
             </div>
 
-            <label class="block text-[11px] font-semibold mt-4 mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">补充要求 <span class="font-normal opacity-60">可选</span></label>
-            <textarea v-model="detailDesc" rows="2" placeholder="指定语气、步骤、输出格式或不能做的事情" class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim' : 'bg-l3 border border-bdrF text-lt-sub placeholder-lt-aux'" />
+            <label class="block text-[11px] font-semibold mt-4 mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.skills.generator.requirements') }} <span class="font-normal opacity-60">{{ t('capabilities.skills.generator.optional') }}</span></label>
+            <textarea v-model="detailDesc" rows="2" :placeholder="t('capabilities.skills.generator.requirementsPlaceholder')" class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim' : 'bg-l3 border border-bdrF text-lt-sub placeholder-lt-aux'" />
           </div>
 
           <div v-if="isGenerating" class="h-56 flex flex-col items-center justify-center gap-3">
             <div class="w-11 h-11 rounded-lg flex items-center justify-center animate-pulse" :class="isDark ? 'bg-agent-400/10' : 'bg-agent-50'"><i class="ri-sparkling-2-line text-[22px] text-agent-400" /></div>
-            <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">正在设计 Skill...</span>
+            <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.skills.generator.generating') }}</span>
           </div>
 
           <div v-if="generatedSkill && !isGenerating" class="space-y-3">
@@ -111,16 +115,16 @@ async function generate() {
             <div class="flex items-start gap-3"><div class="w-10 h-10 rounded-lg flex items-center justify-center text-[20px]" :style="{ backgroundColor: generatedSkill.color + '18' }"><i :class="generatedSkill.icon" :style="{ color: generatedSkill.color }" /></div><div class="min-w-0"><div class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ generatedSkill.name }}</div><div class="text-[11px] mt-1" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ generatedSkill.desc }}</div></div></div>
               <div class="flex gap-2 mt-3"><span class="ctx-pill font-mono text-brand-400">{{ generatedSkill.id }}</span><span class="ctx-pill" :class="isDark ? 'text-emerald-400 bg-emerald-400/8' : 'text-emerald-600 bg-emerald-50'">{{ generatedSkill.category }}</span></div>
             </div>
-            <div><div class="text-[10px] font-semibold mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">SKILL.md 预览</div><pre class="max-h-[250px] overflow-auto rounded-lg p-3 whitespace-pre-wrap text-[10px] leading-relaxed font-mono" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub' : 'bg-l3 border border-bdrF text-lt-sub'">{{ generatedSkill.promptContent }}</pre></div>
+            <div><div class="text-[10px] font-semibold mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('capabilities.skills.generator.preview') }}</div><pre class="max-h-[250px] overflow-auto rounded-lg p-3 whitespace-pre-wrap text-[10px] leading-relaxed font-mono" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub' : 'bg-l3 border border-bdrF text-lt-sub'">{{ generatedSkill.promptContent }}</pre></div>
           </div>
 
           <div v-if="error" class="rounded-lg px-3 py-2 text-[11px] text-red-400" :class="isDark ? 'bg-red-400/8 border border-red-400/20' : 'bg-red-50 border border-red-200'">{{ error }}</div>
         </div>
 
         <div class="px-5 py-3 flex justify-end gap-2 shrink-0" :class="isDark ? 'border-t border-d4' : 'border-t border-bdrL'">
-          <button class="px-3 h-8 text-[12px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" @click="generatedSkill ? (generatedSkill = null) : emit('cancel')">{{ generatedSkill ? '重新生成' : '取消' }}</button>
-          <button v-if="!generatedSkill" :disabled="!topic.trim() || isGenerating" class="px-4 h-8 rounded-md text-[12px] font-semibold flex items-center gap-1.5 disabled:opacity-40" :class="isDark ? 'bg-agent-400 text-d0' : 'bg-agent-500 text-white'" @click="generate"><i :class="isGenerating ? 'ri-loader-4-line animate-spin' : 'ri-sparkling-2-line'" />开始生成</button>
-          <button v-else class="px-4 h-8 rounded-md text-[12px] font-semibold flex items-center gap-1.5" :class="isDark ? 'bg-brand-400 text-d0' : 'bg-brand-500 text-white'" @click="emit('generate', generatedSkill)"><i class="ri-edit-line" />进入编辑</button>
+          <button class="px-3 h-8 text-[12px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" @click="generatedSkill ? (generatedSkill = null) : emit('cancel')">{{ generatedSkill ? t('capabilities.skills.generator.regenerate') : t('capabilities.skills.generator.cancel') }}</button>
+          <button v-if="!generatedSkill" :disabled="!topic.trim() || isGenerating" class="px-4 h-8 rounded-md text-[12px] font-semibold flex items-center gap-1.5 disabled:opacity-40" :class="isDark ? 'bg-agent-400 text-d0' : 'bg-agent-500 text-white'" @click="generate"><i :class="isGenerating ? 'ri-loader-4-line animate-spin' : 'ri-sparkling-2-line'" />{{ t('capabilities.skills.generator.start') }}</button>
+          <button v-else class="px-4 h-8 rounded-md text-[12px] font-semibold flex items-center gap-1.5" :class="isDark ? 'bg-brand-400 text-d0' : 'bg-brand-500 text-white'" @click="emit('generate', generatedSkill)"><i class="ri-edit-line" />{{ t('capabilities.skills.generator.continueEdit') }}</button>
         </div>
       </div>
     </div>

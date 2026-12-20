@@ -1,4 +1,5 @@
 <script setup>
+import { resolvedLocale, t } from '@/i18n'
 import { computed, ref, useId, watch } from 'vue'
 import WikiSourcesPanel from './WikiSourcesPanel.vue'
 import WikiOcrPanel from './WikiOcrPanel.vue'
@@ -49,18 +50,18 @@ const maintenanceMeta = computed(() => latestMaintenance.value?.meta || {})
 const maintenanceReasons = computed(() => maintenanceMeta.value.failure_reasons?.length
   ? maintenanceMeta.value.failure_reasons
   : (['failed', 'incomplete', 'skipped'].includes(latestMaintenance.value?.status) ? [latestMaintenance.value.message].filter(Boolean) : []))
-const maintenanceStatus = computed(() => ({ running: '维护中', completed: '维护完成', failed: '维护失败', incomplete: '维护不完整', skipped: '维护未运行' }[latestMaintenance.value?.status] || '尚未维护'))
+const maintenanceStatus = computed(() => ({ running: t('knowledge.wiki.sections.wiki-inspector.maintenance-in-progress'), completed: t('knowledge.wiki.sections.wiki-inspector.maintenance-complete'), failed: t('knowledge.wiki.sections.wiki-inspector.maintenance-failed'), incomplete: t('knowledge.wiki.sections.wiki-inspector.maintenance-incomplete'), skipped: t('knowledge.wiki.sections.wiki-inspector.maintenance-not-run') }[latestMaintenance.value?.status] || t('knowledge.wiki.sections.wiki-inspector.not-maintained-yet')))
 
 const statusText = computed(() => {
-  if (!props.wiki) return '未选择 Wiki'
-  if (props.agent?.status === 'running') return 'WikiAgent 正在整理知识页'
-  if (props.agent?.status === 'failed') return 'WikiAgent 维护失败'
-  if (props.agent?.status === 'incomplete') return '知识页维护不完整'
-  if (activeJobs.value || sourceStats.value.processing) return '正在处理来源'
-  if (sourceStats.value.waitingOcr) return enabledOcrCount.value ? 'OCR 正在等待队列' : '有来源需要配置 OCR'
-  if (sourceStats.value.failed) return '有来源需要处理'
-  if (sourceStats.value.ready) return '知识库已就绪'
-  return '等待添加来源'
+  if (!props.wiki) return t('knowledge.wiki.sections.wiki-inspector.no-wiki-selected')
+  if (props.agent?.status === 'running') return t('knowledge.wiki.sections.wiki-inspector.wikiagent-is-organizing-knowledge-pages')
+  if (props.agent?.status === 'failed') return t('knowledge.wiki.sections.wiki-inspector.wikiagent-maintenance-failed')
+  if (props.agent?.status === 'incomplete') return t('knowledge.wiki.sections.wiki-inspector.knowledge-page-maintenance-is-incomplete')
+  if (activeJobs.value || sourceStats.value.processing) return t('knowledge.wiki.sections.wiki-inspector.processing-sources')
+  if (sourceStats.value.waitingOcr) return enabledOcrCount.value ? t('knowledge.wiki.sections.wiki-inspector.ocr-is-waiting-in-the-queue') : t('knowledge.wiki.sections.wiki-inspector.some-sources-need-ocr-configuration')
+  if (sourceStats.value.failed) return t('knowledge.wiki.sections.wiki-inspector.some-sources-need-processing')
+  if (sourceStats.value.ready) return t('knowledge.wiki.sections.wiki-inspector.knowledge-base-is-ready')
+  return t('knowledge.wiki.sections.wiki-inspector.waiting-for-sources')
 })
 const statusTone = computed(() => {
   if (!props.wiki) return 'neutral'
@@ -73,12 +74,12 @@ const statusTone = computed(() => {
   return sourceStats.value.ready ? 'success' : 'neutral'
 })
 
-const tabs = [
-  { value: 'status', label: '状态', icon: 'ri-dashboard-3-line' },
-  { value: 'review', label: '审核', icon: 'ri-inbox-archive-line' },
-  { value: 'checks', label: '检查', icon: 'ri-shield-check-line' },
-]
-const normalizeTab = value => tabs.some(tab => tab.value === value) ? value : 'status'
+const tabs = computed(() => [
+  { value: 'status', label: t('knowledge.wiki.sections.wiki-inspector.status'), icon: 'ri-dashboard-3-line' },
+  { value: 'review', label: t('knowledge.wiki.sections.wiki-inspector.review'), icon: 'ri-inbox-archive-line' },
+  { value: 'checks', label: t('knowledge.wiki.sections.wiki-inspector.check'), icon: 'ri-shield-check-line' },
+])
+const normalizeTab = value => tabs.value.some(tab => tab.value === value) ? value : 'status'
 const activeTab = ref(normalizeTab(props.initialTab))
 const tabId = useId()
 watch(() => props.initialTab, value => { activeTab.value = normalizeTab(value) })
@@ -88,7 +89,7 @@ const maintenanceTone = computed(() => busy.value ? 'running' : ({ completed: 's
 const maintenanceIcon = computed(() => busy.value ? 'ri-loader-4-line spin' : ({ completed: 'ri-checkbox-circle-line', failed: 'ri-error-warning-line', incomplete: 'ri-error-warning-line' }[latestMaintenance.value?.status] || 'ri-robot-2-line'))
 function formatDate(value) {
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(resolvedLocale.value, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 function selectTab(value) {
   activeTab.value = value
@@ -97,10 +98,10 @@ function selectTab(value) {
 function moveTab(event) {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
   event.preventDefault()
-  const current = tabs.findIndex(tab => tab.value === activeTab.value)
-  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-    : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
-  selectTab(tabs[next].value)
+  const current = tabs.value.findIndex(tab => tab.value === activeTab.value)
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.value.length - 1
+    : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.value.length) % tabs.value.length
+  selectTab(tabs.value[next].value)
   event.currentTarget.querySelector(`[data-tab="${activeTab.value}"]`)?.focus()
 }
 </script>
@@ -110,13 +111,13 @@ function moveTab(event) {
     <header class="inspector-heading">
       <div class="wiki-mark"><i class="ri-book-open-line" /></div>
       <div class="heading-copy">
-        <span class="eyebrow">知识库管理</span>
+        <span class="eyebrow">{{ $t('knowledge.wiki.sections.wiki-inspector.knowledge-base-management') }}</span>
         <h2 :title="wiki?.name">{{ wiki?.name || 'Wiki' }}</h2>
       </div>
-      <button class="icon-button" aria-label="关闭知识库抽屉" @click="emit('close')"><i class="ri-close-line" /></button>
+      <button class="icon-button" :aria-label="$t('knowledge.wiki.sections.wiki-inspector.close-knowledge-base-drawer')" @click="emit('close')"><i class="ri-close-line" /></button>
     </header>
 
-    <div class="inspector-tabs" role="tablist" aria-label="知识库管理" @keydown="moveTab">
+    <div class="inspector-tabs" role="tablist" :aria-label="$t('knowledge.wiki.sections.wiki-inspector.knowledge-base-management')" @keydown="moveTab">
       <button v-for="tab in tabs" :id="`${tabId}-${tab.value}-tab`" :key="tab.value" :data-tab="tab.value"
         role="tab" :aria-selected="activeTab === tab.value" :aria-controls="`${tabId}-${tab.value}-panel`"
         :tabindex="activeTab === tab.value ? 0 : -1" :class="{ active: activeTab === tab.value }" @click="selectTab(tab.value)">
@@ -128,55 +129,55 @@ function moveTab(event) {
     <div v-if="activeTab === 'status'" :id="`${tabId}-status-panel`" role="tabpanel" :aria-labelledby="`${tabId}-status-tab`" class="inspector-body" tabindex="0">
       <section class="maintenance-card">
         <div class="section-heading">
-          <div><h3>WikiAgent 维护</h3><p class="muted">将已解析来源整理为可引用的知识页</p></div>
+          <div><h3>{{ $t('knowledge.wiki.sections.wiki-inspector.wikiagent-maintenance') }}</h3><p class="muted">{{ $t('knowledge.wiki.sections.wiki-inspector.turn-parsed-sources-into-citable-knowledge-pages') }}</p></div>
           <button class="action-button primary" :disabled="busy || !wiki" @click="emit('run-maintenance')">
-            <i :class="busy ? 'ri-loader-4-line spin' : 'ri-play-line'" />{{ busy ? '维护中' : '立即维护' }}
+            <i :class="busy ? 'ri-loader-4-line spin' : 'ri-play-line'" />{{ busy ? t('knowledge.wiki.sections.wiki-inspector.maintenance-in-progress') : t('knowledge.wiki.sections.wiki-inspector.run-maintenance-now') }}
           </button>
         </div>
         <div class="maintenance-state" :class="maintenanceTone" role="status">
           <i :class="maintenanceIcon" />
-          <span>{{ busy ? '正在整理知识页' : maintenanceStatus }}</span>
+          <span>{{ busy ? t('knowledge.wiki.sections.wiki-inspector.organizing-knowledge-pages') : maintenanceStatus }}</span>
           <time v-if="latestMaintenance" :datetime="latestMaintenance.updated_at">{{ formatDate(latestMaintenance.updated_at || latestMaintenance.created_at) }}</time>
         </div>
         <div v-if="maintenanceMeta.source_count !== undefined" class="maintenance-metrics">
-          <div><strong class="metric-info">{{ maintenanceMeta.generated_page_count || 0 }}</strong><span>生成 / 更新页</span></div>
-          <div><strong class="metric-info">{{ maintenanceMeta.source_count }}</strong><span>处理来源</span></div>
-          <div><strong :class="maintenanceMeta.applied_count ? 'metric-success' : 'metric-muted'">{{ maintenanceMeta.applied_count || 0 }}<small> / {{ maintenanceMeta.proposal_count || 0 }}</small></strong><span>已应用提案</span></div>
+          <div><strong class="metric-info">{{ maintenanceMeta.generated_page_count || 0 }}</strong><span>{{ $t('knowledge.wiki.sections.wiki-inspector.pages-created-updated') }}</span></div>
+          <div><strong class="metric-info">{{ maintenanceMeta.source_count }}</strong><span>{{ $t('knowledge.wiki.sections.wiki-inspector.sources-processed') }}</span></div>
+          <div><strong :class="maintenanceMeta.applied_count ? 'metric-success' : 'metric-muted'">{{ maintenanceMeta.applied_count || 0 }}<small> / {{ maintenanceMeta.proposal_count || 0 }}</small></strong><span>{{ $t('knowledge.wiki.sections.wiki-inspector.proposals-applied') }}</span></div>
         </div>
-        <p v-else class="muted empty-hint">{{ busy ? '正在读取来源并准备页面提案，结果会在完成后更新。' : '添加来源后会自动维护，也可手动发起整理。' }}</p>
+        <p v-else class="muted empty-hint">{{ busy ? t('knowledge.wiki.sections.wiki-inspector.reading-sources-and-preparing-page-proposals-results-w') : t('knowledge.wiki.sections.wiki-inspector.maintenance-runs-after-sources-are-added-you-can-also') }}</p>
         <div v-if="maintenanceReasons.length" class="maintenance-notice" :class="maintenanceTone">
-          <span class="notice-label"><i class="ri-information-line" />{{ maintenanceTone === 'error' ? '维护遇到问题' : '仍有内容需要处理' }}</span>
+          <span class="notice-label"><i class="ri-information-line" />{{ maintenanceTone === 'error' ? t('knowledge.wiki.sections.wiki-inspector.maintenance-needs-attention') : t('knowledge.wiki.sections.wiki-inspector.some-items-still-need-attention') }}</span>
           <p>{{ maintenanceReasons[0] }}</p>
-          <details v-if="maintenanceReasons.length > 1"><summary>查看其余 {{ maintenanceReasons.length - 1 }} 项原因</summary><ul><li v-for="reason in maintenanceReasons.slice(1)" :key="reason">{{ reason }}</li></ul></details>
-          <p v-if="maintenanceReasons.some(reason => /429|rate.limit|tpm\/rpm/i.test(reason))">模型服务限流，请稍后重试或在 WikiAgent 设置中切换模型。</p>
+          <details v-if="maintenanceReasons.length > 1"><summary>{{ $t('knowledge.wiki.sections.wiki-inspector.view-remaining') }} {{ maintenanceReasons.length - 1 }} {{ $t('knowledge.wiki.sections.wiki-inspector.items') }}</summary><ul><li v-for="reason in maintenanceReasons.slice(1)" :key="reason">{{ reason }}</li></ul></details>
+          <p v-if="maintenanceReasons.some(reason => /429|rate.limit|tpm\/rpm/i.test(reason))">{{ $t('knowledge.wiki.sections.wiki-inspector.model-provider-rate-limit-reached-try-again-later-or-c') }}</p>
         </div>
-        <p v-if="maintenanceMeta.fallback_summary_count" class="muted"><b class="metric-warning">{{ maintenanceMeta.fallback_summary_count }}</b> 个占位摘要尚待正式整理。</p>
+        <p v-if="maintenanceMeta.fallback_summary_count" class="muted"><b class="metric-warning">{{ maintenanceMeta.fallback_summary_count }}</b> {{ $t('knowledge.wiki.sections.wiki-inspector.placeholder-summaries-still-need-to-be-organized') }}</p>
         <button v-if="maintenanceMeta.high_risk_count || maintenanceMeta.auto_apply_failed_count" class="review-link" @click="selectTab('review')">
-          查看待处理提案 <i class="ri-arrow-right-line" />
+          {{ $t('knowledge.wiki.sections.wiki-inspector.view-pending-proposals') }} <i class="ri-arrow-right-line" />
         </button>
         <details v-if="latestMaintenance && (maintenanceMeta.generated_page_paths?.length || maintenanceMeta.tool_errors?.length || maintenanceMeta.proposal_count !== undefined)" class="run-details">
-          <summary>本次维护明细</summary>
-          <p class="muted">高风险 <b :class="maintenanceMeta.high_risk_count ? 'metric-warning' : 'metric-muted'">{{ maintenanceMeta.high_risk_count || 0 }}</b> · 自动应用失败 <b :class="maintenanceMeta.auto_apply_failed_count ? 'metric-error' : 'metric-muted'">{{ maintenanceMeta.auto_apply_failed_count || 0 }}</b> · 工具调用 <b class="metric-info">{{ maintenanceMeta.tool_call_count || 0 }}</b></p>
+          <summary>{{ $t('knowledge.wiki.sections.wiki-inspector.maintenance-details') }}</summary>
+          <p class="muted">{{ $t('knowledge.wiki.sections.wiki-inspector.high-risk') }} <b :class="maintenanceMeta.high_risk_count ? 'metric-warning' : 'metric-muted'">{{ maintenanceMeta.high_risk_count || 0 }}</b> {{ $t('knowledge.wiki.sections.wiki-inspector.auto-apply-failed') }} <b :class="maintenanceMeta.auto_apply_failed_count ? 'metric-error' : 'metric-muted'">{{ maintenanceMeta.auto_apply_failed_count || 0 }}</b> {{ $t('knowledge.wiki.sections.wiki-inspector.tool-calls') }} <b class="metric-info">{{ maintenanceMeta.tool_call_count || 0 }}</b></p>
           <ul v-if="maintenanceMeta.generated_page_paths?.length" class="path-list"><li v-for="pagePath in maintenanceMeta.generated_page_paths" :key="pagePath">{{ pagePath }}</li></ul>
           <p v-for="(issue, index) in maintenanceMeta.tool_errors || []" :key="index" class="tool-error">{{ issue.action }}：{{ issue.error }}</p>
         </details>
       </section>
 
       <section class="status-section">
-        <div class="section-heading"><h3>来源与解析</h3><span class="muted">{{ sourceStats.total }} 个来源</span></div>
+        <div class="section-heading"><h3>{{ $t('knowledge.wiki.sections.wiki-inspector.sources-and-parsing') }}</h3><span class="muted">{{ sourceStats.total }} {{ $t('knowledge.wiki.sections.wiki-inspector.sources') }}</span></div>
         <p class="source-status" :class="statusTone"><i :class="activeJobs || busy ? 'ri-loader-4-line spin' : 'ri-information-line'" />{{ statusText }}</p>
         <div class="source-counts">
-          <span class="metric-success"><b>{{ sourceStats.ready }}</b> 已解析</span>
-          <span class="metric-info"><b>{{ sourceStats.processing }}</b> 处理中</span>
-          <span class="metric-warning"><b>{{ sourceStats.failed + sourceStats.waitingOcr }}</b> 待处理</span>
+          <span class="metric-success"><b>{{ sourceStats.ready }}</b> {{ $t('knowledge.wiki.sections.wiki-inspector.parsed') }}</span>
+          <span class="metric-info"><b>{{ sourceStats.processing }}</b> {{ $t('knowledge.wiki.sections.wiki-inspector.processing') }}</span>
+          <span class="metric-warning"><b>{{ sourceStats.failed + sourceStats.waitingOcr }}</b> {{ $t('knowledge.wiki.sections.wiki-inspector.pending') }}</span>
         </div>
         <details class="secondary-details">
-          <summary>来源文件 <i class="ri-arrow-down-s-line" /></summary>
+          <summary>{{ $t('knowledge.wiki.sections.wiki-inspector.source-files') }} <i class="ri-arrow-down-s-line" /></summary>
           <WikiSourcesPanel :sources="sources" :busy-source-id="reparseSourceId" :busy-ocr-source-id="ocrSourceId" :busy-delete-source-id="deleteSourceId" :ocr-configured="enabledOcrCount > 0" :is-dark="isDark"
             @reparse="emit('reparse-source', $event)" @run-ocr="emit('run-ocr', $event)" @open-media="emit('open-media', $event)" @delete="emit('delete-source', $event)" @view-extract="emit('view-source-extract', $event)" />
         </details>
         <details class="secondary-details">
-          <summary><span>OCR 与版面解析 <small><b :class="enabledOcrCount ? 'metric-success' : 'metric-muted'">{{ enabledOcrCount }}</b> 个服务可用</small></span><i class="ri-arrow-down-s-line" /></summary>
+          <summary><span>{{ $t('knowledge.wiki.sections.wiki-inspector.ocr-and-layout-parsing') }} <small><b :class="enabledOcrCount ? 'metric-success' : 'metric-muted'">{{ enabledOcrCount }}</b> {{ $t('knowledge.wiki.sections.wiki-inspector.services-available') }}</small></span><i class="ri-arrow-down-s-line" /></summary>
           <WikiOcrPanel :providers="ocrProviders" :jobs="ocrJobs" :is-dark="isDark" @configure="emit('configure-ocr')" />
         </details>
       </section>

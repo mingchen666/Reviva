@@ -1,6 +1,9 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MsModal from '@/components/MsModal/MsModal.vue'
+
+const { t } = useI18n()
 
 const props = defineProps({
   isDark: Boolean,
@@ -18,9 +21,9 @@ const modalConfig = computed(() => {
     icon: 'ri-arrow-go-back-line',
     iconBg: props.isDark ? 'bg-brand-400/8' : 'bg-brand-50',
     iconColor: 'text-brand-400',
-    title: '恢复文件',
-    body: action.name ? `确定要将「${action.name}」恢复到原始位置吗？` : '确定要将此文件恢复到原始位置吗？',
-    confirmLabel: '确认恢复',
+    title: t('recycleBin.confirm.restoreTitle'),
+    body: action.name ? t('recycleBin.confirm.restoreNamed', { name: action.name }) : t('recycleBin.confirm.restoreItem'),
+    confirmLabel: t('recycleBin.confirm.confirmRestore'),
     confirmClass: props.isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600',
   }
 
@@ -28,9 +31,9 @@ const modalConfig = computed(() => {
     icon: 'ri-arrow-go-back-line',
     iconBg: props.isDark ? 'bg-brand-400/8' : 'bg-brand-50',
     iconColor: 'text-brand-400',
-    title: '批量恢复',
-    body: `确定要恢复选中的 ${action.target?.length || 0} 个项目吗？`,
-    confirmLabel: '确认恢复',
+    title: t('recycleBin.confirm.restoreBatchTitle'),
+    body: t('recycleBin.confirm.restoreBatch', { count: action.target?.length || 0 }),
+    confirmLabel: t('recycleBin.confirm.confirmRestore'),
     confirmClass: props.isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600',
   }
 
@@ -38,9 +41,9 @@ const modalConfig = computed(() => {
     icon: 'ri-delete-bin-line',
     iconBg: props.isDark ? 'bg-red-400/8' : 'bg-red-50',
     iconColor: 'text-red-400',
-    title: '永久删除',
-    body: action.name ? `永久删除「${action.name}」？此操作不可撤销，文件将无法恢复。` : '永久删除此文件？此操作不可撤销，文件将无法恢复。',
-    confirmLabel: '确认删除',
+    title: t('recycleBin.confirm.deleteTitle'),
+    body: action.name ? t('recycleBin.confirm.deleteNamed', { name: action.name }) : t('recycleBin.confirm.deleteItem'),
+    confirmLabel: t('recycleBin.confirm.confirmDelete'),
     confirmClass: 'bg-red-500 text-white hover:bg-red-600',
   }
 
@@ -48,9 +51,9 @@ const modalConfig = computed(() => {
     icon: 'ri-delete-bin-line',
     iconBg: props.isDark ? 'bg-red-400/8' : 'bg-red-50',
     iconColor: 'text-red-400',
-    title: '批量永久删除',
-    body: `永久删除选中的 ${action.target?.length || 0} 个项目？此操作不可撤销。`,
-    confirmLabel: '确认删除',
+    title: t('recycleBin.confirm.deleteBatchTitle'),
+    body: t('recycleBin.confirm.deleteBatch', { count: action.target?.length || 0 }),
+    confirmLabel: t('recycleBin.confirm.confirmDelete'),
     confirmClass: 'bg-red-500 text-white hover:bg-red-600',
   }
 
@@ -58,9 +61,9 @@ const modalConfig = computed(() => {
     icon: 'ri-delete-bin-line',
     iconBg: props.isDark ? 'bg-red-400/8' : 'bg-red-50',
     iconColor: 'text-red-400',
-    title: '清空回收站',
-    body: '清空回收站？所有项目将被永久删除，此操作不可撤销。',
-    confirmLabel: '清空回收站',
+    title: t('recycleBin.confirm.emptyTitle'),
+    body: t('recycleBin.confirm.empty'),
+    confirmLabel: t('recycleBin.empty'),
     confirmClass: 'bg-red-500 text-white hover:bg-red-600',
   }
 
@@ -91,7 +94,7 @@ const showModal = computed({
 
     <template #footer="{ close }">
       <button @click="close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-        :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+        :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ t('recycleBin.confirm.cancel') }}</button>
       <button @click="emit('execute'); close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
         :class="modalConfig?.confirmClass">{{ modalConfig?.confirmLabel }}</button>
     </template>

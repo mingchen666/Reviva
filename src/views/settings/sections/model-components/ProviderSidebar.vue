@@ -1,5 +1,8 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { t } from '@/i18n'
+
+const copy = (key, params) => t(`settings.models.${key}`, params)
 
 const props = defineProps({
   providers: { type: Array, default: () => [] },
@@ -23,12 +26,12 @@ const filteredProviders = computed(() => {
 </script>
 
 <template>
-  <div class="w-[280px] shrink-0 flex flex-col h-full border-0 border-r-2 border-solid" :class="isDark ? 'border-r border-d4' : 'border-r border-bdrL'">
+  <div class="model-provider-sidebar w-[280px] shrink-0 flex flex-col h-full border-0 border-r-2 border-solid" :class="isDark ? 'border-r border-d4' : 'border-r border-bdrL'">
     <!-- Header -->
     <div class="px-4 py-2 shrink-0" :class="isDark ? 'bg-d3/50' : 'bg-l3'">
       <div class="flex items-center gap-2">
         <i class="ri-server-line text-[14px]" style="color: #A78BFA" />
-        <span class="section-title text-[12.5px]" :class="isDark ? 'text-wt-main' : 'text-lt-main'">模型服务商列表</span>
+        <span class="section-title text-[12.5px]" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('sidebar.title') }}</span>
         <span class="ctx-pill ml-auto" :class="isDark ? 'text-wt-dim bg-d0 border border-bdr' : 'text-lt-aux bg-l2 border border-bdrF'">
           {{ providers.length }}
         </span>
@@ -37,17 +40,17 @@ const filteredProviders = computed(() => {
       <div class="flex items-center gap-3 mt-0.5">
         <div class="flex items-center gap-1.5 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          {{ enabledProvidersCount }} 已启用
+          {{ enabledProvidersCount }} {{ copy('sidebar.enabled') }}
         </div>
         <div class="flex items-center gap-1.5 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
           <i class="ri-cpu-line text-[11px]" style="color: #A78BFA" />
-          {{ availableModelsCount }} 模型
+          {{ availableModelsCount }} {{ copy(availableModelsCount === 1 ? 'sidebar.model' : 'sidebar.models') }}
         </div>
       </div>
 
       <div class="relative mt-2">
         <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-[12.5px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <input v-model="searchQuery" type="text" placeholder="搜索服务商..."
+        <input v-model="searchQuery" type="text" :placeholder="copy('sidebar.search')"
           class="w-full h-7 rounded-md py-0 pl-7 pr-2 text-[12.5px] outline-none transition-colors"
           :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
       </div>
@@ -58,6 +61,7 @@ const filteredProviders = computed(() => {
       <button
         v-for="provider in filteredProviders"
         :key="provider.id"
+        :data-provider-id="provider.id"
         class="w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-md relative"
         :class="selectedProviderId === provider.id
           ? (isDark ? 'bg-white/6 text-wt-main' : 'bg-l3 text-lt-main')
@@ -77,18 +81,18 @@ const filteredProviders = computed(() => {
             <span v-if="provider.configured" class="w-1 h-1 rounded-full bg-emerald-400" />
           </div>
           <div class="flex items-center gap-1 mt-0.5">
-            <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ provider.models.length }} 模型</span>
+            <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('sidebar.providerModels', { count: provider.models.length, unit: copy(provider.models.length === 1 ? 'sidebar.model' : 'sidebar.models') }) }}</span>
             <span v-if="provider.official || provider.builtin || provider.custom" class="text-[11px]" :class="isDark ? 'text-wt-dim/70' : 'text-lt-aux/70'">·</span>
-            <span v-if="provider.official" class="text-[11px]" :class="isDark ? 'text-brand-400' : 'text-brand-600'">官方</span>
-            <span v-else-if="provider.builtin" class="text-[11px]" :class="isDark ? 'text-wt-dim/70' : 'text-lt-aux/70'">内置</span>
-            <span v-else-if="provider.custom" class="text-[11px]" :class="isDark ? 'text-violet-400' : 'text-violet-600'">自定义</span>
+            <span v-if="provider.official" class="text-[11px]" :class="isDark ? 'text-brand-400' : 'text-brand-600'">{{ copy('sidebar.official') }}</span>
+            <span v-else-if="provider.builtin" class="text-[11px]" :class="isDark ? 'text-wt-dim/70' : 'text-lt-aux/70'">{{ copy('sidebar.builtin') }}</span>
+            <span v-else-if="provider.custom" class="text-[11px]" :class="isDark ? 'text-violet-400' : 'text-violet-600'">{{ copy('sidebar.custom') }}</span>
           </div>
         </div>
         <NSwitch :value="provider.enabled" size="small" :active-color="accentHex" @update:value="emit('toggle-provider', provider.id)" @click.stop />
       </button>
       <div v-if="filteredProviders.length === 0" class="text-center py-8">
         <i class="ri-search-line text-[20px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <div class="text-[12px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">无匹配服务商</div>
+        <div class="text-[12px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('sidebar.noMatch') }}</div>
       </div>
     </div>
 
@@ -99,7 +103,7 @@ const filteredProviders = computed(() => {
         :class="isDark ? 'text-violet-400 hover:bg-violet-400/10' : 'text-violet-600 hover:bg-violet-50'"
         @click="emit('add-provider')"
       >
-        <i class="ri-add-line text-[16px]" />添加自定义模型服务商
+        <i class="ri-add-line text-[16px]" />{{ copy('sidebar.addProvider') }}
       </button>
     </div>
   </div>

@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { ref } from 'vue'
 import { normalizeFilePath } from '@/utils/fileUrl'
 import { useMessage } from '@/components/MsMessage/useMessage'
@@ -33,7 +34,7 @@ function handlePreviewFile(file) {
         if (res?.success) {
           previewFile.value = { ...previewFile.value, content: res.data }
         } else {
-          previewFile.value = { ...previewFile.value, content: '', error: res?.error || '读取失败' }
+          previewFile.value = { ...previewFile.value, content: '', error: res?.error || t('workchat.preview.readFailed') }
         }
       }).catch(err => {
         previewFile.value = { ...previewFile.value, content: '', error: err.message }
@@ -96,7 +97,7 @@ async function openWorkchatMediaDetail(payload) {
   const messageId = payload?.messageId || ''
   const result = await resolveWorkchatMedia(file, messageId)
   if (!result?.success || !result.source?.id) {
-    msg.error(result?.message || '媒体登记失败，暂时无法打开解析详情')
+    msg.error(result?.message || t('workchat.errors.mediaRegistrationFailed'))
     return
   }
   mediaDetailItem.value = {
@@ -119,8 +120,8 @@ async function reanalyzeWorkchatMedia(item) {
     extractKeyframes: settings.mediaExtractKeyframes === true,
     keyframeLimit: settings.mediaKeyframeLimit || 12,
   })
-  if (!result?.success) msg.error(result?.message || '媒体解析任务创建失败')
-  else msg.success('媒体解析任务已创建')
+  if (!result?.success) msg.error(result?.message || t('workchat.errors.mediaAnalysisFailed'))
+  else msg.success(t('workchat.errors.mediaAnalysisCreated'))
 }
 
   return {

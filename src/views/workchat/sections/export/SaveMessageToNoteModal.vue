@@ -1,4 +1,6 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, nextTick, ref, watch } from 'vue';
 import MsModal from '@/components/MsModal/MsModal.vue';
 import { deriveMessageExportTitle } from '../chat/markdownExport';
@@ -55,14 +57,14 @@ const folderOptions = computed(() => {
     for (const folder of children.get(parentId) || []) {
       if (!folder?.id || visited.has(folder.id)) continue;
       visited.add(folder.id);
-      const names = [...parentNames, folder.name || '未命名文件夹'];
+      const names = [...parentNames, folder.name || t('workchat.export.unnamedFolder')];
       result.push({ ...folder, depth, pathLabel: names.join(' / ') });
       walk(folder.id, names, depth + 1);
     }
   }
   walk('', [], 0);
   for (const folder of sortFolders(folders.filter((item) => item?.id && !visited.has(item.id)))) {
-    const names = [folder.name || '未命名文件夹'];
+    const names = [folder.name || t('workchat.export.unnamedFolder')];
     result.push({ ...folder, depth: 0, pathLabel: names[0] });
     walk(folder.id, names, 1);
   }
@@ -83,10 +85,10 @@ const canIncludeUserPrompt = computed(
 const canSave = computed(() => !!title.value.trim() && !!props.message && !props.saving);
 
 const promptStatus = computed(() => {
-  if (props.previousUserLoading) return '正在查找对应用户提问…';
+  if (props.previousUserLoading) return t('workchat.export.findQuestion');
   if (props.previousUserError) return props.previousUserError;
-  if (!props.previousUserMessage) return '未找到对应用户提问';
-  return '将提问和 AI 回复一起写入笔记';
+  if (!props.previousUserMessage) return t('workchat.export.questionNotFound');
+  return t('workchat.export.includeAnswer');
 });
 
 function selectFolder(folderId) {
@@ -162,12 +164,8 @@ watch(
             <i class="ri-sticky-note-add-line text-[16px]" />
           </div>
           <div class="min-w-0">
-            <h3 class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              保存到笔记
-            </h3>
-            <p class="text-[10.5px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              创建一篇新的 Markdown 笔记
-            </p>
+            <h3 class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'"> {{ $t('workchat.export.saveToNote') }} </h3>
+            <p class="text-[10.5px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"> {{ $t('workchat.export.newMarkdownNote') }} </p>
           </div>
         </div>
       </div>
@@ -175,7 +173,7 @@ watch(
 
     <form class="flex flex-col min-h-0" @submit.prevent="submit">
       <label class="text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'"
-        >笔记标题</label
+        >{{ $t('workchat.export.noteTitle') }}</label
       >
       <input
         ref="titleInputRef"
@@ -189,16 +187,16 @@ watch(
             ? 'bg-d0 border-d4 text-wt-main placeholder-wt-dim focus:border-brand-400/60'
             : 'bg-l2 border-bdrF text-lt-main placeholder-lt-aux focus:border-brand-400'
         "
-        placeholder="输入笔记标题"
+        :placeholder="$t('workchat.export.enterNoteTitle')"
         @input="$emit('clear-error')"
       />
 
       <div class="flex items-center gap-2 mt-4 mb-1.5">
         <label class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'"
-          >保存目录</label
+          >{{ $t('workchat.export.folder') }}</label
         >
         <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
-          >支持根目录和嵌套文件夹</span
+          >{{ $t('workchat.export.nestedFolders') }}</span
         >
       </div>
 
@@ -221,7 +219,7 @@ watch(
               type="text"
               :disabled="saving"
               class="flex-1 min-w-0 bg-transparent border-0 outline-none text-[12px]"
-              placeholder="搜索文件夹"
+              :placeholder="$t('workchat.export.searchFolder')"
             />
           </div>
         </div>
@@ -243,7 +241,7 @@ watch(
             "
           >
             <i class="ri-home-4-line text-[13px]" />
-            <span class="font-medium">笔记根目录</span>
+            <span class="font-medium">{{ $t('workchat.export.rootFolder') }}</span>
             <i v-if="selectedFolderId === ''" class="ri-check-line text-[13px] ml-auto" />
           </button>
 
@@ -278,9 +276,7 @@ watch(
             v-if="folderSearch && !filteredFolders.length"
             class="py-6 text-center text-[11px]"
             :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
-          >
-            没有匹配的文件夹
-          </div>
+          > {{ $t('workchat.export.noMatchingFolder') }} </div>
         </div>
       </div>
 
@@ -308,7 +304,7 @@ watch(
           <span
             class="block text-[12px] font-medium"
             :class="isDark ? 'text-wt-sub' : 'text-lt-sub'"
-            >同时包含对应用户提问</span
+            >{{ $t('workchat.export.includeQuestion') }}</span
           >
           <span
             class="block text-[10.5px] mt-0.5"
@@ -332,9 +328,7 @@ watch(
           @click="close"
           class="h-8 px-3 rounded-lg text-[12px] font-medium transition-colors disabled:opacity-50"
           :class="isDark ? 'text-wt-sub hover:bg-white/6' : 'text-lt-sub hover:bg-l3'"
-        >
-          取消
-        </button>
+        > {{ $t('workchat.common.cancel') }} </button>
         <button
           type="submit"
           :disabled="!canSave"
@@ -344,7 +338,7 @@ watch(
             :class="saving ? 'ri-loader-4-line animate-spin' : 'ri-sticky-note-add-line'"
             class="text-[13px]"
           />
-          {{ saving ? '保存中…' : '保存到笔记' }}
+          {{ saving ? $t('workchat.export.saving') : $t('workchat.export.saveToNote') }}
         </button>
       </div>
     </form>

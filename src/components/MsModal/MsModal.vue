@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useAppStore } from '@/stores/app'
+import { t } from '@/i18n'
 
 const appStore = useAppStore()
 const isDark = computed(() => appStore.isDark)
@@ -23,6 +24,9 @@ const visible = computed({
 })
 
 const windowWidth = ref(window.innerWidth)
+const card = ref(null)
+const body = ref(null)
+let previousFocus
 
 function close() {
   visible.value = false
@@ -34,28 +38,42 @@ function onOverlayClick() {
 }
 
 function onKeydown(e) {
-  if (e.key === 'Escape' && props.show && props.closable) close()
+  if (e.key === 'Escape' && props.show && props.closable && !document.querySelector('.ms-msgbox-card')) close()
 }
 
 function onResize() {
   windowWidth.value = window.innerWidth
 }
 
+function restoreFocus() {
+  if (card.value?.contains(document.activeElement)) previousFocus?.focus?.({ preventScroll: true })
+  previousFocus = null
+}
+
 watch(() => props.show, (val) => {
   if (val) {
+    previousFocus = document.activeElement
     document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', onKeydown)
+    nextTick(() => {
+      if (!card.value || card.value.contains(document.activeElement)) return
+      const first = card.value.querySelector('[autofocus], input:not([disabled]), textarea:not([disabled])')
+      const target = first || (body.value.scrollHeight > body.value.clientHeight ? body.value : card.value.querySelector('button:not([disabled])'))
+      target?.focus({ preventScroll: true })
+    })
   } else {
+    restoreFocus()
     document.body.style.overflow = ''
     document.removeEventListener('keydown', onKeydown)
   }
-})
+}, { immediate: props.show })
 
 onMounted(() => {
   window.addEventListener('resize', onResize)
 })
 
 onBeforeUnmount(() => {
+  restoreFocus()
   document.body.style.overflow = ''
   document.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', onResize)
@@ -72,10 +90,10 @@ const responsiveWidth = computed(() => {
       <div
         v-if="show"
         class="fixed inset-0 z-[60] flex items-center justify-center p-4"
-        :class="isDark ? 'theme-dark' : 'theme-light'"
       >
         <div class="ms-modal-overlay absolute inset-0 bg-black/55 backdrop-blur-[3px]" @click="onOverlayClick" />
         <div
+          ref="card" role="dialog" aria-modal="true"
           class="ms-modal-card relative rounded-xl overflow-hidden w-full flex flex-col"
           :class="isDark
             ? 'bg-d3 border border-bdr shadow-2xl shadow-black/60'
@@ -83,7 +101,7 @@ const responsiveWidth = computed(() => {
           :style="{ maxWidth: responsiveWidth, maxHeight: maxHeight, ...(height ? { height } : {}) }"
         >
           <!-- Header -->
-          <div class="shrink-0 flex items-center justify-between gap-3 px-5 h-12"
+          <div class="shrink-0 flex items-center justify-between gap-3 px-5 min-h-12 py-2"
             :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
             <div class="flex-1 min-w-0">
               <slot name="header" :close="close" />
@@ -92,19 +110,19 @@ const responsiveWidth = computed(() => {
               class="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition-colors"
               :class="isDark ? 'text-wt-dim hover:bg-white/6 hover:text-wt-main' : 'text-lt-aux hover:bg-l3 hover:text-lt-main'"
               @click="close"
-              aria-label="关闭">
+              :aria-label="t('common.close')">
               <i class="ri-close-line text-[20px]" />
             </button>
           </div>
 
           <!-- Body -->
-          <div class="flex-1 overflow-y-auto px-5 py-4 ms-modal-body">
+          <div ref="body" tabindex="-1" class="flex-1 overflow-y-auto px-5 py-4 ms-modal-body">
             <slot />
           </div>
 
           <!-- Footer -->
           <div v-if="showFooter"
-            class="shrink-0 px-5 py-3 flex justify-end items-center gap-2"
+            class="ms-modal-footer shrink-0 px-5 py-3 flex flex-wrap justify-end items-center gap-2"
             :class="isDark ? 'border-t border-d4 bg-d4/20' : 'border-t border-bdrL bg-l3/40'">
             <slot name="footer" :close="close" />
           </div>
@@ -115,6 +133,13 @@ const responsiveWidth = computed(() => {
 </template>
 
 <style scoped>
+.ms-modal-card { color: var(--ui-text-main); overflow-wrap: anywhere; }
+.ms-modal-body:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.ms-modal-footer :slotted(button:not([class*="text-"])) { color: inherit; }
+.ms-modal-footer :deep(button) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.ms-modal-footer:lang(en) :deep(button) { height: auto; min-height: 2rem; }
+.ms-modal-footer :slotted(div) { min-width: 0; flex-wrap: wrap; }
+.ms-modal-card :deep(button:focus-visible) { outline: 2px solid var(--brand); outline-offset: 1px; }
 .ms-modal-enter-active,
 .ms-modal-leave-active { transition: opacity .22s ease }
 .ms-modal-enter-from,

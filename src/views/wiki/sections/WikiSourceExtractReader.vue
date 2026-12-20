@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { findSourceExtractLines, SOURCE_EXTRACT_PAGE_SIZE, sourceExtractSearchSegments, sourceExtractFrontmatterRange, sourceExtractHeadings } from '@/utils/wikiSourceExtract'
 import WikiSourceExtractPicker from './WikiSourceExtractPicker.vue'
@@ -37,7 +38,7 @@ const visibleLines = computed(() => lines.value.slice(rangeStart.value, rangeEnd
   .filter(line => showFrontmatter.value || !frontmatter.value || line.number > frontmatter.value.endLine))
 const matches = computed(() => findSourceExtractLines(lines.value, searchTerm.value))
 const selectedIndex = computed(() => props.sources.findIndex(source => source.id === props.state?.sourceId))
-const parserStatus = computed(() => ({ complete: '已解析', pending: '待解析', running: '解析中', failed: '解析失败', needs_ocr: '等待 OCR', ocr_queued: 'OCR 排队', ocr_running: 'OCR 中', ocr_failed: 'OCR 失败' }[selectedSource.value?.parser_status] || selectedSource.value?.parser_status || selectedSource.value?.status || '未知'))
+const parserStatus = computed(() => ({ complete: t('knowledge.wiki.sections.wiki-source-extract-reader.parsed'), pending: t('knowledge.wiki.sections.wiki-source-extract-reader.not-parsed'), running: t('knowledge.wiki.sections.wiki-source-extract-reader.parsing'), failed: t('knowledge.wiki.sections.wiki-source-extract-reader.parsing-failed'), needs_ocr: t('knowledge.wiki.sections.wiki-source-extract-reader.waiting-for-ocr'), ocr_queued: t('knowledge.wiki.sections.wiki-source-extract-reader.ocr-queued'), ocr_running: t('knowledge.wiki.sections.wiki-source-extract-reader.ocr-in-progress'), ocr_failed: t('knowledge.wiki.sections.wiki-source-extract-reader.ocr-failed') }[selectedSource.value?.parser_status] || selectedSource.value?.parser_status || selectedSource.value?.status || t('knowledge.wiki.sections.wiki-source-extract-reader.unknown')))
 
 watch(() => props.state, state => {
   navigationVersion++
@@ -112,7 +113,7 @@ function search(direction = 1) {
 function jump() {
   const value = Number(lineInput.value)
   if (!Number.isSafeInteger(value) || value < 1 || value > lines.value.length) {
-    lineError.value = `请输入 1–${lines.value.length} 之间的行号`
+    lineError.value = t('knowledge.wiki.sections.wiki-source-extract-reader.enter-a-line-number-from-1-to-value', { value1: (lines.value.length) })
     return
   }
   lineError.value = ''
@@ -158,60 +159,60 @@ function isCited(line) {
 </script>
 
 <template>
-  <section class="source-reader" :class="{ 'is-dark': isDark }" aria-label="来源解析摘录">
+  <section class="source-reader" :class="{ 'is-dark': isDark }" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-reader.parsed-source-excerpt')">
     <header class="source-header">
       <div class="source-identity">
         <WikiSourceExtractPicker :sources="sources" :selected-id="state?.sourceId || ''" :selected-title="selectedSource?.title || ''" @select="emit('select-source', $event)" />
         <div class="source-subtitle">
-          <span>解析摘录</span><span>·</span><span>{{ state?.status === 'ready' ? `${lines.length} 行` : '只读' }}</span><template v-if="selectedSource"><span>·</span><span>{{ parserStatus }}</span></template>
-          <button v-if="state?.location && returnTitle" class="origin-link" :title="`返回知识页：${returnTitle}`" @click="emit('back')"><i class="ri-arrow-left-line" />{{ returnTitle }}</button>
+          <span>{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.parsed-excerpt') }}</span><span>·</span><span>{{ state?.status === 'ready' ? t('knowledge.wiki.sections.wiki-source-extract-reader.value-lines', { value1: (lines.length) }) : t('knowledge.wiki.sections.wiki-source-extract-reader.read-only') }}</span><template v-if="selectedSource"><span>·</span><span>{{ parserStatus }}</span></template>
+          <button v-if="state?.location && returnTitle" class="origin-link" :title="t('knowledge.wiki.sections.wiki-source-extract-reader.back-to-knowledge-page-value', { value1: (returnTitle) })" @click="emit('back')"><i class="ri-arrow-left-line" />{{ returnTitle }}</button>
         </div>
       </div>
       <div class="source-header-actions">
-        <template v-if="sources.length > 1"><button class="icon-button" aria-label="上一个来源" :disabled="selectedIndex <= 0" @click="stepSource(-1)"><i class="ri-arrow-left-s-line" /></button><span class="source-position">{{ Math.max(selectedIndex + 1, 0) }} / {{ sources.length }}</span><button class="icon-button" aria-label="下一个来源" :disabled="selectedIndex < 0 || selectedIndex + 1 >= sources.length" @click="stepSource(1)"><i class="ri-arrow-right-s-line" /></button><span class="action-divider" /></template>
-        <button v-if="selectedSource" class="details-toggle" type="button" :aria-expanded="showDetails" @click="showDetails = !showDetails"><i class="ri-information-line" /><span>来源信息</span><i :class="showDetails ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" /></button>
+        <template v-if="sources.length > 1"><button class="icon-button" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-reader.previous-source')" :disabled="selectedIndex <= 0" @click="stepSource(-1)"><i class="ri-arrow-left-s-line" /></button><span class="source-position">{{ Math.max(selectedIndex + 1, 0) }} / {{ sources.length }}</span><button class="icon-button" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-reader.next-source')" :disabled="selectedIndex < 0 || selectedIndex + 1 >= sources.length" @click="stepSource(1)"><i class="ri-arrow-right-s-line" /></button><span class="action-divider" /></template>
+        <button v-if="selectedSource" class="details-toggle" type="button" :aria-expanded="showDetails" @click="showDetails = !showDetails"><i class="ri-information-line" /><span>{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.source-information') }}</span><i :class="showDetails ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" /></button>
       </div>
     </header>
 
     <div v-if="selectedSource && showDetails" class="source-meta">
-      <div><span>来源 ID</span><code>{{ state?.sourceId || selectedSource.id }}</code></div>
-      <div><span>原文 URI</span><code>{{ selectedSource.original_uri || '未提供' }}</code></div>
-      <div><span>解析状态</span><b>{{ parserStatus }}</b><em v-if="selectedSource.parser_message">{{ selectedSource.parser_message }}</em></div>
-      <div v-if="selectedSource.extract_path"><span>摘录路径</span><code>{{ selectedSource.extract_path }}</code></div>
+      <div><span>{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.source-id') }}</span><code>{{ state?.sourceId || selectedSource.id }}</code></div>
+      <div><span>{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.original-uri') }}</span><code>{{ selectedSource.original_uri || t('knowledge.wiki.sections.wiki-source-extract-reader.not-provided') }}</code></div>
+      <div><span>{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.parsing-status') }}</span><b>{{ parserStatus }}</b><em v-if="selectedSource.parser_message">{{ selectedSource.parser_message }}</em></div>
+      <div v-if="selectedSource.extract_path"><span>{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.excerpt-path') }}</span><code>{{ selectedSource.extract_path }}</code></div>
     </div>
 
-    <div v-if="!state" class="state-message"><i class="ri-file-search-line state-icon" /><h3>{{ sources.length ? '选择要查看的来源' : '还没有来源文档' }}</h3><p>{{ sources.length ? '点击上方文档选择框，查看解析全文；也可以从知识页的证据引用直接定位到原文。' : '添加文档或笔记后，可在这里查看完整解析摘录。' }}</p></div>
-    <p v-else-if="state.status === 'loading'" class="state-message" role="status"><i class="ri-loader-4-line spin" /> 正在读取来源摘录…</p>
-    <div v-else-if="state.status === 'error'" class="state-message error-message" role="alert"><p>{{ state.error }}</p><button class="action-button" @click="emit('retry')">重新读取</button></div>
-    <div v-else-if="state.status === 'empty'" class="state-message" role="status"><p>该来源暂无解析摘录。请完成来源解析后重新读取。</p><button class="action-button" @click="emit('retry')">重新读取</button></div>
+    <div v-if="!state" class="state-message"><i class="ri-file-search-line state-icon" /><h3>{{ sources.length ? t('knowledge.wiki.sections.wiki-source-extract-reader.select-a-source-to-view') : t('knowledge.wiki.sections.wiki-source-extract-reader.no-source-documents-yet') }}</h3><p>{{ sources.length ? t('knowledge.wiki.sections.wiki-source-extract-reader.choose-a-document-above-to-view-its-full-parsed-text-o') : t('knowledge.wiki.sections.wiki-source-extract-reader.add-a-document-or-note-to-view-its-complete-parsed-exc') }}</p></div>
+    <p v-else-if="state.status === 'loading'" class="state-message" role="status"><i class="ri-loader-4-line spin" /> {{ $t('knowledge.wiki.sections.wiki-source-extract-reader.loading-source-excerpt') }}</p>
+    <div v-else-if="state.status === 'error'" class="state-message error-message" role="alert"><p>{{ state.error }}</p><button class="action-button" @click="emit('retry')">{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.reload') }}</button></div>
+    <div v-else-if="state.status === 'empty'" class="state-message" role="status"><p>{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.no-parsed-excerpt-is-available-for-this-source-finish') }}</p><button class="action-button" @click="emit('retry')">{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.reload') }}</button></div>
     <template v-else-if="state.status === 'ready'">
       <div class="extract-toolbar">
         <form class="search-form" @submit.prevent="search(1)">
           <i class="ri-search-line search-icon" />
-          <input v-model="query" type="search" aria-label="搜索完整摘录" placeholder="在全文中查找" @keydown.esc.prevent="clearSearch" @keydown.enter.shift.prevent="search(-1)" />
-          <span class="match-count" :class="{ 'no-match': searchTerm && !matches.length }" role="status">{{ searchTerm ? (matches.length ? `${matchIndex + 1} / ${matches.length}` : '无匹配') : '' }}</span>
-          <button v-if="query" class="icon-button" type="button" aria-label="清除搜索" @click="clearSearch"><i class="ri-close-line" /></button>
+          <input v-model="query" type="search" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-reader.search-full-excerpt')" :placeholder="$t('knowledge.wiki.sections.wiki-source-extract-reader.find-in-full-text')" @keydown.esc.prevent="clearSearch" @keydown.enter.shift.prevent="search(-1)" />
+          <span class="match-count" :class="{ 'no-match': searchTerm && !matches.length }" role="status">{{ searchTerm ? (matches.length ? `${matchIndex + 1} / ${matches.length}` : t('knowledge.wiki.sections.wiki-source-extract-reader.no-matches')) : '' }}</span>
+          <button v-if="query" class="icon-button" type="button" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-reader.clear-search')" @click="clearSearch"><i class="ri-close-line" /></button>
           <span class="search-divider" />
-          <button class="icon-button" type="button" aria-label="上一个匹配行" title="上一个匹配行（Shift + Enter）" :disabled="!query.trim() || (searchTerm === query.trim() && !matches.length)" @click="search(-1)"><i class="ri-arrow-up-s-line" /></button>
-          <button class="icon-button" type="button" aria-label="下一个匹配行" title="下一个匹配行（Enter）" :disabled="!query.trim() || (searchTerm === query.trim() && !matches.length)" @click="search(1)"><i class="ri-arrow-down-s-line" /></button>
+          <button class="icon-button" type="button" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-reader.previous-match')" :title="$t('knowledge.wiki.sections.wiki-source-extract-reader.previous-match-shift-enter')" :disabled="!query.trim() || (searchTerm === query.trim() && !matches.length)" @click="search(-1)"><i class="ri-arrow-up-s-line" /></button>
+          <button class="icon-button" type="button" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-reader.next-match')" :title="$t('knowledge.wiki.sections.wiki-source-extract-reader.next-match-enter')" :disabled="!query.trim() || (searchTerm === query.trim() && !matches.length)" @click="search(1)"><i class="ri-arrow-down-s-line" /></button>
         </form>
-        <span v-if="!state.location && !state.locationWarning" class="readonly-label"><i class="ri-lock-line" />只读全文</span>
-        <button v-if="state.location" class="citation-return" @click="goToLine(state.location.startLine, state.location.endLine)" :title="`回到引用第 ${state.location.startLine}–${state.location.endLine} 行`"><i class="ri-focus-3-line" />引用 {{ state.location.startLine }}–{{ state.location.endLine }} 行<i class="ri-arrow-right-up-line" /></button>
-        <details v-if="headings.length" ref="outline" class="outline-menu"><summary title="跳转到章节"><i class="ri-list-unordered" /><span>章节</span></summary><nav aria-label="摘录章节"><button v-for="heading in headings" :key="heading.line" @click="goToHeading(heading.line)"><span>{{ heading.title }}</span><small>{{ heading.line }}</small></button></nav></details>
+        <span v-if="!state.location && !state.locationWarning" class="readonly-label"><i class="ri-lock-line" />{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.full-text-read-only') }}</span>
+        <button v-if="state.location" class="citation-return" @click="goToLine(state.location.startLine, state.location.endLine)" :title="t('knowledge.wiki.sections.wiki-source-extract-reader.return-to-citation-lines-value-value', { value1: (state.location.startLine), value2: (state.location.endLine) })"><i class="ri-focus-3-line" />{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.citations') }} {{ state.location.startLine }}–{{ state.location.endLine }} {{ $t('knowledge.wiki.sections.wiki-source-extract-reader.lines') }}<i class="ri-arrow-right-up-line" /></button>
+        <details v-if="headings.length" ref="outline" class="outline-menu"><summary :title="$t('knowledge.wiki.sections.wiki-source-extract-reader.go-to-section')"><i class="ri-list-unordered" /><span>{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.sections') }}</span></summary><nav :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-reader.excerpt-sections')"><button v-for="heading in headings" :key="heading.line" @click="goToHeading(heading.line)"><span>{{ heading.title }}</span><small>{{ heading.line }}</small></button></nav></details>
       </div>
       <p v-if="state.locationWarning" class="location-notice" role="status"><i class="ri-information-line" />{{ state.locationWarning }}</p>
-      <div ref="contentPane" class="extract-lines" tabindex="0" aria-label="带行号的完整 Markdown 摘录" @scroll.passive="handleScroll">
-        <button v-if="rangeStart > 0" class="load-context" @click="loadPrevious"><i class="ri-arrow-up-line" />载入前文（1–{{ rangeStart }} 行）</button>
-        <button v-if="frontmatter && rangeStart === 0" class="frontmatter-toggle" :aria-expanded="showFrontmatter" @click="showFrontmatter = !showFrontmatter"><i :class="showFrontmatter ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" />文件元数据<span>第 1–{{ frontmatter.endLine }} 行</span></button>
+      <div ref="contentPane" class="extract-lines" tabindex="0" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-reader.full-markdown-excerpt-with-line-numbers')" @scroll.passive="handleScroll">
+        <button v-if="rangeStart > 0" class="load-context" @click="loadPrevious"><i class="ri-arrow-up-line" />{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.load-earlier-lines-1') }}{{ rangeStart }} {{ $t('knowledge.wiki.sections.wiki-source-extract-reader.label') }}</button>
+        <button v-if="frontmatter && rangeStart === 0" class="frontmatter-toggle" :aria-expanded="showFrontmatter" @click="showFrontmatter = !showFrontmatter"><i :class="showFrontmatter ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" />{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.file-metadata') }}<span>{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.lines-1') }}{{ frontmatter.endLine }} {{ $t('knowledge.wiki.sections.wiki-source-extract-reader.lines') }}</span></button>
         <div v-for="line in visibleLines" :key="line.number" :data-line="line.number" class="extract-line" :class="{ cited: isCited(line.number), located: activeLine > 0 && line.number >= activeLine && line.number <= activeEndLine }">
           <span class="line-number" aria-hidden="true">{{ line.number }}</span><pre><template v-for="(part, partIndex) in sourceExtractSearchSegments(line.text, searchTerm)" :key="partIndex"><mark v-if="part.match">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></pre>
         </div>
-        <button v-if="rangeEnd < lines.length" class="load-context" @click="loadMore">继续载入正文<i class="ri-arrow-down-line" /></button>
+        <button v-if="rangeEnd < lines.length" class="load-context" @click="loadMore">{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.load-more-text') }}<i class="ri-arrow-down-line" /></button>
       </div>
       <footer>
-        <span class="line-range">{{ rangeStart + 1 }}–{{ Math.min(rangeEnd, lines.length) }}<span> / {{ lines.length }} 行</span></span>
-        <form class="jump-form" @submit.prevent="jump"><input v-model="lineInput" inputmode="numeric" aria-label="跳转行号" placeholder="行号" :aria-invalid="!!lineError" @input="lineError = ''" /><button type="submit" class="action-button" title="跳转到指定行">跳转</button></form>
-        <span class="footer-mode">连续阅读</span>
+        <span class="line-range">{{ rangeStart + 1 }}–{{ Math.min(rangeEnd, lines.length) }}<span> / {{ lines.length }} {{ $t('knowledge.wiki.sections.wiki-source-extract-reader.lines') }}</span></span>
+        <form class="jump-form" @submit.prevent="jump"><input v-model="lineInput" inputmode="numeric" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-reader.go-to-line')" :placeholder="$t('knowledge.wiki.sections.wiki-source-extract-reader.line-number')" :aria-invalid="!!lineError" @input="lineError = ''" /><button type="submit" class="action-button" :title="$t('knowledge.wiki.sections.wiki-source-extract-reader.jump-to-a-line')">{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.go') }}</button></form>
+        <span class="footer-mode">{{ $t('knowledge.wiki.sections.wiki-source-extract-reader.continuous-reading') }}</span>
       </footer>
       <p v-if="lineError" class="line-error" role="alert">{{ lineError }}</p>
     </template>

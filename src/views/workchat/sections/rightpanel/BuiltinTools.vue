@@ -14,7 +14,7 @@ const builtinTools = computed(() => resolveCreationTools(settingsStore.creationT
   <div class="shrink-0 px-2 pt-1" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
     <div class="flex items-center gap-2 mb-2.5">
       <i class="ri-wrench-line text-[14px]" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-      <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">创作工具</span>
+      <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.tools.createTools') }}</span>
     </div>
     <div class="grid grid-cols-4 gap-1.5">
       <button
@@ -44,9 +44,7 @@ const builtinTools = computed(() => resolveCreationTools(settingsStore.creationT
         <!-- 内置 badge — absolute top-right -->
         <span
           class="absolute top-1 right-1 text-[10px] px-1 rounded"
-          :class="isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux'">
-          内置
-        </span>
+          :class="isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux'"> {{ $t('workchat.agent.builtin') }} </span>
       </button>
     </div>
   </div>

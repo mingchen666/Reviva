@@ -2,6 +2,7 @@
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useMessage } from './useMessage'
+import { t } from '@/i18n'
 
 const appStore = useAppStore()
 const isDark = computed(() => appStore.isDark)
@@ -96,7 +97,7 @@ const placementGroups = computed(() => {
     <div
       v-for="group in placementGroups"
       :key="group.key"
-      :class="[group.containerClass, isDark ? 'theme-dark' : 'theme-light']"
+      :class="group.containerClass"
       :style="group.style">
       <TransitionGroup :name="group.transition" tag="div" :class="group.listClass">
         <div
@@ -133,7 +134,7 @@ const placementGroups = computed(() => {
               msg.title ? 'w-6 h-6 self-start mt-[1px]' : 'w-5 h-5 self-center'
             ]"
             @click="remove(msg.id)"
-            aria-label="关闭">
+            :aria-label="t('common.close')">
             <i class="ri-close-line" :class="msg.title ? 'text-[17px]' : 'text-[16px]'" />
           </button>
         </div>
@@ -143,6 +144,8 @@ const placementGroups = computed(() => {
 </template>
 
 <style scoped>
+.ms-msg-card { overflow-wrap: anywhere; }
+.ms-msg-card button:focus-visible { outline: 2px solid var(--brand); }
 .ms-msg-center-enter-active,
 .ms-msg-right-enter-active { transition: all .32s cubic-bezier(.16, 1, .3, 1) }
 .ms-msg-center-leave-active,

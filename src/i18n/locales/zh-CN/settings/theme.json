@@ -1,0 +1,207 @@
+{
+  "sections": {
+    "appearance": "外观",
+    "theme": "界面主题",
+    "chooseTheme": "选择主题",
+    "colorMode": "颜色模式",
+    "accentColor": "主题颜色",
+    "fontDisplay": "字体显示",
+    "fontDisplayHint": "全局缩放与关键文字字号（px）",
+    "fontScale": "全局缩放",
+    "fontScaleDescription": "影响继承字号与正文内容的整体大小",
+    "customCss": "自定义 CSS",
+    "cssEditor": "自定义 CSS 编辑器",
+    "preview": "实时预览效果",
+    "default": "默认"
+  },
+  "groups": {
+    "builtin": "内置主题",
+    "user": "用户主题"
+  },
+  "themes": {
+    "default": { "name": "经典", "description": "Reviva 默认主题" },
+    "clarity": { "name": "冷杉", "description": "冷静紧凑的专业工作台" },
+    "serene": { "name": "暮樱", "description": "柔和舒展的阅读界面" },
+    "contrast": { "name": "石墨", "description": "高可读性与明确边界" },
+    "neon-protocol": { "name": "霓虹协议", "description": "冷峻终端、锐利边界与双强调光" },
+    "vermilion-archive": { "name": "朱印档案", "description": "纸墨层级与朱红标记" },
+    "amber-terminal": { "name": "琥珀终端", "description": "复古计算机控制台" }
+  },
+  "modes": {
+    "dark": "暗色",
+    "light": "浅色",
+    "system": "跟随系统",
+    "unsupported": "当前主题不支持 {mode}"
+  },
+  "accents": {
+    "theme": "跟随主题",
+    "custom": "自定义",
+    "brand": "靛蓝",
+    "violet": "紫罗兰",
+    "emerald": "翡翠",
+    "rose": "玫瑰",
+    "amber": "琥珀",
+    "sky": "天蓝",
+    "teal": "青碧",
+    "orange": "橙焰",
+    "lime": "柠绿",
+    "pink": "桃粉"
+  },
+  "actions": {
+    "switchModeFailed": "切换颜色模式失败",
+    "importFailed": "导入主题失败",
+    "imported": "已导入并应用「{name}」",
+    "switchThemeFailed": "切换主题失败",
+    "reloadFailed": "重新加载主题失败",
+    "reloaded": "主题已重新加载",
+    "openDirectoryFailed": "无法打开主题目录",
+    "deleteFailed": "删除主题失败",
+    "deleted": "用户主题已删除",
+    "deleteTitle": "删除用户主题",
+    "deleteMessage": "确定删除「{name}」吗？当前界面会恢复为经典主题。",
+    "deleteConfirm": "删除主题",
+    "cancel": "取消",
+    "errorCount": "{count} 个用户主题未能加载"
+  },
+  "fontScale": {
+    "small": "紧凑",
+    "medium": "标准",
+    "large": "舒适",
+    "reset": "重置为默认"
+  },
+  "fontMetrics": {
+    "fontPxDialog": { "label": "弹窗标题", "description": "模态弹窗与页面大标题（如「生成 PPT」「导入」）" },
+    "fontPxTitle": { "label": "区块标题", "description": "设置页各区块标题（如「外观」「字体显示」）" },
+    "fontPxContent": { "label": "对话内容", "description": "聊天消息与 Markdown 渲染正文" },
+    "fontPxBody": { "label": "正文", "description": "卡片名称、选项标签等主要文字" },
+    "fontPxLabel": { "label": "标签/按钮", "description": "表单标签、按钮文字、下拉选项" },
+    "fontPxCaption": { "label": "说明", "description": "辅助提示、描述性说明文字" }
+  },
+  "fontPreview": {
+    "dialogTitle": "弹窗标题示例文字",
+    "sectionTitle": "区块标题示例文字",
+    "conversation": "这是对话内容，Markdown 渲染的正文示例。",
+    "body": "这是正文内容，用于展示主要文字的字号效果。",
+    "label": "标签 · 按钮文字示例",
+    "caption": "这是说明提示文字，用于展示辅助描述的字号效果。"
+  },
+  "customCss": {
+    "status": {
+      "previewing": "正在预览，{seconds} 秒后自动恢复",
+      "unapplied": "有未应用修改",
+      "applied": "已应用",
+      "unset": "未设置"
+    },
+    "errors": {
+      "apply": "无法应用自定义 CSS",
+      "save": "无法保存自定义 CSS",
+      "restore": "无法恢复上一份自定义 CSS",
+      "reset": "重置自定义 CSS 失败"
+    },
+    "messages": {
+      "saved": "自定义 CSS 已保存",
+      "restored": "已恢复上一份样式",
+      "resetComplete": "已恢复当前主题",
+      "busy": "请等待自定义 CSS 操作完成"
+    },
+    "previewCountdown": "{seconds} 秒后自动恢复",
+    "saveStyle": "保存样式",
+    "revertNow": "立即恢复",
+    "limitHint": "最大 1 MB · 应用后预览 5 秒",
+    "reset": "重置",
+    "apply": "应用",
+    "placeholder": "/* 插入下方示例，调整数值后点击“应用” */",
+    "resetDialog": {
+      "title": "重置自定义 CSS",
+      "message": "将清空全部自定义 CSS，并立即恢复当前主题的原始样式。",
+      "confirm": "重置样式",
+      "cancel": "取消"
+    },
+    "leaveDialog": {
+      "title": "放弃未应用的样式？",
+      "message": "自定义 CSS 还有未应用修改。离开后将丢弃这些修改。",
+      "confirm": "放弃修改",
+      "cancel": "继续编辑"
+    },
+    "reference": {
+      "title": "自定义 CSS 参考",
+      "summary": "变量、示例、覆盖规则与限制",
+      "tabs": {
+        "start": "快速开始",
+        "vars": "变量速查",
+        "advanced": "进阶覆盖",
+        "limits": "限制与注意"
+      },
+      "start": {
+        "intro": "在这里输入 CSS 就能调整界面外观。不需要了解主题开发，修改几个数值即可预览效果。",
+        "stepWrite": "写入 CSS",
+        "stepApply": "点击“应用”",
+        "stepPreview": "预览 5 秒",
+        "stepKeep": "点击“保存样式”",
+        "rollback": "如果不满意，无需操作，5 秒后会自动恢复。也可以点击“重置”清空自定义 CSS。",
+        "examples": "试试这些（点击插入到编辑器）",
+        "unchanged": "主题和自定义 CSS 不会强制修改：成功、警告和错误等业务状态色、文件类型色、代码高亮配色，以及你创建的内容样式。"
+      },
+      "examples": {
+        "radius": { "title": "加大全局圆角", "description": "用一组变量同时调整卡片、按钮和弹窗的圆角。" },
+        "sidebar": { "title": "侧边栏虚线分隔", "description": "为左侧导航添加轻量的虚线分隔。" },
+        "code": { "title": "代码块加边框", "description": "为 Markdown 代码块添加清晰的边界。" }
+      },
+      "variables": {
+        "background": "背景",
+        "text": "文字",
+        "border": "边框",
+        "brand": "品牌色",
+        "secondary": "副强调色",
+        "radius": "圆角",
+        "shadow": "阴影",
+        "motion": "动效",
+        "hintBefore": "点击变量名可将",
+        "hintBetween": "插入光标处。透明度可使用对应的",
+        "hintAfterRgb": "后缀变量，例如",
+        "hintBeforeRgba": "，并配合",
+        "hintEnd": "。",
+        "insert": "插入 var({variable})",
+        "accentHint": "设置中的“主题颜色”只替换按钮和链接等交互主色，不会改变上述背景、圆角、边框、阴影或动效变量。"
+      },
+      "advanced": {
+        "loadingOrderTitle": "加载顺序",
+        "loadingOrder": "经典主题样式 → 内置主题覆盖层（仅非经典主题生效） → 自定义 CSS。自定义 CSS 最后加载，因此可以覆盖前面的样式。",
+        "scopeTitle": "选择器作用域",
+        "scopeBefore": "建议所有选择器以主题专属类名（如",
+        "scopeMiddle": "）开头，避免切换主题时样式影响其他主题。内部组件类名可能随版本变化，",
+        "scopeAfter": "变量是推荐的稳定接口。",
+        "componentTitle": "覆盖 UI 组件",
+        "componentBefore": "部分公共组件变量使用了",
+        "componentMiddle": "。普通选择器无法覆盖时，可使用完整根选择器并添加",
+        "componentEnd": "：",
+        "importantHintBefore": "仅在普通选择器无效时使用。不要用全局",
+        "importantHintAfter": "覆盖。",
+        "supportedTitle": "内置覆盖层适配范围",
+        "supported": "内置覆盖层适用于产品外壳、公共表单和弹窗，以及 Workchat、Settings、Docs、Wiki、Notes 等主要界面。页面类名属于高级覆盖接口，不保证跨版本稳定；升级后局部覆盖失效时，请检查对应元素的类名。"
+      },
+      "limits": {
+        "syntaxTitle": "语法与容量",
+        "maxSize": "最大 1 MB",
+        "cssOnly": "仅支持 CSS",
+        "noImportBefore": "不支持",
+        "noImportAfter": "语法",
+        "noRemote": "不支持脚本 URL 或远程资源",
+        "noRelative": "不会解析主题目录中的相对图片或字体",
+        "filesTitle": "文件",
+        "savedFile": "已确认的样式，重启后保留",
+        "pendingFile": "预览样式，重启时不会加载",
+        "recoveryTitle": "紧急恢复",
+        "resetRecovery": "点击“重置”按钮",
+        "themeRecovery": "切回“经典”主题",
+        "warningTitle": "注意",
+        "warningBefore": "保护机制支持预览回退和紧急恢复，但不会限制 CSS 可使用的选择器或属性。",
+        "warningAfterApp": "、",
+        "warningAfterHtml": "、",
+        "warningAfterBody": "、全局",
+        "warningAfterStar": "或",
+        "warningAfterDisplay": "等规则仍可能改变或隐藏整个界面。"
+      }
+    }
+  }
+}

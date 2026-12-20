@@ -1,5 +1,8 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const props = defineProps({
   isDark: Boolean,
@@ -41,11 +44,11 @@ const filteredCategoryGroups = computed(() => {
   <!-- Panel Header -->
   <div class="h-10 flex items-center justify-between px-4 shrink-0"
     :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
-    <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">回收站</span>
+    <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('recycleBin.title') }}</span>
     <button v-if="totalCount > 0" @click="emit('emptyTrash')"
       class="h-7 w-7 rounded-md flex items-center justify-center transition-colors"
       :class="isDark ? 'text-red-400 hover:bg-red-400/10' : 'text-red-500 hover:bg-red-50'"
-      title="清空回收站">
+      :title="t('recycleBin.empty')">
       <i class="ri-delete-bin-line text-[14px]" />
     </button>
   </div>
@@ -54,7 +57,7 @@ const filteredCategoryGroups = computed(() => {
   <div class="px-3 py-2 shrink-0">
     <div class="relative">
       <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-      <input :value="searchQuery" @input="emit('update:searchQuery', $event.target.value)" type="text" placeholder="搜索..."
+      <input :value="searchQuery" @input="emit('update:searchQuery', $event.target.value)" type="text" :placeholder="t('recycleBin.search')"
         class="w-full h-8 rounded-md py-0 pl-7 pr-2 text-[12px] outline-none transition-colors"
         :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
     </div>
@@ -69,14 +72,14 @@ const filteredCategoryGroups = computed(() => {
         :class="groupMode === 'date'
           ? (isDark ? 'bg-brand-400/12 text-brand-400' : 'bg-brand-50 text-brand-500')
           : (isDark ? 'text-wt-dim hover:text-wt-aux' : 'text-lt-sub hover:text-lt-main')">
-        <i class="ri-calendar-line text-[13px]" />按日期
+        <i class="ri-calendar-line text-[13px]" />{{ t('recycleBin.byDate') }}
       </button>
       <button @click="emit('update:groupMode', 'category')"
         class="flex-1 h-7 flex items-center justify-center gap-1 text-[12px] font-medium transition-colors"
         :class="groupMode === 'category'
           ? (isDark ? 'bg-brand-400/12 text-brand-400' : 'bg-brand-50 text-brand-500')
           : (isDark ? 'text-wt-dim hover:text-wt-aux' : 'text-lt-sub hover:text-lt-main')">
-        <i class="ri-folder-line text-[13px]" />按分类
+        <i class="ri-folder-line text-[13px]" />{{ t('recycleBin.byCategory') }}
       </button>
     </div>
   </div>
@@ -89,7 +92,7 @@ const filteredCategoryGroups = computed(() => {
       <template v-for="group in filteredDateGroups" :key="group.key">
         <div class="text-[11.5px] font-bold uppercase tracking-[0.1em] px-3 pt-2.5 pb-1"
           :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          {{ group.label }} · {{ group.files.length }}
+          {{ t(`recycleBin.dateGroups.${group.key}`) }} · {{ group.files.length }}
         </div>
         <button v-for="item in group.files" :key="item.id"
           @click="emit('locate-item', item.id)" :title="item.original_name"
@@ -103,7 +106,7 @@ const filteredCategoryGroups = computed(() => {
 
       <div v-if="filteredDateGroups.length === 0" class="flex flex-col items-center justify-center py-8 gap-2 px-3 text-center">
         <i :class="[searchQuery && totalCount > 0 ? 'ri-search-line' : 'ri-delete-bin-line', 'text-[20px]', isDark ? 'text-wt-dim' : 'text-lt-aux']" />
-        <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ searchQuery && totalCount > 0 ? '没有匹配的项目' : '回收站为空' }}</span>
+        <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ searchQuery && totalCount > 0 ? t('recycleBin.noMatch') : t('recycleBin.emptyState') }}</span>
       </div>
     </template>
 
@@ -127,7 +130,7 @@ const filteredCategoryGroups = computed(() => {
 
       <div v-if="filteredCategoryGroups.length === 0" class="flex flex-col items-center justify-center py-8 gap-2 px-3 text-center">
         <i :class="[searchQuery && totalCount > 0 ? 'ri-search-line' : 'ri-delete-bin-line', 'text-[20px]', isDark ? 'text-wt-dim' : 'text-lt-aux']" />
-        <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ searchQuery && totalCount > 0 ? '没有匹配的项目' : '回收站为空' }}</span>
+        <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ searchQuery && totalCount > 0 ? t('recycleBin.noMatch') : t('recycleBin.emptyState') }}</span>
       </div>
     </template>
   </div>

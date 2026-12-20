@@ -141,8 +141,8 @@ onBeforeUnmount(() => {
   <button
     ref="triggerRef"
     type="button"
-    title="更多操作"
-    aria-label="更多操作"
+    :title="$t('workchat.extras.menu.moreActions')"
+    :aria-label="$t('workchat.extras.menu.moreActions')"
     aria-haspopup="menu"
     :aria-expanded="open"
     :aria-busy="busy"
@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
         v-if="open"
         ref="menuRef"
         role="menu"
-        aria-label="更多操作"
+        :aria-label="$t('workchat.extras.menu.moreActions')"
         class="fixed z-[90] w-[180px] rounded-xl border p-1.5 shadow-2xl outline-none ring-1"
         :class="isDark
           ? 'bg-d1 border-white/12 shadow-black/70 ring-brand-400/10'
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
           @click="choose('branch')"
         >
           <i class="ri-git-branch-line text-[14px] text-violet-400" />
-          <span>创建对话分支</span>
+          <span>{{ $t('workchat.extras.menu.createBranch') }}</span>
         </button>
 
         <div class="h-px my-1" :class="isDark ? 'bg-d4' : 'bg-bdrL'" />
@@ -205,7 +205,7 @@ onBeforeUnmount(() => {
           @click="choose('export-markdown')"
         >
           <i class="ri-markdown-line text-[14px] text-brand-400" />
-          <span>导出 Markdown</span>
+          <span>{{ $t('workchat.sidebar.conversation.exportMarkdown') }}</span>
         </button>
 
         <button
@@ -217,7 +217,7 @@ onBeforeUnmount(() => {
           @click="choose('export-word')"
         >
           <i class="ri-file-word-2-line text-[14px] text-blue-400" />
-          <span>导出 Word</span>
+          <span>{{ $t('workchat.extras.menu.exportWord') }}</span>
         </button>
 
         <div class="h-px my-1" :class="isDark ? 'bg-d4' : 'bg-bdrL'" />
@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
           @click="choose('save-to-note')"
         >
           <i class="ri-sticky-note-add-line text-[14px] text-emerald-400" />
-          <span>保存到笔记</span>
+          <span>{{ $t('workchat.export.saveToNote') }}</span>
         </button>
       </div>
     </Transition>

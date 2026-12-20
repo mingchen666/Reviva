@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { matchSourceExtractLocation } from '../utils/wikiSourceExtract.js'
@@ -296,22 +297,22 @@ export const useWikiStore = defineStore('wiki', () => {
     const source = sources.value.find(item => item.id === sourceId) || null
     sourceExtract.value = { wikiId: request.id, sourceId, source, status: 'loading', content: '', error: '', location: null, requestedLocation: location }
     try {
-      if (!request.id) throw new Error('请先选择 Wiki')
-      if (typeof sourceId !== 'string' || !sourceId.trim() || sourceId.length > 512 || /[\x00-\x1f\x7f]/.test(sourceId)) throw new Error('来源 ID 无效')
+      if (!request.id) throw new Error(t('knowledge.wiki.store.select-a-wiki-first'))
+      if (typeof sourceId !== 'string' || !sourceId.trim() || sourceId.length > 512 || /[\x00-\x1f\x7f]/.test(sourceId)) throw new Error(t('knowledge.wiki.store.invalid-source-id'))
       const data = await wikiTool('read_source', { sourceId }, request.id)
       if (!isLatest('sourceExtract', request)) return null
-      if (data?.wiki_id !== request.id || data?.source?.id !== sourceId || (data.source.wiki_id && data.source.wiki_id !== request.id)) throw new Error('来源不属于当前 Wiki')
-      if (typeof data.content !== 'string') throw new Error('来源摘录返回格式无效')
+      if (data?.wiki_id !== request.id || data?.source?.id !== sourceId || (data.source.wiki_id && data.source.wiki_id !== request.id)) throw new Error(t('knowledge.wiki.store.source-does-not-belong-to-the-current-wiki'))
+      if (typeof data.content !== 'string') throw new Error(t('knowledge.wiki.store.invalid-source-excerpt-response'))
       const target = matchSourceExtractLocation(location, data.source, data.content.split(/\r?\n/).length)
       sourceExtract.value = {
         wikiId: request.id, sourceId, source: data.source, content: data.content,
         status: data.content.trim() ? 'ready' : 'empty', error: '', location: target,
         requestedLocation: location,
-        locationWarning: location && !target ? '引用位置与当前摘录不匹配，已打开全文。' : '',
+        locationWarning: location && !target ? t('knowledge.wiki.store.citation-position-did-not-match-the-current-excerpt-op') : '',
       }
       return data
     } catch (err) {
-      if (isLatest('sourceExtract', request)) sourceExtract.value = { ...sourceExtract.value, status: 'error', error: err.message || '读取来源摘录失败' }
+      if (isLatest('sourceExtract', request)) sourceExtract.value = { ...sourceExtract.value, status: 'error', error: err.message || t('knowledge.wiki.store.could-not-load-the-source-excerpt') }
       return null
     }
   }

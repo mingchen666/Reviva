@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { ref, watch, computed } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useMessage } from '@/components/MsMessage/useMessage'
@@ -46,11 +47,11 @@ const currentModels = computed(() => currentProvider.value?.models || [])
 
 async function analyze() {
   if (!requestExample.value.trim() && !responseExample.value.trim()) {
-    msg.warning('请粘贴请求或响应示例')
+    msg.warning(t('knowledge.spaces.sections.ai-adapter-modal.paste-a-request-or-response-example'))
     return
   }
   if (!currentProvider.value) {
-    msg.warning('请先在设置中配置模型服务商')
+    msg.warning(t('knowledge.spaces.sections.ai-adapter-modal.configure-a-model-provider-in-settings-first'))
     return
   }
   analyzing.value = true
@@ -67,12 +68,12 @@ async function analyze() {
     })
     if (res.success && res.config) {
       result.value = res.config
-      msg.success('分析成功，请检查配置')
+      msg.success(t('knowledge.spaces.sections.ai-adapter-modal.analysis-complete-review-the-configuration'))
     } else {
-      msg.error(res.error || '分析失败')
+      msg.error(res.error || t('knowledge.spaces.sections.ai-adapter-modal.analysis-failed'))
     }
   } catch (e) {
-    msg.error(e?.message || '分析失败')
+    msg.error(e?.message || t('knowledge.spaces.sections.ai-adapter-modal.analysis-failed'))
   } finally {
     analyzing.value = false
   }
@@ -93,7 +94,7 @@ function applyConfig() {
       <div class="flex items-center justify-between px-5 h-14 border-b shrink-0" :class="isDark ? 'border-bdr' : 'border-bdrF'">
         <div class="flex items-center gap-2">
           <i class="ri-magic-line text-[16px]" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-          <span class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">AI 辅助适配</span>
+          <span class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.spaces.sections.ai-adapter-modal.ai-assisted-setup') }}</span>
         </div>
         <button class="w-7 h-7 rounded flex items-center justify-center" :class="isDark ? 'hover:bg-d4 text-wt-dim' : 'hover:bg-l4 text-lt-aux'" @click="emit('close')">
           <i class="ri-close-line text-[16px]" />
@@ -103,7 +104,7 @@ function applyConfig() {
       <!-- Body -->
       <div class="flex-1 min-h-0 overflow-y-auto p-5 space-y-4 thin-scroll">
         <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          粘贴知识库 API 的请求和响应示例，AI 会自动分析并生成适配配置。
+          {{ $t('knowledge.spaces.sections.ai-adapter-modal.paste-request-and-response-examples-for-your-knowledge') }}
         </p>
 
         <!-- Model selector -->
@@ -125,7 +126,7 @@ function applyConfig() {
 
         <!-- Base URL -->
         <div>
-          <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">API Base URL（可选）</label>
+          <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.spaces.sections.ai-adapter-modal.api-base-url-optional') }}</label>
           <input
             v-model="baseUrl"
             class="w-full h-9 px-3 rounded-lg text-[13px] outline-none transition-colors font-mono"
@@ -135,31 +136,31 @@ function applyConfig() {
 
         <!-- Request example -->
         <div>
-          <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">请求示例</label>
+          <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.spaces.sections.ai-adapter-modal.request-example') }}</label>
           <textarea
             v-model="requestExample"
             rows="6"
             class="w-full px-3 py-2 rounded-lg text-[11px] font-mono outline-none transition-colors resize-none thin-scroll"
             :class="isDark ? 'bg-d2 border border-bdr text-wt-main focus:border-brand-400' : 'bg-l2 border border-bdrF text-lt-main focus:border-brand-500'"
             spellcheck="false"
-            placeholder="粘贴 curl 命令或 HTTP 请求示例..." />
+            :placeholder="$t('knowledge.spaces.sections.ai-adapter-modal.paste-a-curl-command-or-http-request-example')" />
         </div>
 
         <!-- Response example -->
         <div>
-          <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">响应示例</label>
+          <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.spaces.sections.ai-adapter-modal.response-example') }}</label>
           <textarea
             v-model="responseExample"
             rows="8"
             class="w-full px-3 py-2 rounded-lg text-[11px] font-mono outline-none transition-colors resize-none thin-scroll"
             :class="isDark ? 'bg-d2 border border-bdr text-wt-main focus:border-brand-400' : 'bg-l2 border border-bdrF text-lt-main focus:border-brand-500'"
             spellcheck="false"
-            placeholder="粘贴 API 返回的 JSON 示例..." />
+            :placeholder="$t('knowledge.spaces.sections.ai-adapter-modal.paste-a-json-response-example')" />
         </div>
 
         <!-- Result -->
         <div v-if="result">
-          <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">AI 生成的配置</label>
+          <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.spaces.sections.ai-adapter-modal.ai-generated-configuration') }}</label>
           <textarea
             :value="JSON.stringify(result, null, 2)"
             rows="10"
@@ -172,7 +173,7 @@ function applyConfig() {
 
       <!-- Footer -->
       <div class="flex justify-end gap-2 px-5 h-14 border-t items-center shrink-0" :class="isDark ? 'border-bdr' : 'border-bdrF'">
-        <button class="h-9 px-4 rounded-lg text-[13px]" :class="isDark ? 'bg-d4 text-wt-sub hover:bg-d1' : 'bg-l4 text-lt-sub hover:bg-l1'" @click="emit('close')">取消</button>
+        <button class="h-9 px-4 rounded-lg text-[13px]" :class="isDark ? 'bg-d4 text-wt-sub hover:bg-d1' : 'bg-l4 text-lt-sub hover:bg-l1'" @click="emit('close')">{{ $t('knowledge.spaces.sections.ai-adapter-modal.cancel') }}</button>
         <button
           v-if="!result"
           class="h-9 px-4 rounded-lg text-[13px] font-medium inline-flex items-center gap-1.5"
@@ -180,14 +181,14 @@ function applyConfig() {
           :disabled="analyzing"
           @click="analyze">
           <i :class="analyzing ? 'ri-loader-4-line animate-spin' : 'ri-magic-line'" class="text-[14px]" />
-          {{ analyzing ? '分析中...' : 'AI 分析' }}
+          {{ analyzing ? t('knowledge.spaces.sections.ai-adapter-modal.analyzing') : t('knowledge.spaces.sections.ai-adapter-modal.analyze-with-ai') }}
         </button>
         <button
           v-else
           class="h-9 px-4 rounded-lg text-[13px] font-medium"
           :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'"
           @click="applyConfig">
-          应用配置
+          {{ $t('knowledge.spaces.sections.ai-adapter-modal.apply-configuration') }}
         </button>
       </div>
     </div>

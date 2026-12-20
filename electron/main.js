@@ -56,11 +56,17 @@ import { registerSkillIpc } from './ipc/skillIpc.js'
 import { registerMcpPdfIpc } from './ipc/mcpPdfIpc.js'
 import { registerAppSystemIpc } from './ipc/appSystemIpc.js'
 import { registerEnvIpc } from './ipc/envIpc.js'
+import { registerDataTransferIpc } from './ipc/dataTransferIpc.js'
 import { PythonEnvService } from './PythonEnvService.js'
 import { registerWorkspaceIpc } from './ipc/workspaceIpc.js'
 import { registerTrayIpc } from './ipc/trayIpc.js'
 import { registerModelsIpc } from './ipc/modelsIpc.js'
 import { registerDataIpc } from './ipc/dataIpc.js'
+import { LearningSpaceService } from './learning-space/LearningSpaceService.js'
+import { registerLearningSpaceIpc } from './learning-space/learning-space-ipc.js'
+import { createStartupMetrics } from './startupMetrics.js'
+import { UsageStatsService } from './UsageStatsService.js'
+import { DataTransferService } from './data-transfer/DataTransferService.js'
 
 // Register reviva-file:// as a privileged scheme BEFORE app is ready
 protocol.registerSchemesAsPrivileged([
@@ -72,6 +78,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 process.env.APP_ROOT = path.join(__dirname, '..')
 
 export const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
+const startupMetrics = createStartupMetrics({
+  enabled: !!VITE_DEV_SERVER_URL,
+  logFile: VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, '.tmp', 'dev-startup.log') : '',
+})
+startupMetrics.mark('进入主模块（静态依赖已加载）')
 export const MAIN_DIST = path.join(process.env.APP_ROOT, 'dist-electron')
 export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 'public') : RENDERER_DIST
@@ -102,6 +113,7 @@ let logService = null
 let agentService = null
 let knowledgeSourceService = null
 let learningMemoryService = null
+let learningSpaceService = null
 let agentHealthService = null
 let skillService = null
 let pptxExportService = null
@@ -113,11 +125,13 @@ let webImportService = null
 let webImportJobService = null
 let mediaModule = null
 let backupService = null
+let dataTransferService = null
 let pythonEnvService = null
 let themeService = null
 let pdfLifecycleService = null
 let localGateway = null
 let weChatBridge = null
+let usageStatsService = null
 const storageCleanupService = new StorageCleanupService()
 const skillImportSessions = new Map()
 
@@ -228,6 +242,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 800,
     minWidth: 960, minHeight: 600,
+    show: false,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     frame: isMac,
     titleBarStyle: isMac ? 'default' : 'hidden',
@@ -239,10 +254,22 @@ function createWindow() {
     },
   })
 
+  const startupWindow = win
+  startupWindow.once('ready-to-show', () => {
+    if (startupWindow.isDestroyed()) return
+    startupMetrics.mark('首屏可显示')
+    startupWindow.show()
+    usageStatsService?.start()
+    if (VITE_DEV_SERVER_URL && process.env.REVIVA_OPEN_DEVTOOLS === '1') {
+      startupWindow.webContents.openDevTools()
+    }
+  })
+
   win.on('maximize', () => win?.webContents.send('window:maximizedChanged', true))
   win.on('unmaximize', () => win?.webContents.send('window:maximizedChanged', false))
 
   win.webContents.on('did-finish-load', async () => {
+    startupMetrics.mark('页面加载完成')
     win?.webContents.send('main-process-message', new Date().toLocaleString())
     try {
       if (dbService) {
@@ -285,15 +312,16 @@ function createWindow() {
       })
     }
     loadDevServer()
-    win.webContents.openDevTools()
   } else {
     win.loadFile(path.join(RENDERER_DIST, 'index.html'))
   }
+  startupMetrics.mark('窗口已创建，开始加载页面')
 }
 
 // --- App Lifecycle ---
 
 app.on('will-quit', () => {
+  usageStatsService?.dispose()
   void localGateway?.stop?.()
   void weChatBridge?.stop?.()
   learningMemoryService?.dispose?.()
@@ -319,7 +347,9 @@ app.on('activate', () => {
 })
 
 app.whenReady().then(async () => {
+  startupMetrics.mark('Electron app ready')
   await applyPendingBackupRestore({ stateRoot: app.getPath('userData') })
+  startupMetrics.mark('备份恢复检查结束')
   themeService = new ThemeService(path.join(app.getPath('userData'), 'themes'), {
     reservedIds: ['default', 'clarity', 'serene', 'contrast', 'neon-protocol', 'vermilion-archive', 'amber-terminal'],
     guidePath: app.isPackaged
@@ -327,6 +357,7 @@ app.whenReady().then(async () => {
       : path.join(process.env.APP_ROOT, 'electron', 'builtin-assets', 'themes', 'THEMING.md'),
   })
   await themeService.init()
+  startupMetrics.mark('主题初始化结束')
   setThemeServiceForTools(themeService)
 
   workspaceRegistryService = new WorkspaceRegistryService(app.getPath('userData'))
@@ -376,6 +407,7 @@ app.whenReady().then(async () => {
   } else {
     workDirService.loadFromDb()
   }
+  startupMetrics.mark('工作区校验/数据库初始化结束')
 
   // Path helpers (need workDirService ready)
   const { validateFsPath, validateShellPath, toWorkspaceVirtualPath } = createPathHelpers(workDirService)
@@ -456,8 +488,10 @@ app.whenReady().then(async () => {
   wikiService = new WikiService(workDirService, dbService, agentService, mediaModule)
   wikiService.init()
   agentService.setWikiService?.(wikiService)
-
   webImportService = new WebImportService({ dbService })
+  learningSpaceService = new LearningSpaceService({ dbService, agentService, generationTaskService, wikiService, workDirService, noteFileService, mediaModule, knowledgeSourceService, webImportService })
+  registerLearningSpaceIpc(ipcMain, learningSpaceService)
+
   webImportJobService = new WebImportJobService({
     dbService, webImportService,
     docsWriter: new DocsWebImportWriter({ workDirService }),
@@ -486,6 +520,25 @@ app.whenReady().then(async () => {
   backupService = new BackupService(dbService, workDirService, {
     appVersion: app.getVersion(), restoreStateRoot: app.getPath('userData'),
   })
+  try {
+    const migrationCandidateCount = learningSpaceService.documents.countMigrationCandidates()
+    if (migrationCandidateCount && workDirService.getRootPath()) {
+      const safetyBackup = path.join(workDirService.getRootPath(), '.reviva', `reviva-before-learning-documents-${Date.now()}.zip`)
+      await backupService.createBackup({ mode: 'full', outputPath: safetyBackup })
+      console.info('[LearningSpace] 旧讲义安全备份完成', { fileCount: migrationCandidateCount })
+    }
+    const migration = await learningSpaceService.initializeDocuments()
+    if (migration.migrated || migration.conflicts.length || migration.errors.length) {
+      console.info('[LearningSpace] 文档迁移检查完成', { migrated: migration.migrated, documentsMigrated: migration.documentsMigrated, conflicts: migration.conflicts.length, errors: migration.errors.length })
+    }
+  } catch (error) { console.warn('[LearningSpace] 正式讲义迁移将在下次启动重试:', error.message) }
+  dataTransferService = new DataTransferService({
+    dbService,
+    noteFileService,
+    workDirService,
+    appVersion: app.getVersion(),
+  })
+  startupMetrics.mark('Agent/媒体/知识库/网关等服务初始化结束')
 
   // Ensure agents directory exists in workspace
   const workspaceRoot = workDirService.getRootPath()
@@ -506,6 +559,7 @@ app.whenReady().then(async () => {
   registerMcpPdfIpc(ipcMain, { mcpService, dbService, workDirService, validateFsPath, toWorkspaceVirtualPath, outputScanService, pptxExportService })
   registerAppSystemIpc(ipcMain, { getWin, workDirService, storageCleanupService, sharedState })
   registerEnvIpc(ipcMain, { getWin, dbService, backupService, pythonEnvService })
+  registerDataTransferIpc(ipcMain, { getWin, dataTransferService })
   workspaceIpcApi = registerWorkspaceIpc(ipcMain, { getWin, workspaceRegistryService, workspaceMigrationService, workDirService, DatabaseService, dbService, sharedState, initialStartupError: workspaceStartupError })
   trayMgr = registerTrayIpc(ipcMain, { getWin, sharedState, playNotificationSound: playNotificationSoundFromMain, applySingleInstance })
   registerModelsIpc(ipcMain)
@@ -518,6 +572,7 @@ app.whenReady().then(async () => {
   } catch (err) {
     console.error('[SkillService] Failed to install builtin skills:', err.message)
   }
+  startupMetrics.mark('内置 Skill 冲突迁移/安装检查结束')
 
   // Install all built-in conversational agents into DB
   const builtinAgentsDir = app.isPackaged
@@ -528,12 +583,19 @@ app.whenReady().then(async () => {
   } catch (err) {
     console.error('[AgentService] Failed to install builtin agents:', err.message)
   }
+  startupMetrics.mark('内置对话 Agent 同步结束')
 
   registerDbHandlers(dbService, {
     notes: noteFileService, noteFolders: noteFileService,
     mediaLifecycle: mediaModule?.lifecycle, learningMemory: learningMemoryService,
   })
   registerRealtimeASRHandlers(ipcMain)
+  usageStatsService = new UsageStatsService({
+    stateRoot: app.getPath('userData'),
+    version: app.getVersion(),
+    enabled: app.isPackaged && !VITE_DEV_SERVER_URL && process.env.REVIVA_USAGE_STATS !== '0',
+    fetchImpl: (url, options) => net.fetch(url, options),
+  })
   createWindow()
   setMainWindowRefForTools(win)
   initAutoUpdater(win)

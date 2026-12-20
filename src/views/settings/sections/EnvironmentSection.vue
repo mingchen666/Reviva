@@ -1,9 +1,12 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 
 const appStore = useAppStore()
+const { t } = useI18n()
 const isDark = computed(() => appStore.isDark)
+const copy = (key, params) => t(`settings.environment.${key}`, params)
 
 const checking = ref(false)
 const checkingKeys = ref(new Set())
@@ -17,71 +20,67 @@ const pythonStatus = ref(null)
 
 const ENV_GROUPS = [
   {
-    label: '运行时',
+    labelKey: 'groups.runtime',
     icon: 'ri-terminal-box-line',
     color: 'brand',
     items: [
-      { key: 'python', name: 'Python', desc: 'Python 解释器。Reviva 默认内置 Python 3.11，无需额外安装；也可在“虚拟环境管理”切换为系统 Python', usedBy: ['内置解释器', 'venv 基础', '脚本执行'] },
-      { key: 'node', name: 'Node.js', desc: 'JavaScript 运行时', url: 'https://nodejs.org/', usedBy: ['自定义工具脚本'] },
+      { key: 'python', localeKey: 'items.python', usedByKeys: ['items.python.usedBy.0', 'items.python.usedBy.1', 'items.python.usedBy.2'] },
+      { key: 'node', localeKey: 'items.node', url: 'https://nodejs.org/', usedByKeys: ['items.node.usedBy.0'] },
     ],
   },
   {
-    label: '包管理',
+    labelKey: 'groups.packages',
     icon: 'ri-archive-line',
     color: 'emerald',
     items: [
-      { key: 'pip', name: 'pip', desc: 'Python 包管理器。虚拟环境初始化后自带 pip，无需额外安装', usedBy: ['venv 包安装'] },
-      // { key: 'npm', name: 'npm', desc: 'Node.js 包管理器（随 Node 安装）', url: 'https://nodejs.org/', usedBy: ['Node 包安装'] },
-      // { key: 'pnpm', name: 'pnpm', desc: '快速、磁盘高效的 Node 包管理器', url: 'https://pnpm.io/installation', usedBy: ['npm升级版(可选)'] },
+      { key: 'pip', localeKey: 'items.pip', usedByKeys: ['items.pip.usedBy.0'] },
     ],
   },
   {
-    label: '文档与办公',
+    labelKey: 'groups.office',
     icon: 'ri-file-text-line',
     color: 'agent',
     items: [
-      { key: 'pandoc', name: 'Pandoc', desc: '通用文档转换工具（Markdown ↔ Word/PDF/HTML）', url: 'https://pandoc.org/installing.html', usedBy: ['文档转换'] },
-      { key: 'officecli', name: 'OfficeCLI', desc: 'Office 三件套读取工具，优先使用应用内置版本，失败时回退到系统 officecli', url: 'https://github.com/', usedBy: ['Agent Office 操作技能','office文档读写编辑等'] },
+      { key: 'pandoc', localeKey: 'items.pandoc', url: 'https://pandoc.org/installing.html', usedByKeys: ['items.pandoc.usedBy.0'] },
+      { key: 'officecli', localeKey: 'items.officecli', url: 'https://github.com/', usedByKeys: ['items.officecli.usedBy.0', 'items.officecli.usedBy.1'] },
       {
         key: 'pythonOfficeLibs',
-        name: 'Office/PDF Python 库',
-        desc: '用于 Python 脚本读取和处理 Word、Excel、PPT、PDF（python-docx / openpyxl / python-pptx / pandas / xlrd / PyMuPDF）',
+        localeKey: 'items.pythonOfficeLibs',
         url: 'https://mirrors.aliyun.com/pypi/simple/',
-        usedBy: ['Agent 脚本辅助', 'Office/PDF 解析'],
+        usedByKeys: ['items.pythonOfficeLibs.usedBy.0', 'items.pythonOfficeLibs.usedBy.1'],
         installAction: 'pythonOfficeLibs',
-        installHint: '一键安装会使用阿里云 PyPI 镜像，安装到 Reviva 虚拟环境（venv）中。',
+        installHint: true,
         versionPrefix: false,
       },
     ],
   },
   {
-    label: '媒体与可视化',
+    labelKey: 'groups.media',
     icon: 'ri-movie-line',
     color: 'rose',
     items: [
-      { key: 'ffmpeg', name: 'FFmpeg', desc: '视频/音频处理工具链', url: 'https://ffmpeg.org/download.html', usedBy: ['视频剪切', '音频转码'] },
-      { key: 'manim', name: 'Manim', desc: '公式与数学可视化动画引擎，优先检测 manim 命令行', url: 'https://docs.manim.community/en/stable/installation.html', usedBy: ['公式动画生成'] },
+      { key: 'ffmpeg', localeKey: 'items.ffmpeg', url: 'https://ffmpeg.org/download.html', usedByKeys: ['items.ffmpeg.usedBy.0', 'items.ffmpeg.usedBy.1'] },
+      { key: 'manim', localeKey: 'items.manim', url: 'https://docs.manim.community/en/stable/installation.html', usedByKeys: ['items.manim.usedBy.0'] },
       {
         key: 'pythonMathVizLibs',
-        name: '数学可视化 Python 库',
-        desc: '用于函数图像、统计图、科学绘图和符号/数值计算（matplotlib / numpy / scipy / sympy）',
+        localeKey: 'items.pythonMathVizLibs',
         url: 'https://mirrors.aliyun.com/pypi/simple/',
-        usedBy: ['数学可视化', 'Manim 辅助素材', '学习图表生成'],
+        usedByKeys: ['items.pythonMathVizLibs.usedBy.0', 'items.pythonMathVizLibs.usedBy.1', 'items.pythonMathVizLibs.usedBy.2'],
         installAction: 'pythonMathVizLibs',
-        installHint: '一键安装会使用阿里云 PyPI 镜像，安装到 Reviva 虚拟环境（venv）中。',
+        installHint: true,
         versionPrefix: false,
       },
-      { key: 'latex', name: 'LaTeX 引擎', desc: '检测 latex / pdflatex / xelatex，Manim 公式渲染依赖', url: 'https://miktex.org/download', usedBy: ['manim 公式'] },
-      { key: 'dvisvgm', name: 'dvisvgm', desc: '将 LaTeX 输出转为 SVG，Manim MathTex/Tex 常用依赖', url: 'https://miktex.org/download', usedBy: ['manim 公式'] },
-      { key: 'miktex', name: 'MiKTeX (mpm)', desc: '检测 MiKTeX 包管理器 mpm，Windows 推荐安装项', url: 'https://miktex.org/download', usedBy: ['manim 公式', 'LaTeX 包管理'] },
+      { key: 'latex', localeKey: 'items.latex', url: 'https://miktex.org/download', usedByKeys: ['items.latex.usedBy.0'] },
+      { key: 'dvisvgm', localeKey: 'items.dvisvgm', url: 'https://miktex.org/download', usedByKeys: ['items.dvisvgm.usedBy.0'] },
+      { key: 'miktex', localeKey: 'items.miktex', url: 'https://miktex.org/download', usedByKeys: ['items.miktex.usedBy.0', 'items.miktex.usedBy.1'] },
     ],
   },
   {
-    label: '版本控制',
+    labelKey: 'groups.versionControl',
     icon: 'ri-git-branch-line',
     color: 'amber',
     items: [
-      { key: 'git', name: 'Git', desc: '版本控制工具', url: 'https://git-scm.com/downloads', usedBy: ['git clone一些仓库等'] },
+      { key: 'git', localeKey: 'items.git', url: 'https://git-scm.com/downloads', usedByKeys: ['items.git.usedBy.0'] },
     ],
   },
 ]
@@ -142,7 +141,7 @@ function openInstall(url) {
 async function installPythonOfficeLibs() {
   if (installingPythonOfficeLibs.value) return
   if (!pythonStatus.value?.venv?.ready) {
-    pythonOfficeInstallResult.value = { success: false, error: '请先初始化 Python 虚拟环境。' }
+    pythonOfficeInstallResult.value = { success: false, error: copy('installation.requiresVenv') }
     return
   }
   installingPythonOfficeLibs.value = true
@@ -151,7 +150,7 @@ async function installPythonOfficeLibs() {
   try {
     const installer = window.electronAPI?.installPythonOfficeLibs
     if (!installer) {
-      pythonOfficeInstallResult.value = { success: false, error: '当前应用未暴露 Python Office 库安装接口。' }
+      pythonOfficeInstallResult.value = { success: false, error: copy('installation.officeUnavailable') }
       return
     }
     const res = await installer()
@@ -173,7 +172,7 @@ async function installPythonOfficeLibs() {
 async function installPythonMathVizLibs() {
   if (installingPythonMathVizLibs.value) return
   if (!pythonStatus.value?.venv?.ready) {
-    pythonMathVizInstallResult.value = { success: false, error: '请先初始化 Python 虚拟环境。' }
+    pythonMathVizInstallResult.value = { success: false, error: copy('installation.requiresVenv') }
     return
   }
   installingPythonMathVizLibs.value = true
@@ -182,7 +181,7 @@ async function installPythonMathVizLibs() {
   try {
     const installer = window.electronAPI?.installPythonMathVizLibs
     if (!installer) {
-      pythonMathVizInstallResult.value = { success: false, error: '当前应用未暴露数学可视化 Python 库安装接口。' }
+      pythonMathVizInstallResult.value = { success: false, error: copy('installation.mathUnavailable') }
       return
     }
     const res = await installer()
@@ -225,7 +224,7 @@ function colorClass(color, isDark, kind = 'text') {
 }
 
 const formattedTime = computed(() => {
-  if (!lastCheckedAt.value) return '未检测'
+  if (!lastCheckedAt.value) return copy('summary.notChecked')
   const t = lastCheckedAt.value
   const Y = t.getFullYear()
   const M = String(t.getMonth() + 1).padStart(2, '0')
@@ -241,15 +240,15 @@ onMounted(() => { loadPythonStatus() })
 </script>
 
 <template>
-  <div class="max-w-6xl mx-auto px-6 lg:px-8 py-6 space-y-5">
+  <div class="environment max-w-6xl mx-auto px-6 lg:px-8 py-6 space-y-5">
     <!-- Info Banner + Summary -->
     <div class="rounded-xl p-3" :class="isDark ? 'bg-emerald-400/6 border border-emerald-400/20' : 'bg-emerald-50/60 border border-emerald-100'">
       <div class="flex items-start gap-2">
         <i class="ri-tools-line text-emerald-400 text-[14px] mt-[1px]" />
         <div class="flex-1 min-w-0">
-          <div class="text-[12px] font-semibold mb-0.5" :class="isDark ? 'text-emerald-400' : 'text-emerald-600'">系统环境检测</div>
+          <div class="text-[12px] font-semibold mb-0.5" :class="isDark ? 'text-emerald-400' : 'text-emerald-600'">{{ copy('banner.title') }}</div>
           <p class="text-[11px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-            Reviva 部分能力（视频处理、公式动画、Office 操作、文档转换等）依赖系统级工具。此处检测本机环境，未安装项可通过"安装指南"快速获取下载链接。
+            {{ copy('banner.description') }}
           </p>
         </div>
       </div>
@@ -260,18 +259,18 @@ onMounted(() => { loadPythonStatus() })
       <div class="flex items-center gap-3 flex-1">
         <div class="flex items-center gap-1.5">
           <div class="w-2 h-2 rounded-full bg-emerald-400" />
-          <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">已安装</span>
+          <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('summary.installed') }}</span>
           <span class="fs-title font-bold" :class="isDark ? 'text-emerald-400' : 'text-emerald-600'">{{ summary.installed }}</span>
         </div>
         <div class="w-px h-4" :class="isDark ? 'bg-d4' : 'bg-bdrF'" />
         <div class="flex items-center gap-1.5">
           <div class="w-2 h-2 rounded-full bg-red-400" />
-          <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">未安装</span>
+          <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('summary.missing') }}</span>
           <span class="fs-title font-bold" :class="isDark ? 'text-red-400' : 'text-red-500'">{{ summary.missing }}</span>
         </div>
         <div class="w-px h-4" :class="isDark ? 'bg-d4' : 'bg-bdrF'" />
         <div class="flex items-center gap-1.5">
-          <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">总计 {{ summary.total }} 项</span>
+          <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('summary.total', { count: summary.total }) }}</span>
         </div>
         <div class="w-px h-4" :class="isDark ? 'bg-d4' : 'bg-bdrF'" />
         <div class="flex items-center gap-1.5">
@@ -290,22 +289,23 @@ onMounted(() => { loadPythonStatus() })
           :class="isDark ? 'bg-brand-400/15' : 'bg-brand-100/80'" />
         <span v-if="checking" class="relative flex items-center gap-1.5">
           <span class="loader-ring" :style="{ '--ring-color': isDark ? '#6C8AFF' : '#4A6CFF' }" />
-          检测中...
+          {{ copy('actions.checking') }}
         </span>
         <span v-else class="relative flex items-center gap-1.5">
           <i class="ri-refresh-line text-[12px]" />
-          重新检测
+          {{ copy('actions.recheck') }}
         </span>
       </button>
     </div>
 
-    <div v-for="g in ENV_GROUPS" :key="g.label" class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
+    <div v-for="g in ENV_GROUPS" :key="g.labelKey" class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
       <div class="flex items-center gap-2 mb-4">
         <i :class="`${g.icon} text-[14px] ${colorClass(g.color, isDark)}`" />
-        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ g.label }}</span>
+        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy(g.labelKey) }}</span>
       </div>
       <div class="space-y-2">
         <div v-for="item in g.items" :key="item.key"
+          :data-env-item="item.key"
           class="flex items-center gap-3 py-2.5 px-3 rounded-lg"
           :class="isDark ? 'bg-d0/60 border border-d4 hover:bg-d0' : 'bg-l2/60 border border-bdrF hover:bg-l2'">
           <!-- Status Dot -->
@@ -326,23 +326,23 @@ onMounted(() => { loadPythonStatus() })
           <!-- Name + Desc -->
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 mb-0.5 flex-wrap">
-              <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ item.name }}</span>
+              <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy(`${item.localeKey}.name`) }}</span>
               <span v-if="statusOf(item.key) === 'ok'" class="ctx-pill text-[9px]"
                 :class="isDark ? 'bg-emerald-400/10 text-emerald-400 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'">
                 {{ versionText(item) }}
               </span>
               <span v-else-if="statusOf(item.key) === 'missing'" class="ctx-pill text-[9px]"
                 :class="isDark ? 'bg-red-400/10 text-red-400 border border-red-400/20' : 'bg-red-50 text-red-500 border border-red-100'">
-                未安装
+                {{ copy('status.notInstalled') }}
               </span>
               <span v-else class="ctx-pill text-[9px]"
                 :class="isDark ? 'bg-d4 text-wt-dim border border-d4' : 'bg-l4 text-lt-aux border border-bdrF'">
-                检测中
+                {{ copy('status.checking') }}
               </span>
             </div>
-            <div class="fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ item.desc }}</div>
+            <div class="fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy(`${item.localeKey}.description`) }}</div>
             <div v-if="item.installHint" class="mt-1 text-[9.5px] leading-relaxed" :class="isDark ? 'text-wt-dim/80' : 'text-lt-aux/90'">
-              {{ item.installHint }}
+              {{ copy(`${item.localeKey}.installHint`) }}
             </div>
             <div v-if="statusOf(item.key) === 'missing' && results[item.key]?.raw"
               class="mt-1 text-[9.5px] font-mono leading-snug px-1.5 py-1 rounded whitespace-pre-wrap break-all"
@@ -352,19 +352,19 @@ onMounted(() => { loadPythonStatus() })
             </div>
             <div v-if="statusOf(item.key) === 'ok' && results[item.key]?.via"
               class="mt-0.5 text-[9px] font-mono" :class="isDark ? 'text-wt-dim/70' : 'text-lt-aux/80'">
-              ✓ via <span :class="isDark ? 'text-emerald-400/80' : 'text-emerald-600/80'">{{ results[item.key].via }}</span>
+              ✓ {{ copy('status.via') }} <span :class="isDark ? 'text-emerald-400/80' : 'text-emerald-600/80'">{{ results[item.key].via }}</span>
             </div>
             <div v-if="item.usedBy?.length" class="flex items-center gap-1 mt-1 flex-wrap">
-              <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">可用于：</span>
-              <span v-for="(u, i) in item.usedBy" :key="i" class="text-[9px] px-1.5 py-[1px] rounded font-mono"
-                :class="isDark ? 'bg-d4/80 text-wt-aux' : 'bg-l4 text-lt-aux'">{{ u }}</span>
+              <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('status.usedBy') }}</span>
+              <span v-for="(key, i) in item.usedByKeys" :key="i" class="text-[9px] px-1.5 py-[1px] rounded font-mono"
+                :class="isDark ? 'bg-d4/80 text-wt-aux' : 'bg-l4 text-lt-aux'">{{ copy(key) }}</span>
             </div>
             <div v-if="item.key === 'pythonOfficeLibs' && pythonOfficeInstallResult"
               class="mt-1.5 text-[9.5px] leading-snug px-1.5 py-1 rounded whitespace-pre-wrap break-all"
               :class="pythonOfficeInstallResult.success
                 ? (isDark ? 'bg-emerald-400/8 text-emerald-300/85 border border-emerald-400/15' : 'bg-emerald-50/70 text-emerald-700/85 border border-emerald-100')
                 : (isDark ? 'bg-red-400/8 text-red-300/85 border border-red-400/15' : 'bg-red-50/70 text-red-600/85 border border-red-100')">
-              {{ pythonOfficeInstallResult.success ? '安装完成，导入检测已通过。' : (pythonOfficeInstallResult.error || '安装失败') }}
+              {{ pythonOfficeInstallResult.success ? copy('installation.completed') : (pythonOfficeInstallResult.error || copy('installation.failed')) }}
               <span v-if="pythonOfficeInstallResult.command" class="block font-mono mt-0.5">{{ pythonOfficeInstallResult.command }}</span>
               <span v-if="!pythonOfficeInstallResult.success && (pythonOfficeInstallResult.stderr || pythonOfficeInstallResult.stdout || pythonOfficeInstallResult.detail)" class="block font-mono mt-0.5">
                 {{ (pythonOfficeInstallResult.stderr || pythonOfficeInstallResult.stdout || pythonOfficeInstallResult.detail).slice(-260) }}
@@ -375,7 +375,7 @@ onMounted(() => { loadPythonStatus() })
               :class="pythonMathVizInstallResult.success
                 ? (isDark ? 'bg-emerald-400/8 text-emerald-300/85 border border-emerald-400/15' : 'bg-emerald-50/70 text-emerald-700/85 border border-emerald-100')
                 : (isDark ? 'bg-red-400/8 text-red-300/85 border border-red-400/15' : 'bg-red-50/70 text-red-600/85 border border-red-100')">
-              {{ pythonMathVizInstallResult.success ? '安装完成，导入检测已通过。' : (pythonMathVizInstallResult.error || '安装失败') }}
+              {{ pythonMathVizInstallResult.success ? copy('installation.completed') : (pythonMathVizInstallResult.error || copy('installation.failed')) }}
               <span v-if="pythonMathVizInstallResult.command" class="block font-mono mt-0.5">{{ pythonMathVizInstallResult.command }}</span>
               <span v-if="!pythonMathVizInstallResult.success && (pythonMathVizInstallResult.stderr || pythonMathVizInstallResult.stdout || pythonMathVizInstallResult.detail)" class="block font-mono mt-0.5">
                 {{ (pythonMathVizInstallResult.stderr || pythonMathVizInstallResult.stdout || pythonMathVizInstallResult.detail).slice(-260) }}
@@ -385,7 +385,7 @@ onMounted(() => { loadPythonStatus() })
 
           <!-- Actions -->
           <div class="flex items-center gap-1.5 shrink-0">
-            <button @click="checkOne(item.key)" :disabled="checkingKeys.has(item.key)" title="重新检测"
+            <button @click="checkOne(item.key)" :disabled="checkingKeys.has(item.key)" :title="copy('actions.recheck')"
               class="w-7 h-7 rounded-md flex items-center justify-center transition-colors disabled:opacity-50"
               :class="isDark ? 'bg-d4/50 text-wt-aux hover:bg-d4 hover:text-wt-sub' : 'bg-l4/70 text-lt-aux hover:bg-l4 hover:text-lt-sub'">
               <i class="ri-refresh-line text-[12px]" :class="checkingKeys.has(item.key) ? 'animate-spin' : ''" />
@@ -393,29 +393,29 @@ onMounted(() => { loadPythonStatus() })
             <button v-if="item.installAction === 'pythonOfficeLibs' && statusOf(item.key) !== 'ok'"
               @click="installPythonOfficeLibs"
               :disabled="installingPythonOfficeLibs"
-              title="使用阿里云 PyPI 镜像一键安装"
+              :title="copy('installation.aliyunTitle')"
               class="h-7 px-2.5 rounded-md text-[10px] font-medium flex items-center gap-1 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               :class="isDark ? 'bg-emerald-400/10 text-emerald-400 hover:bg-emerald-400/20 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-100'">
               <span v-if="installingPythonOfficeLibs" class="loader-ring" :style="{ '--ring-color': isDark ? '#34D399' : '#059669' }" />
               <i v-else class="ri-download-cloud-line text-[11px]" />
-              {{ installingPythonOfficeLibs ? '安装中' : '一键安装' }}
+              {{ installingPythonOfficeLibs ? copy('installation.installing') : copy('installation.oneClick') }}
             </button>
             <button v-if="item.installAction === 'pythonMathVizLibs' && statusOf(item.key) !== 'ok'"
               @click="installPythonMathVizLibs"
               :disabled="installingPythonMathVizLibs"
-              title="使用阿里云 PyPI 镜像一键安装"
+              :title="copy('installation.aliyunTitle')"
               class="h-7 px-2.5 rounded-md text-[10px] font-medium flex items-center gap-1 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               :class="isDark ? 'bg-emerald-400/10 text-emerald-400 hover:bg-emerald-400/20 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-100'">
               <span v-if="installingPythonMathVizLibs" class="loader-ring" :style="{ '--ring-color': isDark ? '#34D399' : '#059669' }" />
               <i v-else class="ri-download-cloud-line text-[11px]" />
-              {{ installingPythonMathVizLibs ? '安装中' : '一键安装' }}
+              {{ installingPythonMathVizLibs ? copy('installation.installing') : copy('installation.oneClick') }}
             </button>
-            <button v-if="statusOf(item.key) !== 'ok'" @click="openInstall(item.url)" title="打开安装指南"
+            <button v-if="statusOf(item.key) !== 'ok'" @click="openInstall(item.url)" :title="copy('installation.guideTitle')"
               class="h-7 px-2.5 rounded-md text-[10px] font-medium flex items-center gap-1 transition-colors"
               :class="isDark ? 'bg-brand-400/10 text-brand-400 hover:bg-brand-400/20 border border-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100 border border-brand-100'">
-              <i class="ri-download-line text-[11px]" /> 安装指南
+              <i class="ri-download-line text-[11px]" /> {{ copy('installation.guide') }}
             </button>
-            <button v-else @click="openInstall(item.url)" title="官网"
+            <button v-else @click="openInstall(item.url)" :title="copy('installation.officialSite')"
               class="w-7 h-7 rounded-md flex items-center justify-center transition-colors"
               :class="isDark ? 'bg-d4/50 text-wt-aux hover:bg-d4 hover:text-wt-sub' : 'bg-l4/70 text-lt-aux hover:bg-l4 hover:text-lt-sub'">
               <i class="ri-external-link-line text-[12px]" />
@@ -430,7 +430,7 @@ onMounted(() => { loadPythonStatus() })
       <div class="flex items-center gap-2">
         <i class="ri-lightbulb-line text-amber-400 text-[14px] mt-[2px]" />
         <p class="text-[12px] leading-relaxed flex-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          安装新工具后需重新启动应用或重新检测才能识别。若已安装但仍显示未安装，请检查工具是否已加入系统 <span class="font-mono px-1 rounded" :class="isDark ? 'bg-d0 text-wt-aux' : 'bg-l2 text-lt-sub'">PATH</span> 环境变量。
+          {{ copy('tip') }}
         </p>
       </div>
     </div>

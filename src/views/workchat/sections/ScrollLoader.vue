@@ -48,11 +48,11 @@ watch(sentinel, (el) => {
     <div v-if="loading" class="flex items-center gap-2 text-[11px]"
       :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
       <i class="ri-loader-4-line text-[12px]" style="animation:spin 1s linear infinite" />
-      加载中...
+      {{ $t('workchat.common.loading') }}
     </div>
     <div v-if="!hasMore && !loading" class="text-[10px]"
       :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-      没有更多消息
+      {{ $t('workchat.common.noMoreMessages') }}
     </div>
   </div>
 </template>

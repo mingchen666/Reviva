@@ -16,7 +16,7 @@ const emit = defineEmits(['select', 'close'])
 const appStore = useAppStore()
 const isDark = computed(() => appStore.isDark)
 
-const COMMANDS = [
+const COMMANDS = computed(() => [
   { key: 'continue', ...NOTE_AI_COMMANDS.continue },
   { key: 'polish', ...NOTE_AI_COMMANDS.polish },
   { key: 'expand', ...NOTE_AI_COMMANDS.expand },
@@ -27,12 +27,12 @@ const COMMANDS = [
   { key: 'outline', ...NOTE_AI_COMMANDS.outline },
   { key: 'explain', ...NOTE_AI_COMMANDS.explain },
   { key: 'formula', ...NOTE_AI_COMMANDS.formula },
-]
+])
 
 const filtered = computed(() => {
   const q = props.query.trim().toLowerCase()
-  if (!q) return COMMANDS
-  return COMMANDS.filter(c => c.label.toLowerCase().includes(q) || c.key.includes(q) || c.desc.toLowerCase().includes(q))
+  if (!q) return COMMANDS.value
+  return COMMANDS.value.filter(c => c.label.toLowerCase().includes(q) || c.key.includes(q) || c.desc.toLowerCase().includes(q))
 })
 
 const activeIdx = ref(0)
@@ -86,7 +86,7 @@ function colorCls(c) { return isDark.value ? COLOR_TEXT[c]?.dark : COLOR_TEXT[c]
       <div class="flex items-center gap-1.5 px-3 py-2"
         :class="isDark ? 'border-b border-d4' : 'border-b border-bdrF'">
         <i class="ri-magic-line text-[12px] text-agent-400" />
-        <span class="text-[10.5px] font-semibold" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">AI 笔记助手</span>
+        <span class="text-[10.5px] font-semibold" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.notes.sections.ai-slash-menu.ai-note-assistant') }}</span>
         <span v-if="query" class="ml-auto text-[10px] font-mono px-1.5 py-[1px] rounded"
           :class="isDark ? 'bg-d0 text-wt-dim' : 'bg-l3 text-lt-aux'">/{{ query }}</span>
       </div>
@@ -118,4 +118,7 @@ function colorCls(c) { return isDark.value ? COLOR_TEXT[c]?.dark : COLOR_TEXT[c]
 <style scoped>
 .thin-scroll::-webkit-scrollbar { width: 5px }
 .thin-scroll::-webkit-scrollbar-thumb { background: rgba(127,127,127,.25); border-radius: 3px }
+:lang(en) .slash-item { align-items: flex-start; min-height: 48px; }
+:lang(en) .slash-item > .flex-1 { min-width: 0; white-space: normal; }
+:lang(en) .slash-item > .flex-1 > .truncate { overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
 </style>

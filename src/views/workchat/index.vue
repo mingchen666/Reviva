@@ -3,6 +3,7 @@ import { ref, reactive, computed, defineAsyncComponent, nextTick, onMounted, onB
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { storeToRefs } from 'pinia'
 import { useWindowSize } from '@vueuse/core'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useConversationsStore } from '@/stores/conversations'
 import { useAgentsStore } from '@/stores/agents'
@@ -22,7 +23,6 @@ import { useMessage } from '@/components/MsMessage/useMessage'
 import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
 import ResizeHandle from '@/components/layout/ResizeHandle.vue'
 import ConversationList from './sections/sidebar/ConversationList.vue'
-import ChatMessage from './sections/ChatMessage.vue'
 import ChatInput from './sections/ChatInput.vue'
 import RightPanel from './sections/rightpanel/RightPanel.vue'
 import PanelToggle from './sections/PanelToggle.vue'
@@ -41,6 +41,7 @@ import {
   sanitizeMessageMarkdownFileName,
 } from './sections/chat/markdownExport'
 
+const ChatMessage = defineAsyncComponent(() => import('./sections/ChatMessage.vue'))
 const DocumentSelector = defineAsyncComponent(() => import('./sections/sidebar/DocumentSelector.vue'))
 const KbSelector = defineAsyncComponent(() => import('./sections/sidebar/KbSelector.vue'))
 const ChatDirectoryNav = defineAsyncComponent(() => import('./sections/ChatDirectoryNav.vue'))
@@ -61,6 +62,7 @@ const StudyguideModal = defineAsyncComponent(() => import('./sections/rightpanel
 const MediaDetailModal = defineAsyncComponent(() => import('@/components/media/MediaDetailModal.vue'))
 
 const appStore = useAppStore()
+const { t, locale } = useI18n()
 const convStore = useConversationsStore()
 const agentsStore = useAgentsStore()
 const wikiStore = useWikiStore()
@@ -73,6 +75,7 @@ const isDark = computed(() => appStore.isDark)
 const chatNavigationEnabled = computed(() => settingsStore.chatNavigationEnabled !== false)
 const chatNavigationStyle = computed(() => settingsStore.chatNavigationStyle === 'minimap' ? 'minimap' : 'directory')
 const msg = useMessage()
+const messageRendererReady = ref(false)
 
 const agentRuntime = getAgentRuntime(convStore, agentsStore, settingsStore)
 
@@ -93,6 +96,17 @@ const {
 } = useChatTabs(convStore, currentConvId)
 const currentMessages = computed(() => convStore.currentMessages)
 const currentConv = computed(() => convStore.currentConv)
+const currentMessagesLoading = computed(() => {
+  const convId = currentConvId.value
+  if (!convId) return false
+  if (convStore.messagesLoading?.[convId]) return true
+  return !!convStore.loaded &&
+    !Object.prototype.hasOwnProperty.call(convStore.messages || {}, convId) &&
+    !convStore.messagesLoadErrors?.[convId]
+})
+const currentMessagesLoadFailed = computed(() => !!(
+  currentConvId.value && convStore.messagesLoadErrors?.[currentConvId.value]
+))
 const currentStreamingState = computed(() => {
   const state = convStore.getStreamingState(currentConvId.value)
   const active = !!state.active
@@ -563,6 +577,16 @@ function measureVirtualMessageRow(el) {
   if (el) rowVirtualizer.value.measureElement(el)
 }
 
+function handleMessageRendererReady() {
+  if (messageRendererReady.value) return
+  messageRendererReady.value = true
+  nextTick(() => {
+    if (!chatScrollRef.value) return
+    measureVisibleMessagesSoon()
+    scheduleScrollToBottom()
+  })
+}
+
 function findVirtualAnchor(el = chatScrollRef.value) {
   if (!el) return null
   const items = rowVirtualizer.value.getVirtualItems()
@@ -600,37 +624,37 @@ function onRightResize(delta) { rightW.value = Math.min(500, Math.max(250, right
 
 function branchErrorMessage(error) {
   const message = String(error?.message || error || '')
-  if (message.includes('SOURCE_CONVERSATION_NOT_FOUND')) return '原对话已不存在，无法创建分支'
-  if (message.includes('SOURCE_MESSAGE_NOT_FOUND')) return '分支起点无效，请刷新后重试'
-  if (message.includes('BRANCH_REQUIRES_ASSISTANT_MESSAGE')) return '只能从 AI 消息创建分支'
-  if (message.includes('BRANCH_REQUIRES_COMPLETED_MESSAGE')) return 'AI 回复完成后才能创建分支'
-  return '创建分支失败，原对话未受影响'
+  if (message.includes('SOURCE_CONVERSATION_NOT_FOUND')) return t('workchat.errors.conversationBranchSourceMissing')
+  if (message.includes('SOURCE_MESSAGE_NOT_FOUND')) return t('workchat.errors.branchStartInvalid')
+  if (message.includes('BRANCH_REQUIRES_ASSISTANT_MESSAGE')) return t('workchat.errors.branchAssistantOnly')
+  if (message.includes('BRANCH_REQUIRES_COMPLETED_MESSAGE')) return t('workchat.errors.branchNotCompleted')
+  return t('workchat.errors.branchFailed')
 }
 
 async function handleCreateBranch(messageId) {
   const sourceConversationId = currentConvId.value
   if (!sourceConversationId || !messageId || branchingMessageId.value || branchConfirmationPending.value) return
   if (convStore.isConvStreaming(sourceConversationId)) {
-    msg.warning('当前回复完成后才能创建对话分支')
+    msg.warning(t('workchat.errors.waitForReply'))
     return
   }
 
   branchConfirmationPending.value = true
   let confirmed = false
   try {
-    confirmed = await useMessageBox().confirm({
-      title: '创建对话分支？',
-      message: '将复制截至这条 AI 回复的对话内容并创建一个独立对话，原对话不会改变。',
-      confirmText: '创建分支',
-      cancelText: '取消',
+    confirmed = await useMessageBox().confirm(() => ({
+      title: t('workchat.errors.branchConfirm'),
+      message: t('workchat.errors.branchDescription'),
+      confirmText: t('workchat.errors.createBranch'),
+      cancelText: t('workchat.common.cancel'),
       variant: 'info',
-    })
+    }))
   } finally {
     branchConfirmationPending.value = false
   }
   if (!confirmed) return
   if (convStore.isConvStreaming(sourceConversationId)) {
-    msg.warning('当前回复完成后才能创建对话分支')
+    msg.warning(t('workchat.errors.waitForReply'))
     return
   }
 
@@ -638,7 +662,7 @@ async function handleCreateBranch(messageId) {
   try {
     const branchConversation = await convStore.createBranch(sourceConversationId, messageId)
     addTab(branchConversation)
-    msg.success('已从此消息创建对话分支')
+    msg.success(t('workchat.errors.branchCreated'))
   } catch (error) {
     console.error('[Workchat] Failed to create conversation branch:', error)
     msg.error(branchErrorMessage(error))
@@ -653,11 +677,11 @@ function onGroupRename(data) {
 function onGroupCreate(data) { convStore.createGroup(data) }
 async function onGroupDelete(gid) {
   await convStore.deleteGroup(gid)
- msg.success('分组已移入回收站')
+ msg.success(t('workchat.errors.groupMoved'))
 }
 function onMoveConv({ id, groupId }) {
   convStore.updateConv(id, { groupId })
-  msg.success('移动到分组')
+  msg.success(t('workchat.errors.branchMoved'))
 }
 
 // Agent selection
@@ -764,6 +788,10 @@ function clearCtxItems() {
   globalCtxItems.value = []
 }
 
+function retryCurrentMessagesLoad() {
+  if (currentConvId.value) return convStore.loadMessages(currentConvId.value)
+}
+
 function updateContextLength(val) {
   if (currentConv.value) {
     convStore.updateConv(currentConv.value.id, { contextLength: val })
@@ -775,7 +803,7 @@ async function sendMessage(payload) {
   const trimmed = (typeof payload === 'string' ? payload : payload?.content || '').trim()
   if (!trimmed) return
   if (isStreaming.value) {
-    msg.warning('当前对话正在生成，请等待完成或先停止任务')
+    msg.warning(t('workchat.errors.conversationBusy'))
     return
   }
   let convId = currentConvId.value
@@ -811,7 +839,7 @@ async function sendMessage(payload) {
         kbName: activeExternalKb.value?.kbName || '',
         name: activeExternalKb.value?.kbName
           ? `${activeExternalKb.value?.sourceName || ''} / ${activeExternalKb.value?.kbName}`
-          : (activeExternalKb.value?.sourceName || '知识源'),
+          : (activeExternalKb.value?.sourceName || t('workchat.file.knowledgeSource')),
       })
     }
   }
@@ -872,30 +900,30 @@ function handleBuiltinTool(tool) {
 async function compressContext() {
   const convId = currentConvId.value
   if (!convId || isStreaming.value) return
-  msg.info('正在压缩上下文...')
+  msg.info(t('workchat.errors.compressingContext'))
   const result = await agentRuntime.compressContext(convId)
   if (!result.compressed) {
-    msg.info(result.reason || '上下文未达到压缩阈值')
+    msg.info(result.reason || t('workchat.errors.contextNotReady'))
   } else {
-    msg.success('上下文已压缩')
+    msg.success(t('workchat.errors.contextCompressed'))
   }
 }
 
 // Message actions
 function handleRetry(msgId) {
   if (isStreaming.value) {
-    msg.warning('当前对话正在生成，请等待完成或先停止任务')
+    msg.warning(t('workchat.errors.conversationBusy'))
     return
   }
 agentRuntime.retryMessage(currentConvId.value, msgId, undefined, settingsStore.chatThinkingIntensity || 'auto')
 }
 
 function handleCopy() {
-  msg.success('已复制到剪贴板')
+  msg.success(t('workchat.errors.messageCopied'))
 }
 
 function handleCopyError() {
-  msg.error('复制失败，请检查剪贴板权限')
+  msg.error(t('workchat.errors.copyFailed'))
 }
 
 async function handleDeleteMessage(msgId) {
@@ -906,21 +934,21 @@ async function handleClearMessages() {
   const convId = currentConvId.value
   if (!convId) return
   const mbox = useMessageBox()
-  const confirmed = await mbox.confirm({
-    title: '清空消息',
-    message: '确定清空当前对话的所有消息？此操作不可撤销。',
-    confirmText: '清空',
+  const confirmed = await mbox.confirm(() => ({
+    title: t('workchat.errors.clearMessages'),
+    message: t('workchat.errors.clearMessagesConfirm'),
+    confirmText: t('workchat.input.clear'),
     variant: 'danger',
-  })
+  }))
   if (confirmed) {
     await convStore.clearMessages(convId)
-    msg.success('消息已清空')
+    msg.success(t('workchat.errors.messagesCleared'))
   }
 }
 
 async function handleSaveEdit({ msgId, content, inputDocument, resolvedContent }) {
   if (isStreaming.value) {
-    msg.warning('当前对话正在生成，请等待完成或先停止任务')
+    msg.warning(t('workchat.errors.conversationBusy'))
     return
   }
   const convId = currentConvId.value
@@ -983,6 +1011,7 @@ watch(availableWikis, (items) => {
 onBeforeUnmount(() => {
   window.removeEventListener('mindspace:workchat-toggle-panel', handleShortcutPanelToggle)
   if (_liveTimer) { clearInterval(_liveTimer); _liveTimer = null }
+  if (pendingMeasureFrame) { cancelAnimationFrame(pendingMeasureFrame); pendingMeasureFrame = 0 }
   detachedTailResizeObserver?.disconnect()
   detachedTailResizeObserver = null
   observedDetachedTail = null
@@ -1038,23 +1067,23 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
 </script>
 
 <template>
-  <div class="flex flex-1 overflow-hidden h-full" :class="isDark ? 'border-d4' : 'border-bdrL'" style="border-top:1px solid">
+  <div class="workchat-page flex flex-1 overflow-hidden h-full" :class="[{ 'workchat-page--en': locale === 'en' }, isDark ? 'border-d4' : 'border-bdrL']" style="border-top:1px solid">
 
     <!-- ═══ Left Panel ═══ -->
     <template v-if="leftOpen">
-      <div class="flex flex-col shrink-0 overflow-hidden"
+      <div class="workchat-sidebar flex flex-col shrink-0 overflow-hidden"
         :class="isDark ? 'bg-d1' : 'bg-l1'"
         :style="{ width: leftW + 'px', borderRight: `1px solid ${isDark ? '#2e2e3a' : '#dddcd9'}` }">
 
         <!-- Tab header — three tabs with active brand underline -->
-        <div class="shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
+        <div class="workchat-sidebar-tabs shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
           <!-- Tabs row -->
           <div class="flex">
             <button @click="leftTab = 'conv'"
               class="flex-1 h-[36px] flex flex-col items-center justify-center gap-0.5 text-[14px] font-medium transition-colors"
               :class="tabClass('conv')">
               <span class="flex items-center gap-1.5">
-                <i class="ri-message-ai-3-line text-[14px]" />对话
+                <i class="ri-message-ai-3-line text-[14px]" />{{ $t('workchat.sidebar.tabs.conversations') }}
               </span>
               <div class="h-[2px] w-[70%] rounded-full transition-all" :class="leftTab === 'conv' ? 'bg-brand-400' : 'bg-transparent'" />
             </button>
@@ -1062,7 +1091,7 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
               class="flex-1 h-[36px] flex flex-col items-center justify-center gap-0.5 text-[14px] font-medium transition-colors"
               :class="tabClass('docs')">
               <span class="flex items-center gap-1.5">
-                <i class="ri-folder-2-line text-[14px]" />文档
+                <i class="ri-folder-2-line text-[14px]" />{{ $t('workchat.sidebar.tabs.documents') }}
               </span>
               <div class="h-[2px] w-[70%] rounded-full transition-all" :class="leftTab === 'docs' ? 'bg-brand-400' : 'bg-transparent'" />
             </button>
@@ -1070,7 +1099,7 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
               class="flex-1 h-[36px] flex flex-col items-center justify-center gap-0.5 text-[14px] font-medium transition-colors"
               :class="tabClass('kb')">
               <span class="flex items-center gap-1.5">
-                <i class="ri-database-2-line text-[14px]" />知识库
+                <i class="ri-database-2-line text-[14px]" />{{ $t('workchat.sidebar.tabs.knowledge') }}
               </span>
               <div class="h-[2px] w-[70%] rounded-full transition-all" :class="leftTab === 'kb' ? 'bg-brand-400' : 'bg-transparent'" />
             </button>
@@ -1094,7 +1123,7 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
             <div v-show="leftTab === 'docs'" class="flex-1 flex items-center justify-center gap-2 text-[12px]"
               :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
               <i class="ri-loader-4-line animate-spin text-[14px] text-brand-400" />
-              <span>正在加载文档...</span>
+              <span>{{ $t('workchat.sidebar.documents.loading') }}</span>
             </div>
           </template>
         </Suspense>
@@ -1113,7 +1142,7 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
             <div v-show="leftTab === 'kb'" class="flex-1 flex items-center justify-center gap-2 text-[12px]"
               :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
               <i class="ri-loader-4-line animate-spin text-[14px] text-brand-400" />
-              <span>正在加载知识库...</span>
+              <span>{{ $t('workchat.sidebar.knowledge.loading') }}</span>
             </div>
           </template>
         </Suspense>
@@ -1144,7 +1173,7 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
                     :class="isDark ? 'border-white/20 border-t-brand-400' : 'border-black/10 border-t-brand-500'" />
                   <i v-else class="ri-message-ai-3-line text-[13px] shrink-0"
                     :class="activeTabId === tab.id ? 'text-brand-400' : (isDark ? 'text-wt-aux' : 'text-lt-aux')" />
-                  <span class="truncate min-w-0 transition-opacity duration-150"
+                  <span class="tab-title truncate min-w-0 transition-opacity duration-150"
                     :class="isTabConversationSwitching(tab.id) ? 'opacity-70' : 'opacity-100'">
                     {{ convStore.titleTypewriterMap[tab.id] || tab.name }}
                   </span>
@@ -1184,7 +1213,13 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
                   :data-index="item.index"
                   :ref="measureVirtualMessageRow"
                   class="absolute left-0 right-0 will-change-transform"
-                  :style="{ transform: `translateY(${item.start}px)` }">
+                  :style="{
+                    transform: `translateY(${item.start}px)`,
+                    minHeight: messageRendererReady ? undefined : estimateMessageHeight(item.message) + 'px',
+                  }">
+                  <div v-if="!messageRendererReady" role="status"
+                    class="px-4 py-3 text-[13px]"
+                    :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.common.loading') }}</div>
                   <ChatMessage
                     :msg="item.message" :is-dark="isDark"
                     :chat-busy="isStreaming"
@@ -1199,6 +1234,7 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
                     :pending-auth-requests="pendingAuthRequestsForMessage(item.message.id)"
                     :branching="branchingMessageId === item.message.id"
                     :exporting="exportingMessageId === item.message.id"
+                    @ready="handleMessageRendererReady"
                     @preview-file="handlePreviewFile"
                     @media-detail="openWorkchatMediaDetail"
                     @retry="handleRetry(item.message.id)"
@@ -1220,7 +1256,12 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
                 :ref="observeDetachedTail"
                 class="relative w-full"
                 :class="virtualizedMessages.length ? 'mt-5' : ''"
-                :style="{ minHeight: detachedTailMinHeight ? detachedTailMinHeight + 'px' : undefined }">
+                :style="{ minHeight: (messageRendererReady
+                  ? detachedTailMinHeight
+                  : Math.max(detachedTailMinHeight, estimateMessageHeight(detachedTailMessage))) + 'px' }">
+                <div v-if="!messageRendererReady" role="status"
+                  class="px-4 py-3 text-[13px]"
+                  :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.common.loading') }}</div>
                 <ChatMessage
                   :msg="detachedTailMessage" :is-dark="isDark"
                   :chat-busy="isStreaming"
@@ -1235,6 +1276,7 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
                   :pending-auth-requests="pendingAuthRequestsForMessage(detachedTailMessage.id)"
                   :branching="branchingMessageId === detachedTailMessage.id"
                   :exporting="exportingMessageId === detachedTailMessage.id"
+                  @ready="handleMessageRendererReady"
                   @preview-file="handlePreviewFile"
                   @media-detail="openWorkchatMediaDetail"
                   @retry="handleRetry(detachedTailMessage.id)"
@@ -1251,7 +1293,27 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
                   @auth-deny="handleAuthDeny" />
               </div>
               <!-- Empty states -->
-              <EmptyStateHero v-if="!currentMessages.length"
+              <div v-if="!currentMessages.length && currentMessagesLoading"
+                class="min-h-[40vh] flex flex-col items-center justify-center gap-2 text-[13px]"
+                :class="isDark ? 'text-wt-sub' : 'text-lt-aux'"
+                role="status"
+                aria-live="polite">
+                <i class="ri-loader-4-line animate-spin text-[18px] text-brand-400" />
+                <span>{{ $t('workchat.errors.loadMessages') }}</span>
+              </div>
+              <div v-else-if="!currentMessages.length && currentMessagesLoadFailed"
+                class="min-h-[40vh] flex flex-col items-center justify-center gap-3 text-[13px]"
+                :class="isDark ? 'text-wt-sub' : 'text-lt-aux'"
+                role="alert">
+                <span>{{ $t('workchat.errors.conversationLoadFailed') }}</span>
+                <button type="button"
+                  class="h-8 px-3 rounded-lg border transition-colors"
+                  :class="isDark ? 'border-white/10 hover:bg-white/5 text-wt-main' : 'border-black/10 hover:bg-black/5 text-lt-main'"
+                  @click="retryCurrentMessagesLoad">
+                  {{ $t('workchat.common.retry') }}
+                </button>
+              </div>
+              <EmptyStateHero v-else-if="!currentMessages.length"
                 :has-conversation="!!currentConvId"
                 :is-dark="isDark"
                 :agents="allAgents"
@@ -1301,7 +1363,7 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
                     : 'bg-l1/90 border-black/10 text-lt-sub'">
                   <span class="conversation-switch-spinner"
                     :class="isDark ? 'border-white/20 border-t-brand-400' : 'border-black/10 border-t-brand-500'" />
-                  <span>对话加载中...</span>
+                  <span>{{ $t('workchat.errors.conversationLoading') }}</span>
                 </div>
               </div>
             </Transition>
@@ -1314,11 +1376,12 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
               ? 'bg-d2 border border-d4 text-wt-sub hover:bg-d3 hover:text-wt-main'
               : 'bg-l2 border border-bdrF text-lt-sub hover:bg-l3 hover:text-lt-main'">
             <i class="ri-arrow-down-line text-[14px]" />
-            <span>回到底部</span>
+            <span>{{ $t('workchat.errors.backToBottom') }}</span>
           </button>
 
           <!-- Input area -->
           <ChatInput
+            :conversation-key="currentConvId || ''"
             :is-dark="isDark" :is-streaming="isStreaming" :is-compressing="isCompressing"
             :selected-agent="selectedAgent" :ctx-items="currentCtxItems"
             :context-length="contextLength" :all-agents="allAgents"
@@ -1483,6 +1546,16 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
       @reanalyze="reanalyzeWorkchatMedia" />
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 1120px) {
+  :global(.workchat-page--en .workchat-sidebar-tabs button) { font-size: 12px; }
+  :global(.workchat-page--en .workchat-sidebar) { min-width: 232px; }
+}
+:global(.workchat-page--en .tab-item) { width: 172px; }
+:global(.workchat-page--en .workchat-sidebar-tabs button span) { line-height: 1.2; }
+:global(.workchat-page--en .tab-item .tab-title) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+</style>
 
 <style scoped>
 .chat-workspace {

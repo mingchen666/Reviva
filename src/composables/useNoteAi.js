@@ -8,20 +8,21 @@
  *
  * NOT used for multi-turn conversations — that goes through ChatEngine.
  */
+import { t } from '@/i18n'
 import { useSettingsStore } from '@/stores/settings'
 import { parseModelRef } from '@/utils/modelRef'
 
 export const NOTE_AI_COMMANDS = {
-  continue: { icon: 'ri-edit-2-line', label: '续写', desc: '结合上下文自然续写当前内容', color: 'brand' },
-  polish: { icon: 'ri-magic-line', label: '润色', desc: '让内容更流畅自然，保留原意', color: 'agent' },
-  expand: { icon: 'ri-expand-horizontal-line', label: '扩写', desc: '补充细节，让内容更完整', color: 'emerald' },
-  shorten: { icon: 'ri-contract-horizontal-line', label: '缩写', desc: '压缩篇幅，保留核心意思', color: 'amber' },
-  translate: { icon: 'ri-translate-2', label: '译为英文', desc: '只输出英文译文', color: 'blue' },
-  'translate-zh': { icon: 'ri-translate', label: '译为中文', desc: '只输出中文译文', color: 'blue' },
-  summarize: { icon: 'ri-list-check-2', label: '总结要点', desc: '提炼整篇内容的核心要点', color: 'emerald' },
-  outline: { icon: 'ri-mind-map', label: '生成大纲', desc: '根据全文整理结构化大纲', color: 'agent' },
-  explain: { icon: 'ri-question-answer-line', label: '解释', desc: '通俗说明一段内容的含义', color: 'rose' },
-  formula: { icon: 'ri-function-line', label: '生成公式', desc: '根据描述生成对应公式', color: 'amber' },
+  continue: { icon: 'ri-edit-2-line', get label() { return t('knowledge.notes.ai-commands.continue-writing') }, get desc() { return t('knowledge.notes.ai-commands.continue-the-text-naturally-using-its-context') }, color: 'brand' },
+  polish: { icon: 'ri-magic-line', get label() { return t('knowledge.notes.ai-commands.polish') }, get desc() { return t('knowledge.notes.ai-commands.improve-fluency-while-preserving-the-meaning') }, color: 'agent' },
+  expand: { icon: 'ri-expand-horizontal-line', get label() { return t('knowledge.notes.ai-commands.expand') }, get desc() { return t('knowledge.notes.ai-commands.add-details-to-develop-the-content') }, color: 'emerald' },
+  shorten: { icon: 'ri-contract-horizontal-line', get label() { return t('knowledge.notes.ai-commands.shorten') }, get desc() { return t('knowledge.notes.ai-commands.shorten-the-text-while-keeping-the-main-ideas') }, color: 'amber' },
+  translate: { icon: 'ri-translate-2', get label() { return t('knowledge.notes.ai-commands.translate-to-english') }, get desc() { return t('knowledge.notes.ai-commands.return-only-the-english-translation') }, color: 'blue' },
+  'translate-zh': { icon: 'ri-translate', get label() { return t('knowledge.notes.ai-commands.translate-to-chinese') }, get desc() { return t('knowledge.notes.ai-commands.return-only-the-chinese-translation') }, color: 'blue' },
+  summarize: { icon: 'ri-list-check-2', get label() { return t('knowledge.notes.ai-commands.summarize') }, get desc() { return t('knowledge.notes.ai-commands.extract-the-main-points-of-the-whole-note') }, color: 'emerald' },
+  outline: { icon: 'ri-mind-map', get label() { return t('knowledge.notes.ai-commands.create-outline') }, get desc() { return t('knowledge.notes.ai-commands.build-a-structured-outline-from-the-full-text') }, color: 'agent' },
+  explain: { icon: 'ri-question-answer-line', get label() { return t('knowledge.notes.ai-commands.explain') }, get desc() { return t('knowledge.notes.ai-commands.explain-the-passage-in-plain-language') }, color: 'rose' },
+  formula: { icon: 'ri-function-line', get label() { return t('knowledge.notes.ai-commands.create-formula') }, get desc() { return t('knowledge.notes.ai-commands.generate-a-formula-from-a-description') }, color: 'amber' },
 }
 
 const NOTE_AI_DATA_CONTRACT = `硬性约束：
@@ -91,11 +92,11 @@ function pickProviderAndModel(settingsStore, opts = {}) {
   }
 
   const provider = providers.find(p => p.id === providerId)
-  if (!provider) throw new Error('未找到可用的模型服务商')
-  if (!providerConfigured(provider)) throw new Error('服务商未完成模型配置')
-  if (!model) throw new Error('未指定模型')
+  if (!provider) throw new Error(t('knowledge.notes.ai-commands.no-available-model-provider-found'))
+  if (!providerConfigured(provider)) throw new Error(t('knowledge.notes.ai-commands.the-provider-s-model-configuration-is-incomplete'))
+  if (!model) throw new Error(t('knowledge.notes.ai-commands.no-model-specified'))
   if (!provider.models?.some(m => m.id === model && m.enabled && m.tier !== 'embedding')) {
-    throw new Error('所选模型不可用，请重新选择')
+    throw new Error(t('knowledge.notes.ai-commands.the-selected-model-is-unavailable-select-another-model'))
   }
 
   return { provider, model }
@@ -141,7 +142,7 @@ export async function runNoteAiTask(opts) {
   const settingsStore = useSettingsStore()
   const { provider, model } = pickProviderAndModel(settingsStore, opts)
   const api = window.electronAPI?.noteAi
-  if (!api?.run) throw new Error('Note AI IPC 不可用')
+  if (!api?.run) throw new Error(t('knowledge.notes.ai-commands.note-ai-service-is-unavailable'))
 
   const requestId = 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2)
   const request = {
@@ -194,7 +195,7 @@ export async function runNoteAiTask(opts) {
       if (settled) return
       settled = true
       cleanup()
-      reject(new Error(d.error || 'AI 请求失败'))
+      reject(new Error(d.error || t('knowledge.notes.ai-commands.ai-request-failed')))
     }
     const onCancelled = (d) => {
       if (d?.requestId && d.requestId !== requestId) return
@@ -221,7 +222,7 @@ export async function runNoteAiTask(opts) {
         if (result?.cancelled) {
           resolve(full)
         } else {
-          reject(new Error(result?.error || 'AI 请求失败'))
+          reject(new Error(result?.error || t('knowledge.notes.ai-commands.ai-request-failed')))
         }
         return
       }

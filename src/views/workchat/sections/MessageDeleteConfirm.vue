@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   isDark: Boolean,
@@ -7,6 +8,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['confirm', 'cancel'])
+const { t } = useI18n()
 
 const remainingMs = ref(props.durationMs)
 let dismissTimer = null
@@ -68,10 +70,10 @@ function confirm() {
       />
       <div class="flex items-center gap-1.5 min-w-0 shrink-0">
         <i class="ri-alert-line text-[13px]" :class="isDark ? 'text-red-400' : 'text-red-500'" />
-        <span class="text-[12px] font-medium" :class="isDark ? 'text-red-400' : 'text-red-600'">确认删除？</span>
+        <span class="text-[12px] font-medium" :class="isDark ? 'text-red-400' : 'text-red-600'">{{ $t('workchat.messages.deleteConfirm') }}</span>
       </div>
       <span class="text-[10px] tabular-nums shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-        {{ remainingSeconds }}s 后自动取消
+        {{ $t('workchat.messages.deleteCountdown', { seconds: remainingSeconds }) }}
       </span>
       <div class="ml-auto flex items-center gap-1.5 shrink-0">
         <button
@@ -79,14 +81,14 @@ function confirm() {
           class="h-6 px-3 rounded-md text-[11px] font-medium flex items-center gap-1 transition-colors"
           :class="isDark ? 'bg-red-400/15 text-red-400 hover:bg-red-400/25' : 'bg-red-100 text-red-500 hover:bg-red-200'"
         >
-          <i class="ri-check-line text-[10px]" /> 删除
+          <i class="ri-check-line text-[10px]" /> {{ $t('workchat.common.delete') }}
         </button>
         <button
           @click="cancel"
           class="h-6 px-3 rounded-md text-[11px] font-medium transition-colors"
           :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
         >
-          取消
+          {{ $t('workchat.common.cancel') }}
         </button>
       </div>
     </div>

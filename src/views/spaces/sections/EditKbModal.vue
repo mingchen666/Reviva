@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, reactive, watch } from 'vue'
 import IconPicker from '@/components/IconPicker.vue'
 
@@ -22,9 +23,9 @@ const form = reactive({
 })
 
 const isRenameMode = computed(() => props.mode === 'rename')
-const modalTitle = computed(() => (isRenameMode.value ? '重命名知识库' : '编辑知识库'))
-const modalDesc = computed(() => (isRenameMode.value ? '修改侧边栏和详情页显示的知识库名称' : '调整名称、描述和显示样式'))
-const submitText = computed(() => (isRenameMode.value ? '重命名' : '保存'))
+const modalTitle = computed(() => (isRenameMode.value ? t('knowledge.spaces.sections.edit-kb-modal.rename-knowledge-base') : t('knowledge.spaces.sections.edit-kb-modal.edit-knowledge-base')))
+const modalDesc = computed(() => (isRenameMode.value ? t('knowledge.spaces.sections.edit-kb-modal.change-the-knowledge-base-name-shown-in-the-sidebar-an') : t('knowledge.spaces.sections.edit-kb-modal.change-the-name-description-and-appearance')))
+const submitText = computed(() => (isRenameMode.value ? t('knowledge.spaces.sections.edit-kb-modal.rename') : t('knowledge.spaces.sections.edit-kb-modal.save')))
 
 function hydrate() {
   form.title = props.kb?.name || props.kb?.title || ''
@@ -78,32 +79,32 @@ watch(() => props.kb?.id, () => {
 
         <div class="p-5 space-y-4">
           <label class="block">
-            <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-slate-700'">名称</span>
+            <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-slate-700'">{{ $t('knowledge.spaces.sections.edit-kb-modal.name') }}</span>
             <input
               v-model="form.title"
               class="mt-1.5 w-full h-9 rounded-md px-3 text-[12px] outline-none transition-colors"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-main placeholder-wt-dim focus:border-brand-400/45' : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 focus:bg-white focus:border-blue-500'"
-              placeholder="知识库名称"
+              :placeholder="$t('knowledge.spaces.sections.edit-kb-modal.knowledge-base-name')"
               @keydown.enter.prevent="submit" />
           </label>
 
           <label v-if="!isRenameMode" class="block">
-            <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-slate-700'">描述</span>
+            <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-slate-700'">{{ $t('knowledge.spaces.sections.edit-kb-modal.description') }}</span>
             <textarea
               v-model="form.description"
               rows="3"
               class="mt-1.5 w-full rounded-md px-3 py-2 text-[12px] outline-none resize-none transition-colors"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-main placeholder-wt-dim focus:border-brand-400/45' : 'bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 focus:bg-white focus:border-blue-500'"
-              placeholder="补充这组资料的用途" />
+              :placeholder="$t('knowledge.spaces.sections.edit-kb-modal.describe-what-these-materials-are-for')" />
           </label>
 
           <div v-if="!isRenameMode">
-            <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-slate-700'">图标</span>
+            <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-slate-700'">{{ $t('knowledge.spaces.sections.edit-kb-modal.icon') }}</span>
             <IconPicker v-model="form.icon" class="mt-2" :is-dark="isDark" />
           </div>
 
           <div v-if="!isRenameMode">
-            <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-slate-700'">颜色</span>
+            <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-slate-700'">{{ $t('knowledge.spaces.sections.edit-kb-modal.color') }}</span>
             <div class="mt-2 flex items-center gap-2">
               <button
                 v-for="color in colorOptions"
@@ -121,7 +122,7 @@ watch(() => props.kb?.id, () => {
             class="h-8 px-3 rounded-md text-[12px] font-medium"
             :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'"
             @click="emit('close')">
-            取消
+            {{ $t('knowledge.spaces.sections.edit-kb-modal.cancel') }}
           </button>
           <button
             class="h-8 px-3 rounded-md text-[12px] font-medium flex items-center gap-1.5 disabled:opacity-60"

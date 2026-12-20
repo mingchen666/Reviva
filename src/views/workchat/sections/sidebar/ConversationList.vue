@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MoveToGroupModal from './MoveToGroupModal.vue'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { useMessage } from '@/components/MsMessage/useMessage'
@@ -16,6 +17,7 @@ const props = defineProps({
 const emit = defineEmits(['select', 'create', 'rename', 'export', 'delete', 'group-create', 'group-rename', 'group-delete', 'add-conv-to-group', 'move-conv'])
 
 const convStore = useConversationsStore()
+const { t, locale } = useI18n()
 const msg = useMessage()
 const mbox = useMessageBox()
 const scrollRef = ref(null)
@@ -106,15 +108,15 @@ function onClickOutside(event) {
 
 async function handleCreateGroup() {
   const name = await mbox.prompt({
-    title: '新建分组',
-    message: '输入分组名称',
-    placeholder: '分组名称',
-    confirmText: '创建',
-    cancelText: '取消',
+    title: t('workchat.sidebar.conversation.newGroup'),
+    message: t('workchat.sidebar.conversation.enterGroupName'),
+    placeholder: t('workchat.sidebar.conversation.groupName'),
+    confirmText: t('workchat.common.create'),
+    cancelText: t('workchat.common.cancel'),
   })
   if (name?.trim()) {
     emit('group-create', { name: name.trim() })
-    msg.success('分组已创建')
+    msg.success(t('workchat.sidebar.conversation.created'))
   }
 }
 
@@ -124,12 +126,12 @@ async function handleRename() {
   closeDropdown()
   const isGroup = target.type === 'group'
   const newName = await mbox.prompt({
-    title: isGroup ? '重命名分组' : '重命名对话',
-    message: `当前名称：${target.name}`,
+    title: t(isGroup ? 'workchat.sidebar.conversation.renameGroup' : 'workchat.sidebar.conversation.renameConversation'),
+    message: t('workchat.sidebar.conversation.currentName', { name: target.name }),
     value: target.name,
-    placeholder: '输入新名称',
-    confirmText: '确认',
-    cancelText: '取消',
+    placeholder: t('workchat.sidebar.conversation.enterNewName'),
+    confirmText: t('workchat.common.confirm'),
+    cancelText: t('workchat.common.cancel'),
   })
   if (!newName?.trim()) return
   if (isGroup) emit('group-rename', { id: target.id, name: newName.trim() })
@@ -142,18 +144,18 @@ async function handleDelete() {
   closeDropdown()
   const isGroup = target.type === 'group'
   if (isGroup && target.id === 'default') {
-    msg.warning('默认分组不可删除')
+    msg.warning(t('workchat.sidebar.conversation.defaultCannotDelete'))
     return
   }
   const confirmed = await mbox.confirm({
-    title: isGroup ? '确认删除分组' : '确认删除对话',
-    subtitle: '此操作不可撤销',
+    title: t(isGroup ? 'workchat.sidebar.conversation.confirmDeleteGroup' : 'workchat.sidebar.conversation.confirmDeleteConversation'),
+    subtitle: t('workchat.sidebar.conversation.deleteWarning'),
     message: isGroup
-      ? '删除该分组后，分组内的对话将移至默认分组。'
-      : `删除「${target.name}」？其所有消息将被永久移除。`,
+      ? t('workchat.sidebar.conversation.deleteGroupMessage')
+      : t('workchat.sidebar.conversation.deleteConversationMessage', { name: target.name }),
     variant: 'danger',
-    confirmText: '确认删除',
-    cancelText: '取消',
+    confirmText: t('workchat.sidebar.conversation.confirmDelete'),
+    cancelText: t('workchat.common.cancel'),
   })
   if (!confirmed) return
   if (isGroup) emit('group-delete', target.id)
@@ -192,19 +194,19 @@ function confirmMoveConv(groupId) {
 function branchSourceLabel(conversation) {
   if (!conversation?.parentConversationId) return ''
   const source = conversationById.value.get(conversation.parentConversationId)
-  return source ? `来自「${source.title}」的分支` : '来源对话已删除'
+  return source ? t('workchat.sidebar.conversation.branchFrom', { name: source.title }) : t('workchat.sidebar.conversation.sourceDeleted')
 }
 
 onBeforeUnmount(closeDropdown)
 </script>
 
 <template>
-  <div class="flex flex-col flex-1 min-h-0">
+  <div class="conversation-list flex flex-col flex-1 min-h-0" :class="{ 'conversation-list--en': locale === 'en' }">
     <div class="px-3 py-2 shrink-0">
       <button @click="emit('create')"
         class="w-full h-8 rounded-lg text-[14px] font-medium flex items-center justify-center gap-1.5 transition-colors"
         :class="isDark ? 'bg-brand-400/10 text-brand-400 hover:bg-brand-400/18 border border-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100 border border-brand-100'">
-        <i class="ri-chat-new-line text-[14px]" /> 新建对话
+        <i class="ri-chat-new-line text-[14px]" /> {{ $t('workchat.sidebar.conversation.new') }}
       </button>
     </div>
 
@@ -253,46 +255,46 @@ onBeforeUnmount(closeDropdown)
       <button @click="handleCreateGroup"
         class="w-full my-brand py-1.5 px-2 rounded-md text-[14px] font-medium flex items-center gap-1.5 transition-colors"
         :class="isDark ? 'text-wt-dim hover:text-brand-400 hover:bg-white/4' : 'text-lt-aux hover:text-brand-400 hover:bg-l4'">
-        <i class="ri-add-line text-[16px]" /> 新建分组
+        <i class="ri-add-line text-[16px]" /> {{ $t('workchat.sidebar.conversation.newGroup') }}
       </button>
     </div>
   </div>
 
   <Teleport to="body">
     <div v-if="dropdown" id="sidebar-dropdown-menu"
-      class="fixed z-[60] rounded-lg py-1 min-w-[130px]"
-      :style="{ left: dropdown.x + 'px', top: dropdown.y + 'px' }"
+      class="fixed z-[60] rounded-lg py-1"
+      :style="{ left: dropdown.x + 'px', top: dropdown.y + 'px', minWidth: locale === 'en' ? '156px' : '130px' }"
       :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l2 border border-bdrF'">
       <button v-if="dropdown.type === 'group'" @click="handleAddConversation"
         class="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors"
         :class="isDark ? 'text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:bg-l4'">
         <i class="ri-chat-new-line text-[13px]" />
-        <span>新建对话</span>
+        <span>{{ $t('workchat.sidebar.conversation.new') }}</span>
       </button>
       <button @click="handleRename"
         class="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors"
         :class="isDark ? 'text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:bg-l4'">
         <i class="ri-edit-line text-[13px]" />
-        <span>重命名</span>
+        <span>{{ $t('workchat.common.rename') }}</span>
       </button>
       <button v-if="dropdown.type === 'conv'" @click="handleExport"
         class="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors"
         :class="isDark ? 'text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:bg-l4'">
         <i class="ri-markdown-line text-[13px]" />
-        <span>导出 Markdown</span>
+        <span>{{ $t('workchat.sidebar.conversation.exportMarkdown') }}</span>
       </button>
       <button v-if="dropdown.type === 'conv'" @click.stop="openMovePanel"
         class="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors"
         :class="isDark ? 'text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:bg-l4'">
         <i class="ri-folder-transfer-line text-[13px]" />
-        <span>移动到分组</span>
+        <span>{{ $t('workchat.sidebar.conversation.moveToGroup') }}</span>
       </button>
       <div v-if="dropdown.type === 'conv'" class="h-px my-1" :class="isDark ? 'bg-d4' : 'bg-bdrL'" />
       <button v-if="!(dropdown.type === 'group' && dropdown.id === 'default')" @click="handleDelete"
         class="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors"
         :class="isDark ? 'text-red-400 hover:bg-red-400/8' : 'text-red-500 hover:bg-red-50'">
         <i class="ri-delete-bin-line text-[13px]" />
-        <span>{{ dropdown.type === 'group' ? '删除分组' : '删除对话' }}</span>
+        <span>{{ $t(dropdown.type === 'group' ? 'workchat.sidebar.conversation.deleteGroup' : 'workchat.sidebar.conversation.deleteConversation') }}</span>
       </button>
     </div>
   </Teleport>
@@ -309,6 +311,8 @@ onBeforeUnmount(closeDropdown)
 .my-brand:hover {
   color: var(--brand);
 }
+.conversation-list--en .my-brand { font-size: 12px; line-height: 1.35; white-space: normal; }
+.conversation-list--en .group { min-width: 0; }
 // .my-brand{
 //   background: rgba(var(--brand-rgb),.12);
 //   }

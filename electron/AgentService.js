@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createDeepAgent, GENERAL_PURPOSE_SUBAGENT } from 'deepagents'
+import { runTutorStream } from './learning-space/tutor/tutorStream.js'
 import { AgentScopedBackend } from './agents/runtime/AgentScopedBackend.js'
 import {
   HIDDEN_COMMAND_COMPATIBILITY_TOOL_NAMES,
@@ -63,7 +64,7 @@ import { getMcpSourceAdapter } from './knowledge-source/adapters/McpSourceAdapte
 import { isDestructiveCommand } from './security/SafeCommandRunner.js'
 import { setKnowledgeSourceRegistry } from './agents/langchainTools.js'
 import { KnowledgeSourceRegistry } from './knowledge-source/KnowledgeSourceRegistry.js'
-import { buildProjectSystemPrompt } from './agents/prompts/projectSystemPrompt.js'
+import { composeAgentSystemPrompt } from './agents/prompts/projectSystemPrompt.js'
 import { TokenRecorder } from './agents/TokenRecorder.js'
 import { ErrorClassifier } from './agents/ErrorClassifier.js'
 import { RunStateManager } from './agents/RunStateManager.js'
@@ -72,6 +73,7 @@ import { VisionAnalyzeService } from './tools/VisionAnalyzeService.js'
 import { resolveEffectiveBuiltinAgentConfig } from './agents/builtin/EffectiveBuiltinAgentConfig.js'
 import { buildLearningProfileRequestContext, createLearningProfileToolset } from './learning-memory/learning-profile-tools.js'
 import { buildLearningProfileSystemPrompt } from './learning-memory/learning-profile-prompts.js'
+import { parseModelRef } from '../src/utils/modelRef.js'
 
 // Extracted module imports (refactored from AgentService for maintainability)
 import { createModel } from './agents/runtime/modelFactory.js'
@@ -601,13 +603,14 @@ export class AgentService {
     })
   }
 
-  async _loadMcpToolsForRun(toolIds = []) {
+  async _loadMcpToolsForRun(toolIds = [], options = {}) {
     const requested = (toolIds || []).filter(id => typeof id === 'string' && id.startsWith('mcp:'))
     if (!this._mcpService || !requested.length) return { tools: [], clients: [] }
 
     if (typeof this._mcpService.getLazyToolsForRun === 'function') {
-      return await this._mcpService.getLazyToolsForRun(requested)
+      return await this._mcpService.getLazyToolsForRun(requested, options)
     }
+    if (options.lazyOnly) return { tools: [], clients: [] }
 
     const mcpResult = await this._mcpService.getActiveTools()
     const clients = mcpResult.clients || []
@@ -727,8 +730,7 @@ export class AgentService {
       onProgress(28, '加载技能和工具...')
       const skillData = this._buildSkillsPaths(moduleConfig.skills || [])
       const memoryDirName = agentDirName
-      let systemPrompt = moduleConfig.prompt || ''
-      systemPrompt += '\n\n' + this._buildProjectSystemPrompt(workRoot, preparedCtxPaths, agentDirName, skillData.info, request.answerStyle, memoryDirName, request.cloudContext, visionOptions)
+      let systemPrompt = this._buildAgentSystemPrompt(moduleConfig.prompt || '', workRoot, preparedCtxPaths, agentDirName, skillData.info, request.answerStyle, memoryDirName, request.cloudContext, visionOptions)
 
       const agentDir = path.join(workRoot, 'agents', agentDirName)
       fs.mkdirSync(agentDir, { recursive: true })
@@ -1076,6 +1078,7 @@ async handleStartRun(request) {
           topP: request.topP,
           thinkingMode: request.thinkingMode,
           thinkingIntensity: request.thinkingIntensity,
+          streaming: true,
           apiFormat: request.apiFormat,
         },
       )
@@ -1091,8 +1094,7 @@ async handleStartRun(request) {
 
       // Renderer sends agent.prompt as systemPrompt; main process injects project rules + context paths + skills
       const memoryDirName = agentDirName
-      let systemPrompt = request.systemPrompt || ''
-      systemPrompt += '\n\n' + this._buildProjectSystemPrompt(workRoot, preparedCtxPaths, agentDirName, skillData.info, request.answerStyle, memoryDirName, request.cloudContext, visionOptions)
+      let systemPrompt = this._buildAgentSystemPrompt(request.systemPrompt || '', workRoot, preparedCtxPaths, agentDirName, skillData.info, request.answerStyle, memoryDirName, request.cloudContext, visionOptions)
       const runtimeSystemPrompt = systemPrompt
       const learningSnapshot = this._learningSnapshotForRequest(request)
 
@@ -1780,6 +1782,34 @@ async handleStartRun(request) {
     return this._runStateManager.get(runId)
   }
 
+  async analyzeLearningSpaceImage({ path: imagePath, question = '' } = {}) {
+    const parseSetting = value => {
+      if (typeof value !== 'string') return value || {}
+      try { return JSON.parse(value) } catch { return {} }
+    }
+    const providers = parseSetting(this._db?.getSetting?.('providers'))
+    const defaults = parseSetting(this._db?.getSetting?.('defaultModels'))
+    const reference = parseModelRef(defaults.vision || '')
+    const provider = (Array.isArray(providers) ? providers : []).find(item => item.id === reference.providerId && item.enabled !== false)
+    const model = provider?.models?.find(item => item.id === reference.modelId && item.enabled !== false && item.capabilities?.vision === true)
+    if (!provider || !model) return { success: false, code: 'VISION_UNAVAILABLE', message: '当前未配置具备图片理解能力的视觉模型。可以重新选择图片或在模型设置中配置视觉模型。' }
+    return this._visionAnalyzeService.analyze({ path: imagePath, question, maxImages: 1 }, {
+      agentEnglishName: '_shared',
+      vision: {
+        modelHasVision: true,
+        providerId: provider.id,
+        apiKey: provider.apiKey || '',
+        baseUrl: provider.baseUrl || '',
+        apiFormat: provider.apiFormat || provider.api_format || 'openai',
+        model: model.id,
+      },
+    })
+  }
+
+  async handleLearningSpaceChat(request, learningTools = []) {
+    return runTutorStream(this, request, learningTools)
+  }
+
   // ── Legacy ChatService ───────────────────────────────────────
 
   async handleChatStart(request) {
@@ -1813,8 +1843,7 @@ async handleStartRun(request) {
       )
       const agentDirName = this._agentRuntimeDirName(request.agentId, request.agentEnglishName)
       const memoryDirName = agentDirName
-      let systemPrompt = request.systemPrompt || ''
-      systemPrompt += '\n\n' + this._buildProjectSystemPrompt(workRoot, preparedCtxPaths, agentDirName, [], request.answerStyle, memoryDirName, request.cloudContext, visionOptions)
+      let systemPrompt = this._buildAgentSystemPrompt(request.systemPrompt || '', workRoot, preparedCtxPaths, agentDirName, [], request.answerStyle, memoryDirName, request.cloudContext, visionOptions)
       const learningSnapshot = this._learningSnapshotForRequest(request)
       const learningProfilePrompt = buildLearningProfileSystemPrompt({ snapshot: learningSnapshot })
       if (learningProfilePrompt) systemPrompt += `\n\n${learningProfilePrompt}`
@@ -2049,8 +2078,8 @@ async handleStartRun(request) {
    * Build project-specific system prompt additions
    * Injects output rules, behavioral guidelines, and user-provided context file paths
    */
-  _buildProjectSystemPrompt(workRoot, ctxPaths, agentDirName, skillInfo = [], answerStyle = 'default', agentMemoryDirName = null, cloudContext = {}, options = {}) {
-    return buildProjectSystemPrompt({
+  _buildAgentSystemPrompt(agentPrompt, workRoot, ctxPaths, agentDirName, skillInfo = [], answerStyle = 'default', agentMemoryDirName = null, cloudContext = {}, options = {}) {
+    return composeAgentSystemPrompt(agentPrompt, {
       workRoot,
       ctxPaths,
       cloudContext,

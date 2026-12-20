@@ -1,4 +1,6 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, ref, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
 import MsModal from '@/components/MsModal/MsModal.vue'
@@ -30,42 +32,40 @@ const usableCtxItems = computed(() => readableGenerationContexts(props.ctxItems)
 const hasWikiSource = computed(() => (props.wikiItems || []).some(item => item?.id || item?.wikiId))
 const canSubmit = computed(() => topic.value.trim().length > 0 || usableCtxItems.value.length > 0 || hasWikiSource.value)
 const hint = computed(() => {
-  if (!canSubmit.value) return '请输入主题，或勾选具体文件、知识库或 Wiki'
+  if (!canSubmit.value) return t('workchat.extras.generation.noTopicChecked')
   return ''
 })
 
-const focusOptions = [
-  { value: 'auto', label: '智能匹配', icon: 'ri-magic-line', desc: '按资料自动选择' },
-  { value: 'infographic', label: '信息图', icon: 'ri-dashboard-2-line', desc: '模块面板与具象隐喻', types: ['infographic', 'key_number'] },
-  { value: 'knowledge_card', label: '知识卡片', icon: 'ri-sticky-note-line', desc: '术语、要点、学习笔记' },
-  { value: 'bar', label: '柱状图', icon: 'ri-bar-chart-2-line', desc: '分类对比、排名、构成', types: ['bar', 'stacked_bar'] },
-  { value: 'line', label: '折线图', icon: 'ri-line-chart-line', desc: '趋势、阶段变化', types: ['line', 'area'] },
-  { value: 'pie', label: '饼/环图', icon: 'ri-pie-chart-2-line', desc: '占比与构成', types: ['pie', 'donut'] },
-  { value: 'gauge', label: '仪表盘', icon: 'ri-speed-up-line', desc: '进度、风险、成熟度' },
-  { value: 'funnel', label: '漏斗图', icon: 'ri-filter-3-line', desc: '筛选、转化、流失' },
-  { value: 'scatter', label: '散点图', icon: 'ri-bubble-chart-line', desc: '关系、分布、聚类', types: ['scatter', 'bubble'] },
-  { value: 'radar', label: '雷达图', icon: 'ri-radar-line', desc: '能力模型、维度画像' },
-  { value: 'heatmap', label: '热力图', icon: 'ri-grid-line', desc: '强弱、密度、分布' },
-  { value: 'flow', label: '流程图', icon: 'ri-flow-chart', desc: '步骤、路径、决策' },
-  { value: 'comparison', label: '对比图', icon: 'ri-scales-3-line', desc: '方案差异与优劣' },
-  { value: 'timeline', label: '时间线', icon: 'ri-timeline-view', desc: '阶段、演进、里程碑' },
-  { value: 'structure', label: '结构图', icon: 'ri-node-tree', desc: '模块、层级、关系' },
-  { value: 'matrix', label: '矩阵图', icon: 'ri-grid-line', desc: '象限、优先级、评估' },
-]
+const focusOptions = computed(() => {
+  const keyByValue = { infographic: 'infographic', knowledge_card: 'knowledge', bar: 'bar', line: 'line', pie: 'pie', gauge: 'dashboard', funnel: 'funnel', scatter: 'scatter', radar: 'radar', heatmap: 'heatmap', flow: 'flowchart', comparison: 'comparison', timeline: 'timeline', structure: 'structure', matrix: 'matrix' }
+  const labels = { auto: t('workchat.extras.generation.chart.autoType'), infographic: t('workchat.extras.generation.chart.types.infographic'), knowledge_card: t('workchat.artifacts.types.studycard'), bar: t('workchat.extras.generation.chart.types.bar'), line: t('workchat.extras.generation.chart.types.line'), pie: t('workchat.extras.generation.chart.types.pie'), gauge: t('workchat.extras.generation.chart.types.dashboard'), funnel: t('workchat.extras.generation.chart.types.funnel'), scatter: t('workchat.extras.generation.chart.types.scatter'), radar: t('workchat.extras.generation.chart.types.radar'), heatmap: t('workchat.extras.generation.chart.types.heatmap'), flow: t('workchat.extras.generation.chart.types.flowchart'), comparison: t('workchat.extras.generation.chart.types.comparison'), timeline: t('workchat.extras.generation.chart.types.timeline'), structure: t('workchat.extras.generation.chart.types.structure'), matrix: t('workchat.extras.generation.chart.types.matrix') }
+  const iconByValue = { auto: 'ri-magic-line', infographic: 'ri-dashboard-2-line', knowledge_card: 'ri-sticky-note-line', bar: 'ri-bar-chart-2-line', line: 'ri-line-chart-line', pie: 'ri-pie-chart-2-line', gauge: 'ri-speed-up-line', funnel: 'ri-filter-3-line', scatter: 'ri-bubble-chart-line', radar: 'ri-radar-line', heatmap: 'ri-grid-line', flow: 'ri-flow-chart', comparison: 'ri-scales-3-line', timeline: 'ri-timeline-view', structure: 'ri-node-tree', matrix: 'ri-grid-line' }
+  const typeByValue = { infographic: ['infographic', 'key_number'], bar: ['bar', 'stacked_bar'], line: ['line', 'area'], pie: ['pie', 'donut'], scatter: ['scatter', 'bubble'] }
+  const values = ['auto', ...Object.keys(keyByValue)]
+  return values.map(value => ({
+    value,
+    label: labels[value],
+    dataLabel: ({ auto: '按资料自动选择', infographic: '信息图', knowledge_card: '知识卡片', bar: '柱状图', line: '折线图', pie: '饼/环图', gauge: '仪表盘', funnel: '漏斗图', scatter: '散点图', radar: '雷达图', heatmap: '热力图', flow: '流程图', comparison: '对比图', timeline: '时间线', structure: '结构图', matrix: '矩阵图' })[value],
+    desc: value === 'auto' ? '' : t('workchat.extras.generation.chart.typeDescriptions.' + keyByValue[value]),
+    icon: iconByValue[value],
+    ...(typeByValue[value] ? { types: typeByValue[value] } : {}),
+  }))
+})
 
-const styleOptions = [
-  { value: 'auto', label: '默认', icon: 'ri-magic-line', desc: '优先扁平信息图' },
-  { value: 'flat_vector', label: '扁平描边', icon: 'ri-pencil-ruler-2-line', desc: '纯色、黑描边、模块面板' },
-  { value: 'clean', label: '商务简洁', icon: 'ri-layout-3-line', desc: '白底、清晰、适合报告' },
-  { value: 'infographic', label: '信息图', icon: 'ri-dashboard-2-line', desc: '图标、数字、知识卡片' },
-  { value: 'dashboard', label: '数据看板', icon: 'ri-bar-chart-grouped-line', desc: '指标卡、趋势和对比' },
-  { value: 'academic', label: '学术', icon: 'ri-graduation-cap-line', desc: '克制、严谨、引用感' },
-  { value: 'blueprint', label: '蓝图科技', icon: 'ri-compasses-2-line', desc: '线框、网格、技术说明' },
-  { value: 'warm', label: '柔和暖色', icon: 'ri-sun-line', desc: '低饱和、亲和、阅读友好' },
-  { value: 'dark', label: '深色演示', icon: 'ri-moon-line', desc: '深底、高对比、适合投屏' },
-]
+const styleOptions = computed(() => {
+  const optionKeys = { auto: 'default', flat_vector: 'flat', clean: 'business', infographic: 'infographic', dashboard: 'dashboard', academic: 'academic', blueprint: 'blueprint', warm: 'warm', dark: 'dark' }
+  const icons = { auto: 'ri-magic-line', flat_vector: 'ri-pencil-ruler-2-line', clean: 'ri-layout-3-line', infographic: 'ri-dashboard-2-line', dashboard: 'ri-bar-chart-grouped-line', academic: 'ri-graduation-cap-line', blueprint: 'ri-compasses-2-line', warm: 'ri-sun-line', dark: 'ri-moon-line' }
+  const labels = { auto: '默认', flat_vector: '扁平描边', clean: '商务简洁', infographic: '信息图', dashboard: '数据看板', academic: '学术', blueprint: '蓝图科技', warm: '柔和暖色', dark: '深色演示' }
+  return Object.entries(optionKeys).map(([value, key]) => ({
+    value,
+    dataLabel: labels[value],
+    label: t('workchat.extras.generation.chart.styles.' + key),
+    desc: t('workchat.extras.generation.chart.styles.' + key + 'Description'),
+    icon: icons[value],
+  }))
+})
 
-const selectedFocus = computed(() => focusOptions.find(item => item.value === focus.value) || focusOptions[0])
+const selectedFocus = computed(() => focusOptions.value.find(item => item.value === focus.value) || focusOptions.value[0])
 
 function setCount(next) {
   const n = Number(next)
@@ -96,8 +96,8 @@ function handleSubmit() {
       count: count.value,
       chartTypes: focus.value === 'auto' ? ['auto'] : (selectedFocus.value?.types || [focus.value]),
       style: style.value,
-      styleLabel: styleOptions.find(item => item.value === style.value)?.label || '',
-      focusLabel: selectedFocus.value?.label || '',
+      styleLabel: styleOptions.value.find(item => item.value === style.value)?.dataLabel || '',
+      focusLabel: selectedFocus.value?.dataLabel || '',
       webSearch: { enabled: webEnabled.value, provider: 'auto' },
     },
   })
@@ -112,8 +112,8 @@ function handleSubmit() {
           <i class="ri-bar-chart-box-line text-[14px] text-sky-500" />
         </div>
         <div>
-          <div class="fs-body font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">生成图表</div>
-          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">生成 SVG 信息图、知识卡片和常见数据图表</div>
+          <div class="fs-body font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('workchat.generation.modal.chartTitle') }}</div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.generation.modal.chartIntro') }}</div>
         </div>
       </div>
     </template>
@@ -122,13 +122,13 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2">
           <i class="ri-edit-line text-[12px] text-sky-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">图表主题</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.chartTopic') }}</span>
           <div class="flex-1" />
-          <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ topic.length }} 字</span>
+          <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ topic.length }} {{ $t('workchat.input.characters') }}</span>
         </div>
         <textarea
           v-model="topic"
-          placeholder="例如：把这份市场分析做成 3 张信息图 / 可留空让 AI 从资料中推断"
+          :placeholder="$t('workchat.generation.modal.chartTopicPlaceholder')"
           rows="3"
           class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none leading-relaxed transition-colors"
           :class="isDark
@@ -140,9 +140,9 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2.5">
           <i class="ri-hashtag text-[12px] text-sky-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">图表数量</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.chartCount') }}</span>
           <div class="flex-1" />
-          <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">单次 1-6 个</span>
+          <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.generation.modal.chartCountHint') }}</span>
         </div>
         <div class="flex items-center gap-2">
           <div  class="h-10 rounded-xl flex items-center shrink-0 overflow-hidden"
@@ -169,7 +169,7 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2.5">
           <i class="ri-palette-line text-[12px] text-sky-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">视觉风格</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.form.style') }}</span>
         </div>
         <div class="grid grid-cols-2 gap-1.5">
           <button v-for="item in styleOptions" :key="item.value"
@@ -201,7 +201,7 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2">
           <i class="ri-shapes-line text-[12px] text-sky-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">图表倾向</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.chartFocus') }}</span>
           <div class="flex-1" />
           <span class="text-[9px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ selectedFocus.desc }}</span>
         </div>
@@ -238,18 +238,14 @@ function handleSubmit() {
         </span>
         <button @click="close()"
           class="h-8 px-4 rounded-lg text-[11px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">
-          取消
-        </button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'"> {{ $t('workchat.common.cancel') }} </button>
         <button
           :disabled="!canSubmit"
           @click="handleSubmit"
           class="h-8 px-5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all"
           :class="canSubmit
             ? 'text-white bg-sky-500 hover:bg-sky-600 shadow-[0_4px_14px_rgba(56,189,248,0.25)]'
-            : (isDark ? 'bg-d4 text-wt-dim cursor-not-allowed' : 'bg-l4 text-lt-aux cursor-not-allowed')">
-          开始生成
-          <i class="ri-arrow-right-line text-[12px]" />
+            : (isDark ? 'bg-d4 text-wt-dim cursor-not-allowed' : 'bg-l4 text-lt-aux cursor-not-allowed')"> {{ $t('workchat.generation.form.start') }} <i class="ri-arrow-right-line text-[12px]" />
         </button>
       </div>
     </template>

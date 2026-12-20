@@ -1,0 +1,61 @@
+{
+  "language": {
+    "title": "语言 / Language",
+    "system": "跟随系统（{language}）",
+    "zh-CN": "简体中文",
+    "en": "English",
+    "notice": "部分界面已支持英文，其他界面仍显示中文。",
+    "failed": "无法切换界面语言，已保留原设置。请重试。"
+  },
+  "layout": {
+    "title": "导航布局", "hint": "选择常用导航的位置",
+    "left": { "label": "左侧栏", "desc": "图标导航固定在窗口左侧" },
+    "right": { "label": "右侧栏", "desc": "图标导航固定在窗口右侧" },
+    "top": { "label": "顶部", "desc": "常用入口居中并并入标题栏" },
+    "bottom": { "label": "底部", "desc": "常用入口排列在窗口底部" }
+  },
+  "window": {
+    "title": "窗口按钮样式", "hint": "独立于导航位置，选择后立即生效",
+    "system": { "label": "Windows 样式", "desc": "最小化、最大化和关闭按钮位于右侧" },
+    "macos": { "label": "macOS 风格", "desc": "红黄绿按钮位于左侧，保留 Windows 窗口操作" },
+    "current": "当前使用", "note": "macOS 风格仅调整按钮的外观和位置；绿色按钮仍用于最大化或还原窗口。",
+    "failed": "窗口按钮样式保存失败，请重试"
+  },
+  "answer": {
+    "title": "AI 回答风格", "hint": "学习台与 Agent 的教学语气和陪伴人格", "choose": "选择风格",
+    "preview": "学习台 · 预览", "source": "唯物辩证法知识库", "question": "什么是唯物辩证法？", "current": "当前风格：{style}",
+    "default": { "label": "默认", "desc": "保持自然教学语气，不额外套用人格", "heading": "唯物辩证法", "body": "唯物辩证法是一种看待变化和联系的方法。它强调事物不是孤立静止的，而是在矛盾运动中不断发展。" },
+    "study_partner": { "label": "学伴", "desc": "像一起学习的同桌，轻松陪你理解问题", "heading": "我们一起拆一下", "body": "你可以先把它理解成一种“看变化”的方法：事情不是一成不变的，矛盾会推动它往前走。我们先抓这个核心就够了。" },
+    "best_friend": { "label": "死党", "desc": "熟人式陪学，会吐槽、鼓励，也会拉你一把", "heading": "这题别被名字吓到", "body": "听着很哲学，其实没那么玄：世界在变化，变化有原因，原因常常藏在矛盾里。先记这个，后面就顺了。" },
+    "humorous": { "label": "幽默风趣", "desc": "用轻松比喻和小段子降低学习压力", "heading": "给它翻译成人话", "body": "唯物辩证法有点像给世界装了个“变化雷达”：哪里有矛盾，哪里就有剧情；量攒够了，剧情就升级。" },
+    "gentle_tutor": { "label": "温柔助教", "desc": "耐心、细致、情绪稳定，适合慢慢讲", "heading": "慢慢来，先抓主线", "body": "这个概念确实有点抽象。我们先不急着背定义，只看一句话：它研究事物如何在联系和矛盾中发展。" },
+    "strict_mentor": { "label": "严厉导师", "desc": "直接指出问题，督促你改正和完成练习", "heading": "先把核心概念记准", "body": "不要先背大段定义。先掌握三点：联系、矛盾、发展。能用自己的话解释这三点，再去做题。" },
+    "big_sister": { "label": "御姐导师", "desc": "成熟、可靠、有掌控感，讲解清楚不啰嗦", "heading": "抓住主干就不难", "body": "唯物辩证法的重点不是堆术语，而是判断事物如何变化。你先抓“矛盾推动发展”这条主线，再补三大规律。" },
+    "tsundere": { "label": "傲娇陪练", "desc": "嘴上嫌弃，实际认真帮你，带一点反差感", "heading": "这个都能被名字吓住？", "body": "好啦，帮你拆开：它就是研究事物怎么变化的。先记住“矛盾推动发展”，别一上来就硬背整段定义。" },
+    "exam_trainer": { "label": "应试教练", "desc": "围绕考点、题型、步骤和得分点来讲", "heading": "考试看这几个点", "body": "答题优先写：联系观点、发展观点、矛盾观点。展开时重点落到“对立统一规律”，这是最常考的核心。" }
+  },
+  "chat": {
+    "title": "对话导航", "hint": "在聊天区内快速回到任一轮提问", "toggle": "启用对话导航",
+    "enable": "开启对话导航", "disable": "关闭对话导航",
+    "on": "在对话区域右侧提供问答定位；不会改变 Agent 的上下文或消息内容。",
+    "off": "对话区域不会显示目录或缩略图；你选择的样式会被保留。",
+    "choose": "选择呈现方式", "recommended": "推荐", "current": "当前启用", "restore": "重新开启后，将恢复为当前选中的{style}。",
+    "directory": { "label": "摘要目录", "desc": "点击右上角按钮展开面板，按轮次列出提问与 AI 摘要，点击跳转。", "visibility": "按需展开", "detail": "信息完整", "use": "适合长对话" },
+    "minimap": { "label": "对话缩略图", "desc": "右侧常驻一条竖向轨道，每轮显示为一条横线；悬停预览内容，点击跳转。", "visibility": "始终可见", "detail": "一目了然", "use": "适合频繁跳转" }
+  },
+  "toolbar": {
+    "title": "对话输入框", "hint": "自定义输入框底部工具按钮的显示",
+    "chatToolbarAttach": { "label": "附件", "desc": "添加文件、图片等作为对话上下文" },
+    "chatToolbarWiki": { "label": "Wiki 知识库", "desc": "选择知识库为对话提供参考资料" },
+    "chatToolbarContext": { "label": "上下文", "desc": "管理上下文长度与压缩" },
+    "chatToolbarVoice": { "label": "语音输入", "desc": "语音转文字输入消息" },
+    "chatToolbarTokenCounter": { "label": "Token 计数器", "desc": "显示输入/输出 Token 用量" },
+    "chatToolbarLatency": { "label": "消耗时间", "desc": "显示每次回复的耗时" }
+  },
+  "approval": {
+    "title": "工具审批", "hint": "Agent 执行操作时是否需要确认", "policy": "审批策略",
+    "auto": { "label": "自动审批", "desc": "全部静默执行，不弹窗", "summary": "全部自动执行，不弹窗。适合信任 Agent 的场景。" },
+    "sensitive": { "label": "询问审批", "desc": "破坏性操作弹窗，其余自动", "summary": "仅破坏性操作（rm -rf、git push --force、npm publish 等）需确认，其余静默执行。" }
+  },
+  "manage": { "title": "Reviva 应用管控", "hint": "允许 Agent 在对话中查询和管理应用设置", "label": "允许 Agent 管理 Reviva 设置", "desc": "开启后所有 Agent 获得查看用量统计、切换主题、管理偏好设置和创作工具等能力。" }
+}

@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { ref } from 'vue'
 
 export function useMediaProcessing({ items, selectedFile, contextMenu, processingSettings, status, mediaStore, mbox }) {
@@ -25,11 +26,11 @@ export function useMediaProcessing({ items, selectedFile, contextMenu, processin
   }
 
   function mediaContextMenuLabel(item) {
-    if (isMediaParsing(item)) return '解析中'
+    if (isMediaParsing(item)) return t('knowledge.docs.composables.use-media-processing.processing')
     const state = currentProcessingStatusFor(item)?.state
-    if (state === 'ready') return '重新解析音视频'
-    if (state === 'partial') return '重新解析音视频'
-    return '解析音视频'
+    if (state === 'ready') return t('knowledge.docs.composables.use-media-processing.reprocess-audio-video')
+    if (state === 'partial') return t('knowledge.docs.composables.use-media-processing.reprocess-audio-video')
+    return t('knowledge.docs.composables.use-media-processing.process-audio-video')
   }
 
   function mediaContextMenuIcon(item) {
@@ -65,7 +66,7 @@ export function useMediaProcessing({ items, selectedFile, contextMenu, processin
         })
         return { success: true, source: resolved.source, link: resolved.link }
       }
-      return { success: false, message: '远程媒体引用已失效或尚未登记。' }
+      return { success: false, message: t('knowledge.docs.composables.use-media-processing.this-remote-media-reference-has-expired-or-is-not-regi') }
     }
     const result = await api().media.register({
       path: item.path,
@@ -134,12 +135,12 @@ export function useMediaProcessing({ items, selectedFile, contextMenu, processin
   async function confirmMediaAnalysis(count = 1) {
     const amount = Math.max(1, Number(count) || 1)
     return mbox.confirm({
-      title: amount > 1 ? `开始解析 ${amount} 个媒体文件？` : '开始解析这个媒体文件？',
-      subtitle: '将按照当前媒体解析方案创建任务',
-      message: '解析可能调用语音模型、下载远程媒体或提取视频关键帧，并可能产生服务费用。',
+      title: amount > 1 ? t('knowledge.docs.composables.use-media-processing.start-processing-value-media-files', { value1: (amount) }) : t('knowledge.docs.composables.use-media-processing.start-processing-this-media-file'),
+      subtitle: t('knowledge.docs.composables.use-media-processing.a-task-will-be-created-using-the-current-media-process'),
+      message: t('knowledge.docs.composables.use-media-processing.processing-may-call-a-speech-model-download-remote-med'),
       variant: 'warning',
-      confirmText: '开始解析',
-      cancelText: '稍后手动解析',
+      confirmText: t('knowledge.docs.composables.use-media-processing.start-processing'),
+      cancelText: t('knowledge.docs.composables.use-media-processing.process-manually-later'),
     })
   }
 
@@ -158,14 +159,14 @@ export function useMediaProcessing({ items, selectedFile, contextMenu, processin
       kind: AUDIO_PARSE_EXTS.has(extOfFile(item)) ? 'audio' : 'video',
       state: 'queued',
       tone: 'pending',
-      label: '排队中',
-      detail: '正在创建媒体解析任务',
+      label: t('knowledge.docs.composables.use-media-processing.queued'),
+      detail: t('knowledge.docs.composables.use-media-processing.creating-media-processing-task'),
     })
     try {
       const registration = await registerDocsMedia(item)
-      if (!registration?.success) throw new Error(registration?.message || '媒体登记失败')
+      if (!registration?.success) throw new Error(registration?.message || t('knowledge.docs.composables.use-media-processing.could-not-register-media'))
       const result = await api()?.media?.analyze?.(registration.source.id, mediaAnalyzeOptions())
-      if (!result?.success) throw new Error(result?.message || '媒体解析任务创建失败')
+      if (!result?.success) throw new Error(result?.message || t('knowledge.docs.composables.use-media-processing.could-not-create-media-processing-task'))
       applyMediaState(filePath, {
         mediaId: registration.source.id,
         mediaRunId: result.run?.id || '',
@@ -173,8 +174,8 @@ export function useMediaProcessing({ items, selectedFile, contextMenu, processin
           kind: AUDIO_PARSE_EXTS.has(extOfFile(item)) ? 'audio' : 'video',
           state: result.run?.status || 'queued',
           tone: result.run?.status === 'running' ? 'running' : 'pending',
-          label: result.run?.status === 'running' ? `解析中 ${result.run?.progress || 0}%` : '排队中',
-          detail: result.run?.message || '等待后台解析',
+          label: result.run?.status === 'running' ? t('knowledge.docs.composables.use-media-processing.processing-value', { value1: (result.run?.progress || 0) }) : t('knowledge.docs.composables.use-media-processing.queued'),
+          detail: result.run?.message || t('knowledge.docs.composables.use-media-processing.waiting-for-background-processing'),
         },
       })
     } catch (error) {
@@ -182,8 +183,8 @@ export function useMediaProcessing({ items, selectedFile, contextMenu, processin
         kind: AUDIO_PARSE_EXTS.has(extOfFile(item)) ? 'audio' : 'video',
         state: 'error',
         tone: 'error',
-        label: '解析失败',
-        detail: error.message || '媒体解析失败',
+        label: t('knowledge.docs.composables.use-media-processing.processing-failed'),
+        detail: error.message || t('knowledge.docs.composables.use-media-processing.media-processing-failed'),
       })
     } finally {
       const next = new Set(manualParsingMediaPaths.value)

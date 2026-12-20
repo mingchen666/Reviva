@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed } from 'vue'
 import KbDocumentTable from './KbDocumentTable.vue'
 import KbEmptyGuide from './KbEmptyGuide.vue'
@@ -31,9 +32,9 @@ const emit = defineEmits([
 
 const readonly = computed(() => isReadonlyKb(props.kb))
 const emptyTitle = computed(() => {
-  if (!props.kb) return props.activeScope === 'system' ? '选择一个系统知识库' : '选择一个知识库'
-  if (props.statusFilter !== 'all') return '该筛选条件下无文档'
-  return readonly.value ? '暂无可查看文档' : '暂无文档，导入资料后开始使用'
+  if (!props.kb) return props.activeScope === 'system' ? t('knowledge.spaces.sections.kb-document-panel.select-a-system-knowledge-base') : t('knowledge.spaces.sections.kb-document-panel.select-a-knowledge-base')
+  if (props.statusFilter !== 'all') return t('knowledge.spaces.sections.kb-document-panel.no-documents-match-this-filter')
+  return readonly.value ? t('knowledge.spaces.sections.kb-document-panel.no-documents-to-view') : t('knowledge.spaces.sections.kb-document-panel.no-documents-yet-import-materials-to-get-started')
 })
 
 </script>
@@ -71,7 +72,7 @@ const emptyTitle = computed(() => {
                   v-if="readonly"
                   class="px-1.5 py-0.5 rounded text-[11px] font-medium border leading-none"
                   :class="isDark ? 'text-wt-aux bg-white/4 border-white/8' : 'text-slate-500 bg-slate-50 border-slate-200'">
-                  只读
+                  {{ $t('knowledge.spaces.sections.kb-document-panel.read-only') }}
                 </span>
                 <span
                   v-if="kb.isSystem"
@@ -85,17 +86,17 @@ const emptyTitle = computed(() => {
                         ? 'text-wt-dim bg-white/4 border-white/8'
                         : 'text-slate-500 bg-slate-50 border-slate-200'
                   ">
-                  {{ kb.isJoined ? '已加入' : '未加入' }}
+                  {{ kb.isJoined ? t('knowledge.spaces.sections.kb-document-panel.added') : t('knowledge.spaces.sections.kb-document-panel.not-added') }}
                 </span>
               </div>
               <p
                 class="mt-1 text-[12px] leading-relaxed max-w-[680px] overflow-hidden"
                 :class="isDark ? 'text-wt-aux' : 'text-lt-sub'"
                 style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
-                {{ kb.description || (kb.isSystem ? '系统共享资料库' : '暂无描述') }}
+                {{ kb.description || (kb.isSystem ? t('knowledge.spaces.sections.kb-document-panel.shared-system-library') : t('knowledge.spaces.sections.kb-document-panel.no-description')) }}
               </p>
               <div class="mt-3 flex items-center gap-3 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                <span><i class="ri-file-list-3-line mr-1" />{{ kb.docCount || entry.total || 0 }} 文档</span>
+                <span><i class="ri-file-list-3-line mr-1" />{{ kb.docCount || entry.total || 0 }} {{ $t('knowledge.spaces.sections.kb-document-panel.documents') }}</span>
                 <span v-if="kb.usedBytes"><i class="ri-hard-drive-2-line mr-1" />{{ fmtBytes(kb.usedBytes) }}</span>
                 <span v-if="kb.updatedAt"><i class="ri-time-line mr-1" />{{ fmtDate(kb.updatedAt) }}</span>
               </div>
@@ -110,7 +111,7 @@ const emptyTitle = computed(() => {
               :class="isDark ? 'bg-white text-d0 hover:bg-zinc-200' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-sm'"
               @click="emit('join', kb)">
               <i :class="joinBusy ? 'ri-loader-4-line animate-spin' : 'ri-add-line'" class="text-[13px]" />
-              加入
+              {{ $t('knowledge.spaces.sections.kb-document-panel.add') }}
             </button>
             <button
               v-else-if="kb.isSystem && kb.isJoined"
@@ -119,14 +120,14 @@ const emptyTitle = computed(() => {
               :class="isDark ? 'text-wt-aux bg-d1 hover:text-wt-sub hover:bg-d3' : 'text-slate-600 bg-white border border-slate-200 hover:text-slate-900 hover:bg-slate-50'"
               @click="emit('leave', kb)">
               <i :class="joinBusy ? 'ri-loader-4-line animate-spin' : 'ri-close-line'" class="text-[13px]" />
-              移除
+              {{ $t('knowledge.spaces.sections.kb-document-panel.remove') }}
             </button>
             <button
               class="h-8 px-3 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors"
               :class="isDark ? 'text-wt-aux bg-d1 hover:text-wt-sub hover:bg-d3' : 'text-slate-600 bg-white border border-slate-200 hover:text-slate-900 hover:bg-slate-50'"
               @click="emit('refresh')">
               <i class="ri-refresh-line text-[13px]" :class="loading ? 'animate-spin' : ''" />
-              刷新
+              {{ $t('knowledge.spaces.sections.kb-document-panel.refresh') }}
             </button>
             <button
               v-if="!readonly"
@@ -134,7 +135,7 @@ const emptyTitle = computed(() => {
               :class="isDark ? 'text-wt-aux bg-d1 hover:text-wt-sub hover:bg-d3' : 'text-slate-600 bg-white border border-slate-200 hover:text-slate-900 hover:bg-slate-50'"
               @click="emit('edit-kb', kb)">
               <i class="ri-edit-line text-[13px]" />
-              编辑
+              {{ $t('knowledge.spaces.sections.kb-document-panel.edit') }}
             </button>
             <button
               v-if="!readonly"
@@ -142,13 +143,13 @@ const emptyTitle = computed(() => {
               :class="isDark ? 'bg-white text-d0 hover:bg-zinc-200' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-sm'"
               @click="emit('import', kb)">
               <i class="ri-upload-cloud-line text-[13px]" />
-              导入
+              {{ $t('knowledge.spaces.sections.kb-document-panel.import') }}
             </button>
             <button
               v-if="!readonly"
               class="h-8 w-8 rounded-md flex items-center justify-center transition-colors"
               :class="isDark ? 'text-wt-dim bg-d1 hover:text-red-400 hover:bg-red-400/8' : 'text-lt-aux bg-l3 hover:text-red-600 hover:bg-red-50'"
-              title="删除知识库"
+              :title="$t('knowledge.spaces.sections.kb-document-panel.delete-knowledge-base')"
               @click="emit('delete-kb', kb)">
               <i class="ri-delete-bin-line text-[14px]" />
             </button>
@@ -160,7 +161,7 @@ const emptyTitle = computed(() => {
           class="mt-3 rounded-lg border px-3 py-2 text-[11px] flex items-center gap-2"
           :class="isDark ? 'text-wt-aux bg-d1 border-d4' : 'text-lt-aux bg-l3 border-bdrF'">
           <i class="ri-lock-line text-[13px]" />
-          系统知识库为只读，可查看文档并参与检索，不能上传或删除文档。
+          {{ $t('knowledge.spaces.sections.kb-document-panel.system-knowledge-bases-are-read-only-you-can-view-and') }}
         </div>
 
       </div>

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -24,19 +25,19 @@ function sourceIcon(source) {
 }
 
 function sourceStatusLabel(source) {
-  if (source?.parser_status === 'needs_ocr') return props.ocrConfigured ? '等待 OCR' : '待配置 OCR'
-  if (source?.parser_status === 'ocr_queued') return 'OCR 排队'
-  if (source?.parser_status === 'ocr_running') return 'OCR 中'
-  if (source?.parser_status === 'ocr_failed') return 'OCR 失败'
+  if (source?.parser_status === 'needs_ocr') return props.ocrConfigured ? t('knowledge.wiki.sections.wiki-sources-panel.waiting-for-ocr') : t('knowledge.wiki.sections.wiki-sources-panel.ocr-setup-required')
+  if (source?.parser_status === 'ocr_queued') return t('knowledge.wiki.sections.wiki-sources-panel.ocr-queued')
+  if (source?.parser_status === 'ocr_running') return t('knowledge.wiki.sections.wiki-sources-panel.ocr-in-progress')
+  if (source?.parser_status === 'ocr_failed') return t('knowledge.wiki.sections.wiki-sources-panel.ocr-failed')
   const value = source?.status
   const map = {
-    ingested: '已解析',
-    extracting: '解析中',
-    changed: '已变更',
-    pending: '待处理',
-    failed: '失败',
+    ingested: t('knowledge.wiki.sections.wiki-sources-panel.parsed'),
+    extracting: t('knowledge.wiki.sections.wiki-sources-panel.parsing'),
+    changed: t('knowledge.wiki.sections.wiki-sources-panel.changed'),
+    pending: t('knowledge.wiki.sections.wiki-sources-panel.pending'),
+    failed: t('knowledge.wiki.sections.wiki-sources-panel.failed'),
   }
-  return map[value] || value || '未知'
+  return map[value] || value || t('knowledge.wiki.sections.wiki-sources-panel.unknown')
 }
 
 function statusClass(source, isDark) {
@@ -62,11 +63,11 @@ function canRunOcr(source) {
 <template>
   <section>
     <div class="flex items-center justify-between">
-      <h2 class="section-title" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">来源</h2>
+      <h2 class="section-title" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-sources-panel.sources') }}</h2>
       <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ sources.length }}</span>
     </div>
     <div v-if="sources.length === 0" class="empty-row" :class="isDark ? 'border-d4 text-wt-dim' : 'border-bdrL text-lt-aux'">
-      暂无来源
+      {{ $t('knowledge.wiki.sections.wiki-sources-panel.no-sources-yet') }}
     </div>
     <div v-else class="mt-2 space-y-2">
       <div v-for="source in sources" :key="source.id" class="source-row" :class="isDark ? 'hover:bg-white/5' : 'hover:bg-l3'">
@@ -79,7 +80,7 @@ function canRunOcr(source) {
           <p v-if="source.parser_message" class="mt-1 text-[10px] line-clamp-2" :class="source.status === 'failed' ? (isDark ? 'text-red-300' : 'text-red-600') : (isDark ? 'text-wt-dim' : 'text-lt-aux')">
             {{ source.parser_message }}
           </p>
-          <button class="view-extract-btn" :class="isDark ? 'text-brand-400 hover:bg-brand-400/10' : 'text-brand-600 hover:bg-brand-50'" :aria-label="`查看摘录：${source.title || source.id}`" @click="emit('view-extract', source.id)"><i class="ri-file-search-line" /> 查看摘录</button>
+          <button class="view-extract-btn" :class="isDark ? 'text-brand-400 hover:bg-brand-400/10' : 'text-brand-600 hover:bg-brand-50'" :aria-label="t('knowledge.wiki.sections.wiki-sources-panel.view-excerpt-value', { value1: (source.title || source.id) })" @click="emit('view-extract', source.id)"><i class="ri-file-search-line" /> {{ $t('knowledge.wiki.sections.wiki-sources-panel.view-excerpt') }}</button>
         </div>
         <div class="source-actions">
           <span class="status-pill" :class="statusClass(source, isDark)">
@@ -89,7 +90,7 @@ function canRunOcr(source) {
             v-if="source.type === 'media'"
             class="reparse-btn"
             :class="isDark ? 'text-wt-dim hover:text-brand-300 hover:bg-brand-400/10' : 'text-lt-aux hover:text-brand-600 hover:bg-brand-50'"
-            title="查看媒体解析详情"
+            :title="$t('knowledge.wiki.sections.wiki-sources-panel.view-media-processing-details')"
             @click="emit('open-media', source)">
             <i class="ri-file-list-3-line" />
           </button>
@@ -98,7 +99,7 @@ function canRunOcr(source) {
             class="reparse-btn"
             :class="isDark ? 'text-wt-dim hover:text-wt-main hover:bg-white/5' : 'text-lt-aux hover:text-lt-main hover:bg-l3'"
             :disabled="!!busySourceId || !!busyOcrSourceId || !!busyDeleteSourceId"
-            title="重新解析"
+            :title="$t('knowledge.wiki.sections.wiki-sources-panel.reprocess')"
             @click="emit('reparse', source.id)">
             <i :class="busySourceId === source.id ? 'ri-loader-4-line pulse' : 'ri-refresh-line'" />
           </button>
@@ -107,7 +108,7 @@ function canRunOcr(source) {
             class="reparse-btn"
             :class="isDark ? 'text-wt-dim hover:text-wt-main hover:bg-white/5' : 'text-lt-aux hover:text-lt-main hover:bg-l3'"
             :disabled="!!busySourceId || !!busyOcrSourceId || !!busyDeleteSourceId"
-            title="重试 OCR"
+            :title="$t('knowledge.wiki.sections.wiki-sources-panel.retry-ocr')"
             @click="emit('run-ocr', source.id)">
             <i :class="busyOcrSourceId === source.id ? 'ri-loader-4-line pulse' : 'ri-scan-2-line'" />
           </button>
@@ -115,7 +116,7 @@ function canRunOcr(source) {
             class="reparse-btn"
             :class="isDark ? 'text-wt-dim hover:text-red-300 hover:bg-red-400/10' : 'text-lt-aux hover:text-red-600 hover:bg-red-50'"
             :disabled="!!busyDeleteSourceId"
-            title="移除来源"
+            :title="$t('knowledge.wiki.sections.wiki-sources-panel.remove-source')"
             @click="emit('delete', source)">
             <i :class="busyDeleteSourceId === source.id ? 'ri-loader-4-line pulse' : 'ri-delete-bin-6-line'" />
           </button>

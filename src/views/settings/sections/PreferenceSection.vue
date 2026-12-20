@@ -1,396 +1,330 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
+import { changeLocale, resolvedLocale, savingLocale, systemLocale, t, uiLocale } from '@/i18n'
+import SettingsPicker from './SettingsPicker.vue'
 
 const appStore = useAppStore()
 const ss = useSettingsStore()
 const isDark = computed(() => appStore.isDark)
+const isWindows = window.electronAPI?.platform === 'win32'
+const copy = (key, params) => t(`settings.preference.${key}`, params)
+const languageError = ref(null)
+const languageOptions = computed(() => {
+  const actual = uiLocale.value === 'system' ? resolvedLocale.value : systemLocale.value
+  return [
+    { value: 'system', label: copy('language.system', { language: copy(`language.${actual}`) }) },
+    ...['zh-CN', 'en'].map(value => ({ value, label: copy(`language.${value}`) })),
+  ]
+})
+
+async function selectLanguage(value) {
+  languageError.value = null
+  try {
+    await changeLocale(value)
+  } catch (error) {
+    languageError.value = error
+  }
+}
+
+const positions = ['left', 'right', 'top', 'bottom']
+const navigationLayout = computed(() => positions.includes(ss.navigationLayout) ? ss.navigationLayout : 'left')
+const layouts = computed(() => positions.map(value => ({
+  value, icon: `ri-layout-${value}-line`, label: copy(`layout.${value}.label`), desc: copy(`layout.${value}.desc`),
+})))
+const windowStyle = computed(() => ss.windowControlsStyle === 'macos' ? 'macos' : 'system')
+const savingWindowStyle = ref(false)
+const windowStyleError = ref(null)
+
+async function setWindowStyle(style) {
+  if (savingWindowStyle.value || windowStyle.value === style) return
+  savingWindowStyle.value = true
+  windowStyleError.value = null
+  try {
+    const result = await ss.savePreference('windowControlsStyle', style)
+    if (result?.success === false) windowStyleError.value = result
+  } catch (error) {
+    windowStyleError.value = error
+  } finally {
+    savingWindowStyle.value = false
+  }
+}
 
 const answerStyles = [
-  { key: 'default', label: '默认', desc: '保持自然教学语气，不额外套用人格', icon: 'ri-magic-line', color: '#9CA3AF' },
-  { key: 'study_partner', label: '学伴', desc: '像一起学习的同桌，轻松陪你理解问题', icon: 'ri-book-open-line', color: '#6C8AFF' },
-  { key: 'best_friend', label: '死党', desc: '熟人式陪学，会吐槽、鼓励，也会拉你一把', icon: 'ri-emotion-laugh-line', color: '#EC4899' },
-  { key: 'humorous', label: '幽默风趣', desc: '用轻松比喻和小段子降低学习压力', icon: 'ri-chat-smile-2-line', color: '#F59E0B' },
-  { key: 'gentle_tutor', label: '温柔助教', desc: '耐心、细致、情绪稳定，适合慢慢讲', icon: 'ri-hand-heart-line', color: '#4ADE80' },
-  { key: 'strict_mentor', label: '严厉导师', desc: '直接指出问题，督促你改正和完成练习', icon: 'ri-focus-3-line', color: '#F87171' },
-  { key: 'big_sister', label: '御姐导师', desc: '成熟、可靠、有掌控感，讲解清楚不啰嗦', icon: 'ri-vip-crown-line', color: '#A78BFA' },
-  { key: 'tsundere', label: '傲娇陪练', desc: '嘴上嫌弃，实际认真帮你，带一点反差感', icon: 'ri-sparkling-line', color: '#F43F5E' },
-  { key: 'exam_trainer', label: '应试教练', desc: '围绕考点、题型、步骤和得分点来讲', icon: 'ri-crosshair-2-line', color: '#0EA5E9' },
+  { key: 'default', icon: 'ri-magic-line', color: '#9CA3AF' },
+  { key: 'study_partner', icon: 'ri-book-open-line', color: '#6C8AFF' },
+  { key: 'best_friend', icon: 'ri-emotion-laugh-line', color: '#EC4899' },
+  { key: 'humorous', icon: 'ri-chat-smile-2-line', color: '#F59E0B' },
+  { key: 'gentle_tutor', icon: 'ri-hand-heart-line', color: '#4ADE80' },
+  { key: 'strict_mentor', icon: 'ri-focus-3-line', color: '#F87171' },
+  { key: 'big_sister', icon: 'ri-vip-crown-line', color: '#A78BFA' },
+  { key: 'tsundere', icon: 'ri-sparkling-line', color: '#F43F5E' },
+  { key: 'exam_trainer', icon: 'ri-crosshair-2-line', color: '#0EA5E9' },
 ]
-const styleLabels = Object.fromEntries(answerStyles.map(style => [style.key, style.label]))
-const previewTexts = {
-  default: { title: '唯物辩证法', body: '唯物辩证法是一种看待变化和联系的方法。它强调事物不是孤立静止的，而是在矛盾运动中不断发展。' },
-  study_partner: { title: '我们一起拆一下', body: '你可以先把它理解成一种"看变化"的方法：事情不是一成不变的，矛盾会推动它往前走。我们先抓这个核心就够了。' },
-  best_friend: { title: '这题别被名字吓到', body: '听着很哲学，其实没那么玄：世界在变化，变化有原因，原因常常藏在矛盾里。先记这个，后面就顺了。' },
-  humorous: { title: '给它翻译成人话', body: '唯物辩证法有点像给世界装了个"变化雷达"：哪里有矛盾，哪里就有剧情；量攒够了，剧情就升级。' },
-  gentle_tutor: { title: '慢慢来，先抓主线', body: '这个概念确实有点抽象。我们先不急着背定义，只看一句话：它研究事物如何在联系和矛盾中发展。' },
-  strict_mentor: { title: '先把核心概念记准', body: '不要先背大段定义。先掌握三点：联系、矛盾、发展。能用自己的话解释这三点，再去做题。' },
-  big_sister: { title: '抓住主干就不难', body: '唯物辩证法的重点不是堆术语，而是判断事物如何变化。你先抓"矛盾推动发展"这条主线，再补三大规律。' },
-  tsundere: { title: '这个都能被名字吓住？', body: '好啦，帮你拆开：它就是研究事物怎么变化的。先记住"矛盾推动发展"，别一上来就硬背整段定义。' },
-  exam_trainer: { title: '考试看这几个点', body: '答题优先写：联系观点、发展观点、矛盾观点。展开时重点落到"对立统一规律"，这是最常考的核心。' },
+const currentStyle = computed(() => answerStyles.some(style => style.key === ss.answerStyle) ? ss.answerStyle : 'default')
+const chatStyle = computed(() => ss.chatNavigationStyle === 'minimap' ? 'minimap' : 'directory')
+const hitlMode = computed(() => ss.hitlMode === 'sensitive' ? 'sensitive' : 'auto')
+const toolbar = {
+  chatToolbarAttach: 'ri-attachment-line', chatToolbarWiki: 'ri-book-2-line', chatToolbarContext: 'ri-text-wrap',
+  chatToolbarVoice: 'ri-mic-line', chatToolbarTokenCounter: 'ri-coin-line', chatToolbarLatency: 'ri-timer-line',
 }
-const currentStyleKey = computed(() => styleLabels[ss.answerStyle] ? ss.answerStyle : 'default')
-const currentPreview = computed(() => previewTexts[currentStyleKey.value] || previewTexts.default)
-const chatNavigationEnabled = computed(() => ss.chatNavigationEnabled !== false)
-const hitlMode = computed(() => ss.hitlMode || 'auto')
-const navigationStyles = [
-  {
-    key: 'directory',
-    label: '摘要目录',
-    tag: '推荐',
-    desc: '点击右上角按钮展开面板，按轮次列出提问与 AI 摘要，点击跳转。',
-    traits: ['按需展开', '信息完整', '适合长对话'],
-    icon: 'ri-list-unordered',
-  },
-  {
-    key: 'minimap',
-    label: '对话缩略图',
-    tag: null,
-    desc: '右侧常驻一条竖向轨道，每轮显示为一条横线；悬停预览内容，点击跳转。',
-    traits: ['始终可见', '一目了然', '适合频繁跳转'],
-    icon: 'ri-code-view',
-  },
-]
-const currentNavigationStyle = computed(() => ss.chatNavigationStyle === 'minimap' ? 'minimap' : 'directory')
-
-const showAttach = computed(() => ss.chatToolbarAttach !== false)
-const showWiki = computed(() => ss.chatToolbarWiki !== false)
-const showContext = computed(() => ss.chatToolbarContext !== false)
-const showVoice = computed(() => ss.chatToolbarVoice !== false)
-const showTokenCounter = computed(() => ss.chatToolbarTokenCounter !== false)
-const showLatency = computed(() => ss.chatToolbarLatency !== false)
-const allowRevivaManage = computed(() => ss.allowRevivaManage === true)
+const controlGroups = computed(() => {
+  const chatEnabled = ss.chatNavigationEnabled !== false
+  const manageEnabled = ss.allowRevivaManage === true
+  return [
+    { id: 'chat', color: 'bg-brand-400', rows: [{
+      key: 'chatNavigationEnabled', enabled: chatEnabled, icon: 'ri-navigation-line', label: copy('chat.toggle'),
+      desc: copy(chatEnabled ? 'chat.on' : 'chat.off'), action: copy(chatEnabled ? 'chat.disable' : 'chat.enable'),
+    }] },
+    { id: 'toolbar', color: 'bg-indigo-400', rows: Object.entries(toolbar).map(([key, icon]) => ({
+      key, icon, enabled: ss[key] !== false, label: copy(`toolbar.${key}.label`), desc: copy(`toolbar.${key}.desc`),
+      action: t(ss[key] !== false ? 'common.hide' : 'common.show'),
+    })) },
+    { id: 'approval', color: 'bg-brand-400', rows: [{
+      key: 'hitlMode', icon: 'ri-shield-check-line', label: copy('approval.policy'), enabled: hitlMode.value === 'sensitive',
+      desc: copy(`approval.${hitlMode.value}.summary`), badge: copy(`approval.${hitlMode.value}.label`),
+    }] },
+    { id: 'manage', color: 'bg-emerald-400', rows: [{
+      key: 'allowRevivaManage', enabled: manageEnabled, icon: 'ri-settings-3-line', label: copy('manage.label'),
+      desc: copy('manage.desc'), action: t(manageEnabled ? 'common.disable' : 'common.enable'),
+    }] },
+  ]
+})
 </script>
 
 <template>
-  <div class="max-w-6xl mx-auto px-6 lg:px-8 py-6 space-y-5">
-
-    <!-- ======== AI 回答风格 ======== -->
-    <section>
-      <div class="flex items-center gap-2 mb-4">
-        <div class="w-1 h-4 rounded-full bg-rose-400" />
-        <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">AI 回答风格</span>
-        <span class="fs-caption ml-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">学习台与 Agent 的教学语气和陪伴人格</span>
+  <div class="preferences max-w-6xl mx-auto px-6 lg:px-8 py-6 space-y-5" :class="{ 'is-dark': isDark }">
+    <section aria-labelledby="language-heading">
+      <div class="picker-row">
+        <div class="heading"><span class="marker bg-brand-400" /><span id="language-heading" class="fs-title font-bold">{{ copy('language.title') }}</span></div>
+        <SettingsPicker id="ui-language" :label="copy('language.title')" :value="uiLocale" :busy="savingLocale"
+          icon="ri-translate-2" :options="languageOptions" description-id="language-notice" @select="selectLanguage" />
       </div>
-      <div class="grid grid-cols-2 gap-4">
-        <div class="rounded-xl p-3 overflow-y-auto thin-scroll" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-          <div class="flex items-center gap-1.5 mb-2"><i class="ri-equalizer-line text-[12px] text-rose-400" /><span class="text-[10px] font-semibold" :class="isDark?'text-wt-sub':'text-lt-sub'">选择风格</span></div>
-          <div class="space-y-0.5">
-            <button v-for="style in answerStyles" :key="style.key" class="w-full flex items-center gap-2.5 py-2 px-2.5 rounded-lg text-left transition-all" :class="ss.answerStyle===style.key?(isDark?'bg-agent-400/8 border border-agent-400/20':'bg-agent-50 border border-agent-100'):(isDark?'border border-transparent hover:border-d4 hover:bg-white/2':'border border-transparent hover:border-bdrF hover:bg-l4/50')" @click="ss.savePreference('answerStyle', style.key)">
-              <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="ss.answerStyle===style.key?(isDark?'bg-white/6':'bg-white'):(isDark?'bg-d0':'bg-l2')"><i :class="`${style.icon} text-[14px]`" :style="`color:${style.color}`" /></div>
-              <div class="flex-1 min-w-0"><div class="text-[12px] font-semibold" :class="ss.answerStyle===style.key?(isDark?'text-agent-400':'text-agent-500'):(isDark?'text-wt-sub':'text-lt-sub')">{{ style.label }}</div><div class="text-[10px] leading-snug" :class="isDark?'text-wt-dim':'text-lt-aux'">{{ style.desc }}</div></div>
-              <div v-if="ss.answerStyle===style.key" class="w-2 h-2 rounded-full bg-agent-400 shrink-0" />
-            </button>
-          </div>
-        </div>
-
-        <div class="rounded-xl overflow-hidden flex flex-col" :class="isDark ? 'border border-d4' : 'border border-bdrF'">
-          <div class="h-9 flex items-center gap-2 px-3 shrink-0" :class="isDark ? 'bg-d3 border-b border-d4' : 'bg-l3 border-b border-bdrF'"><div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /><span class="text-[10px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">学习台 · 预览</span><span class="text-[10px] ml-auto" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">唯物辩证法知识库</span></div>
-          <div class="p-3 space-y-2 flex-1 overflow-y-auto thin-scroll" :class="isDark ? 'bg-d0' : 'bg-l2'">
-            <div class="flex items-start gap-2"><div class="w-5 h-5 rounded-full bg-brand-400/20 flex items-center justify-center shrink-0"><i class="ri-user-line text-[10px] text-brand-400" /></div><div class="rounded-lg px-2.5 py-1.5 text-[11px]" :class="isDark?'bg-brand-400/8 text-brand-200':'bg-brand-50 text-brand-600'">什么是唯物辩证法？</div></div>
-            <div class="flex items-start gap-2"><div class="w-5 h-5 rounded-full shrink-0 flex items-center justify-center" :class="isDark?'bg-agent-400/20':'bg-agent-100'"><i class="ri-sparkling-line text-[10px]" :class="isDark?'text-agent-400':'text-agent-500'" /></div><div class="rounded-lg px-2.5 py-2 text-[11px] leading-relaxed flex-1" :class="isDark?'bg-d3 text-wt-sub':'bg-l3 text-lt-sub'"><div class="font-semibold mb-1">{{ currentPreview.title }}</div><div class="text-[10px]">{{ currentPreview.body }}</div></div></div>
-          </div>
-          <div class="h-7 flex items-center justify-center px-3 shrink-0" :class="isDark?'bg-d3 border-t border-d4':'bg-l3 border-t border-bdrF'"><span class="text-[9px]" :class="isDark?'text-wt-dim':'text-lt-aux'">当前风格：{{ styleLabels[currentStyleKey] }}</span></div>
-        </div>
+      <p id="language-notice" class="fs-caption mt-2">{{ copy('language.notice') }}</p>
+      <p v-if="savingLocale" role="status" class="fs-caption mt-2">{{ t('common.saving') }}</p>
+      <div v-if="languageError" role="alert" class="fs-label mt-2 text-red-500">
+        {{ copy('language.failed') }}
+        <details v-if="languageError.message"><summary>{{ t('common.details') }}</summary>{{ languageError.message }}</details>
       </div>
     </section>
 
-    <!-- ======== 对话导航 ======== -->
-    <section>
-      <div class="flex items-center gap-2 mb-4">
-        <div class="w-1 h-4 rounded-full bg-brand-400" />
-        <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">对话导航</span>
-        <span class="fs-caption ml-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">在聊天区内快速回到任一轮提问</span>
+    <section aria-labelledby="navigation-layout-heading">
+      <div class="picker-row">
+        <div class="heading">
+          <span class="marker bg-brand-400" /><span id="navigation-layout-heading" class="fs-title font-bold">{{ copy('layout.title') }}</span>
+          <span class="fs-caption">{{ copy('layout.hint') }}</span>
+        </div>
+        <SettingsPicker id="navigation-layout" :label="copy('layout.title')" :value="navigationLayout" :options="layouts"
+          description-id="navigation-layout-description" @select="ss.savePreference('navigationLayout', $event)" />
       </div>
+      <p id="navigation-layout-description" class="fs-caption mt-2">{{ copy(`layout.${navigationLayout}.desc`) }}</p>
+    </section>
 
-      <div class="rounded-xl overflow-hidden border" :class="isDark ? 'border-d4 bg-d3' : 'border-bdrF bg-l3'">
-        <!-- 开关行 -->
-        <div class="flex items-center gap-3 px-4 py-3.5 border-b" :class="isDark ? 'border-d4' : 'border-bdrF'">
-          <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="chatNavigationEnabled ? (isDark ? 'bg-brand-400/14 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">
-            <i class="ri-navigation-line text-[24px]" />
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="flex items-center gap-1.5 text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-              启用对话导航
-              <span class="px-1.5 py-0.5 rounded text-[9px] font-medium" :class="chatNavigationEnabled ? (isDark ? 'bg-brand-400/12 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">{{ chatNavigationEnabled ? '已开启' : '已关闭' }}</span>
+    <section v-if="isWindows" aria-labelledby="window-style-heading">
+      <div class="heading mb-4">
+        <span class="marker bg-brand-400" /><span id="window-style-heading" class="fs-title font-bold">{{ copy('window.title') }}</span>
+        <span class="fs-caption">{{ copy('window.hint') }}</span>
+      </div>
+      <div class="pair grid-cols-1 sm:grid-cols-2 gap-3" role="group" aria-labelledby="window-style-heading">
+        <button v-for="style in ['system', 'macos']" :key="style" type="button" class="window-style-option panel p-3 text-left"
+          :aria-pressed="windowStyle === style" :disabled="savingWindowStyle" @click="setWindowStyle(style)">
+          <span class="preview-window block rounded-md mb-3 overflow-hidden" aria-hidden="true">
+            <span class="preview-bar flex items-center gap-2 px-2.5 text-[10px]">
+              <span v-if="style === 'macos'" class="lights flex gap-1.5"><i /><i /><i /></span>
+              <span>Reviva</span><span class="preview-nav flex flex-1 justify-center gap-1.5"><i /><i /><i /></span>
+              <span v-if="style === 'system'" class="flex gap-1.5"><i class="ri-subtract-line" /><i class="ri-checkbox-blank-line" /><i class="ri-close-line" /></span>
             </span>
-            <span class="block mt-0.5 fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ chatNavigationEnabled ? '在对话区域右侧提供问答定位；不会改变 Agent 的上下文或消息内容。' : '对话区域不会显示目录或缩略图；你选择的样式会被保留。' }}</span>
+            <span class="preview-lines grid gap-1.5 p-3"><i /><i /></span>
           </span>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="chatNavigationEnabled"
-            :aria-label="chatNavigationEnabled ? '关闭对话导航' : '开启对话导航'"
-            :title="chatNavigationEnabled ? '关闭对话导航' : '开启对话导航'"
-            class="w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 focus-visible:ring-offset-2"
-            :class="chatNavigationEnabled ? 'bg-brand-500' : (isDark ? 'bg-d0 border border-d4' : 'bg-l4 border border-bdrF')"
-            @click="ss.savePreference('chatNavigationEnabled', !chatNavigationEnabled)">
-            <span class="block w-5 h-5 rounded-full bg-white shadow-sm transition-transform" :class="chatNavigationEnabled ? 'translate-x-4' : 'translate-x-0'" />
-          </button>
-        </div>
-
-        <!-- 样式选择 -->
-        <div class="p-3 sm:p-4">
-          <div class="flex items-center justify-between gap-3 mb-3">
-            <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">选择呈现方式</span>
-          </div>
-
-          <div class="flex flex-col sm:flex-row items-stretch" :class="{ 'pointer-events-none opacity-50': !chatNavigationEnabled }">
-
-            <!-- 摘要目录 -->
-            <button
-              type="button"
-              :disabled="!chatNavigationEnabled"
-              class="relative flex-1 rounded-xl border p-4 text-left transition-all disabled:cursor-not-allowed"
-              :class="currentNavigationStyle === 'directory'
-                ? (isDark ? 'border-brand-400/50 bg-brand-400/6' : 'border-brand-300 bg-brand-50/50')
-                : (isDark ? 'border-d4 bg-transparent hover:border-d4/80 hover:bg-white/2' : 'border-bdrF bg-transparent hover:border-bdrF/80 hover:bg-l4/40')"
-              @click="ss.savePreference('chatNavigationStyle', 'directory')">
-              <div class="flex items-center gap-2.5">
-                <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                  :class="currentNavigationStyle === 'directory'
-                    ? (isDark ? 'bg-brand-400/15 text-brand-300' : 'bg-brand-100 text-brand-600')
-                    : (isDark ? 'bg-d0 text-wt-aux' : 'bg-l2 text-lt-aux')">
-                  <i class="ri-list-unordered text-[20px]" />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[12.5px] font-bold" :class="currentNavigationStyle === 'directory' ? (isDark ? 'text-brand-300' : 'text-brand-700') : (isDark ? 'text-wt-sub' : 'text-lt-sub')">摘要目录</span>
-                    <span class="px-1.5 py-0.5 rounded text-[8px] font-bold tracking-wide uppercase" :class="isDark ? 'bg-brand-400/15 text-brand-300' : 'bg-brand-100 text-brand-600'">推荐</span>
-                  </div>
-                </div>
-                <span v-if="currentNavigationStyle === 'directory'"
-                  class="shrink-0 px-2 py-0.5 rounded-full text-[9.5px] font-bold"
-                  :class="isDark ? 'bg-brand-400/15 text-brand-300' : 'bg-brand-100 text-brand-600'">当前启用</span>
-              </div>
-              <p class="mt-2 text-[11px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">点击右上角按钮展开面板，按轮次列出提问与 AI 摘要，点击跳转。</p>
-              <div class="mt-3 flex flex-wrap gap-1.5">
-                <span v-for="trait in ['按需展开', '信息完整', '适合长对话']" :key="trait"
-                  class="px-2 py-0.5 rounded-full text-[9.5px] font-medium"
-                  :class="currentNavigationStyle === 'directory'
-                    ? (isDark ? 'bg-brand-400/10 text-brand-300/90' : 'bg-brand-100/70 text-brand-700')
-                    : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">{{ trait }}</span>
-              </div>
-            </button>
-
-            <!-- 分割线：桌面端竖线 / 移动端横线 -->
-            <div class="hidden sm:block w-px shrink-0 mx-3 self-stretch" :class="isDark ? 'bg-d4' : 'bg-bdrF'" />
-            <div class="sm:hidden h-px w-full my-3 shrink-0" :class="isDark ? 'bg-d4' : 'bg-bdrF'" />
-
-            <!-- 对话缩略图 -->
-            <button
-              type="button"
-              :disabled="!chatNavigationEnabled"
-              class="relative flex-1 rounded-xl border p-4 text-left transition-all disabled:cursor-not-allowed"
-              :class="currentNavigationStyle === 'minimap'
-                ? (isDark ? 'border-brand-400/50 bg-brand-400/6' : 'border-brand-300 bg-brand-50/50')
-                : (isDark ? 'border-d4 bg-transparent hover:border-d4/80 hover:bg-white/2' : 'border-bdrF bg-transparent hover:border-bdrF/80 hover:bg-l4/40')"
-              @click="ss.savePreference('chatNavigationStyle', 'minimap')">
-              <div class="flex items-center gap-2.5">
-                <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                  :class="currentNavigationStyle === 'minimap'
-                    ? (isDark ? 'bg-brand-400/15 text-brand-300' : 'bg-brand-100 text-brand-600')
-                    : (isDark ? 'bg-d0 text-wt-aux' : 'bg-l2 text-lt-aux')">
-                  <i class="ri-code-view text-[20px]" />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[12.5px] font-bold" :class="currentNavigationStyle === 'minimap' ? (isDark ? 'text-brand-300' : 'text-brand-700') : (isDark ? 'text-wt-sub' : 'text-lt-sub')">对话缩略图</span>
-                  </div>
-                </div>
-                <span v-if="currentNavigationStyle === 'minimap'"
-                  class="shrink-0 px-2 py-0.5 rounded-full text-[9.5px] font-bold"
-                  :class="isDark ? 'bg-brand-400/15 text-brand-300' : 'bg-brand-100 text-brand-600'">当前启用</span>
-              </div>
-              <p class="mt-2 text-[11px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">右侧常驻一条竖向轨道，每轮显示为一条横线；悬停预览内容，点击跳转。</p>
-              <div class="mt-3 flex flex-wrap gap-1.5">
-                <span v-for="trait in ['始终可见', '一目了然', '适合频繁跳转']" :key="trait"
-                  class="px-2 py-0.5 rounded-full text-[9.5px] font-medium"
-                  :class="currentNavigationStyle === 'minimap'
-                    ? (isDark ? 'bg-brand-400/10 text-brand-300/90' : 'bg-brand-100/70 text-brand-700')
-                    : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">{{ trait }}</span>
-              </div>
-            </button>
-
-          </div>
-
-          <p v-if="!chatNavigationEnabled" class="mt-3 text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            重新开启后，将恢复为当前选中的 {{ currentNavigationStyle === 'directory' ? '摘要目录' : '对话缩略图' }}。
-          </p>
-        </div>
-      </div>
-    </section>
-    <!-- ======== Chat Toolbar ======== -->
-    <section>
-      <div class="flex items-center gap-2 mb-4">
-        <div class="w-1 h-4 rounded-full bg-indigo-400" />
-        <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">对话输入框</span>
-        <span class="fs-caption ml-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">自定义输入框底部工具按钮的显示</span>
-      </div>
-
-      <div class="rounded-xl overflow-hidden border" :class="isDark ? 'border-d4 bg-d3' : 'border-bdrF bg-l3'">
-        <!-- 附件 toggle -->
-        <div class="flex items-center gap-3 px-4 py-3.5" :class="isDark ? 'border-d4' : 'border-bdrF'">
-          <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" :class="showAttach ? (isDark ? 'bg-brand-400/14 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">
-            <i class="ri-attachment-line text-[17px]" />
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">附件</span>
-            <span class="block mt-0.5 fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">添加文件、图片等作为对话上下文</span>
-          </span>
-          <button type="button" role="switch" :aria-checked="showAttach" aria-label="附件" :title="(showAttach ? '隐藏' : '显示')" class="w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 focus-visible:ring-offset-2" :class="showAttach ? 'bg-brand-500' : (isDark ? 'bg-d0 border border-d4' : 'bg-l4 border border-bdrF')" @click="ss.savePreference('chatToolbarAttach', !showAttach)">
-            <span class="block w-5 h-5 rounded-full bg-white shadow-sm transition-transform" :class="showAttach ? 'translate-x-4' : 'translate-x-0'" />
-          </button>
-        </div>
-        <!-- Wiki 知识库 toggle -->
-        <div class="flex items-center gap-3 px-4 py-3.5" :class="isDark ? 'border-d4' : 'border-bdrF'">
-          <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" :class="showWiki ? (isDark ? 'bg-brand-400/14 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">
-            <i class="ri-book-2-line text-[17px]" />
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">Wiki 知识库</span>
-            <span class="block mt-0.5 fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">选择知识库为对话提供参考资料</span>
-          </span>
-          <button type="button" role="switch" :aria-checked="showWiki" aria-label="Wiki 知识库" :title="(showWiki ? '隐藏' : '显示')" class="w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 focus-visible:ring-offset-2" :class="showWiki ? 'bg-brand-500' : (isDark ? 'bg-d0 border border-d4' : 'bg-l4 border border-bdrF')" @click="ss.savePreference('chatToolbarWiki', !showWiki)">
-            <span class="block w-5 h-5 rounded-full bg-white shadow-sm transition-transform" :class="showWiki ? 'translate-x-4' : 'translate-x-0'" />
-          </button>
-        </div>
-        <!-- 上下文 toggle -->
-        <div class="flex items-center gap-3 px-4 py-3.5" :class="isDark ? 'border-d4' : 'border-bdrF'">
-          <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" :class="showContext ? (isDark ? 'bg-brand-400/14 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">
-            <i class="ri-text-wrap text-[17px]" />
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">上下文</span>
-            <span class="block mt-0.5 fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">管理上下文长度与压缩</span>
-          </span>
-          <button type="button" role="switch" :aria-checked="showContext" aria-label="上下文" :title="(showContext ? '隐藏' : '显示')" class="w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 focus-visible:ring-offset-2" :class="showContext ? 'bg-brand-500' : (isDark ? 'bg-d0 border border-d4' : 'bg-l4 border border-bdrF')" @click="ss.savePreference('chatToolbarContext', !showContext)">
-            <span class="block w-5 h-5 rounded-full bg-white shadow-sm transition-transform" :class="showContext ? 'translate-x-4' : 'translate-x-0'" />
-          </button>
-        </div>
-        <!-- 语音输入 toggle -->
-        <div class="flex items-center gap-3 px-4 py-3.5" :class="isDark ? 'border-d4' : 'border-bdrF'">
-          <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" :class="showVoice ? (isDark ? 'bg-brand-400/14 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">
-            <i class="ri-mic-line text-[17px]" />
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">语音输入</span>
-            <span class="block mt-0.5 fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">语音转文字输入消息</span>
-          </span>
-          <button type="button" role="switch" :aria-checked="showVoice" aria-label="语音输入" :title="(showVoice ? '隐藏' : '显示')" class="w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 focus-visible:ring-offset-2" :class="showVoice ? 'bg-brand-500' : (isDark ? 'bg-d0 border border-d4' : 'bg-l4 border border-bdrF')" @click="ss.savePreference('chatToolbarVoice', !showVoice)">
-            <span class="block w-5 h-5 rounded-full bg-white shadow-sm transition-transform" :class="showVoice ? 'translate-x-4' : 'translate-x-0'" />
-          </button>
-        </div>
-        <!-- Token 计数器 toggle -->
-        <div class="flex items-center gap-3 px-4 py-3.5">
-          <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" :class="showTokenCounter ? (isDark ? 'bg-brand-400/14 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">
-            <i class="ri-coin-line text-[17px]" />
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">Token 计数器</span>
-            <span class="block mt-0.5 fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">显示输入/输出 Token 用量</span>
-          </span>
-          <button type="button" role="switch" :aria-checked="showTokenCounter" aria-label="Token 计数器" :title="(showTokenCounter ? '隐藏' : '显示')" class="w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 focus-visible:ring-offset-2" :class="showTokenCounter ? 'bg-brand-500' : (isDark ? 'bg-d0 border border-d4' : 'bg-l4 border border-bdrF')" @click="ss.savePreference('chatToolbarTokenCounter', !showTokenCounter)">
-            <span class="block w-5 h-5 rounded-full bg-white shadow-sm transition-transform" :class="showTokenCounter ? 'translate-x-4' : 'translate-x-0'" />
-          </button>
-        </div>
-        <!-- 消耗时间 toggle -->
-        <div class="flex items-center gap-3 px-4 py-3.5">
-          <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" :class="showLatency ? (isDark ? 'bg-brand-400/14 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">
-            <i class="ri-timer-line text-[17px]" />
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">消耗时间</span>
-            <span class="block mt-0.5 fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">显示每次回复的耗时</span>
-          </span>
-          <button type="button" role="switch" :aria-checked="showLatency" aria-label="消耗时间" :title="(showLatency ? '隐藏' : '显示')" class="w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 focus-visible:ring-offset-2" :class="showLatency ? 'bg-brand-500' : (isDark ? 'bg-d0 border border-d4' : 'bg-l4 border border-bdrF')" @click="ss.savePreference('chatToolbarLatency', !showLatency)">
-            <span class="block w-5 h-5 rounded-full bg-white shadow-sm transition-transform" :class="showLatency ? 'translate-x-4' : 'translate-x-0'" />
-          </button>
-        </div>
-
-      </div>
-    </section>
-<!-- ======= 工具审批 ======= -->
-    <section>
-      <div class="flex items-center gap-2 mb-4">
-        <div class="w-1 h-4 rounded-full bg-brand-400" />
-        <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">工具审批</span>
-        <span class="fs-caption ml-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">Agent 执行操作时是否需要确认</span>
-      </div>
-
-      <div class="rounded-xl overflow-hidden border" :class="isDark ? 'border-d4 bg-d3' : 'border-bdrF bg-l3'">
-        <div class="flex items-center gap-3 px-4 py-3.5 border-b" :class="isDark ? 'border-d4' : 'border-bdrF'">
-          <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="hitlMode === 'sensitive' ? (isDark ? 'bg-brand-400/14 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">
-            <i class="ri-shield-check-line text-[24px]" />
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="flex items-center gap-1.5 text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-              审批策略
-              <span class="px-1.5 py-0.5 rounded text-[9px] font-medium" :class="hitlMode === 'sensitive' ? (isDark ? 'bg-brand-400/12 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">{{ hitlMode === 'sensitive' ? '询问审批' : '自动审批' }}</span>
+          <span class="flex flex-wrap items-center gap-2">
+            <span class="window-copy min-w-0 flex-1">
+              <span class="block fs-label font-semibold">{{ copy(`window.${style}.label`) }}</span>
+              <span class="block mt-0.5 fs-caption">{{ copy(`window.${style}.desc`) }}</span>
             </span>
-            <span class="block mt-0.5 fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ hitlMode === 'sensitive' ? '仅破坏性操作（rm -rf、git push --force、npm publish 等）需确认，其余静默执行。' : '全部自动执行，不弹窗。适合信任 Agent 的场景。' }}</span>
+            <span v-if="windowStyle === style" class="badge active"><i class="ri-check-line" /> {{ copy('window.current') }}</span>
           </span>
-        </div>
+        </button>
+      </div>
+      <p class="mt-3 fs-caption">{{ copy('window.note') }}</p>
+      <div v-if="windowStyleError" class="mt-2 fs-label text-red-500" role="alert">
+        {{ copy('window.failed') }}
+        <details v-if="windowStyleError.message"><summary>{{ t('common.details') }}</summary>{{ windowStyleError.message }}</details>
+      </div>
+    </section>
 
-        <div class="flex p-2 gap-2">
-          <button
-            type="button"
-            class="flex-1 flex items-center gap-2 py-2 px-3 rounded-lg text-left transition-all"
-            :class="hitlMode === 'auto' ? (isDark ? 'bg-agent-400/8 border border-agent-400/20' : 'bg-agent-50 border border-agent-100') : (isDark ? 'border border-transparent hover:border-d4 hover:bg-white/2' : 'border border-transparent hover:border-bdrF hover:bg-l4/50')"
-            @click="ss.savePreference('hitlMode', 'auto')"
-          >
-            <i class="ri-flashlight-line text-[16px]" :class="hitlMode === 'auto' ? (isDark ? 'text-agent-400' : 'text-agent-500') : (isDark ? 'text-wt-dim' : 'text-lt-aux')" />
-            <div class="flex-1 min-w-0">
-              <div class="text-[12px] font-semibold" :class="hitlMode === 'auto' ? (isDark ? 'text-agent-400' : 'text-agent-500') : (isDark ? 'text-wt-sub' : 'text-lt-sub')">自动审批</div>
-              <div class="text-[10px] leading-snug" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">全部静默执行，不弹窗</div>
+    <section aria-labelledby="answer-heading">
+      <div class="heading mb-4">
+        <span class="marker bg-rose-400" /><span id="answer-heading" class="fs-title font-bold">{{ copy('answer.title') }}</span>
+        <span class="fs-caption">{{ copy('answer.hint') }}</span>
+      </div>
+      <div class="pair grid-cols-2 gap-4">
+        <div class="panel styles-list border p-3">
+          <div class="flex items-center gap-1.5 mb-2 text-[10px] font-semibold"><i class="ri-equalizer-line text-[12px] text-rose-400" />{{ copy('answer.choose') }}</div>
+          <button v-for="style in answerStyles" :key="style.key" class="choice border w-full flex items-center gap-2.5 py-2 px-2.5 rounded-lg text-left"
+            :aria-pressed="currentStyle === style.key" @click="ss.savePreference('answerStyle', style.key)">
+            <span class="tile"><i :class="`${style.icon} text-[14px]`" :style="{ color: style.color }" /></span>
+            <span class="flex-1 min-w-0">
+              <span class="block fs-label font-semibold">{{ copy(`answer.${style.key}.label`) }}</span>
+              <span class="block fs-caption leading-snug">{{ copy(`answer.${style.key}.desc`) }}</span>
+            </span>
+            <span v-if="currentStyle === style.key" class="dot bg-agent-400" />
+          </button>
+        </div>
+        <div class="panel border answer-preview flex flex-col overflow-hidden">
+          <div class="border-b flex flex-wrap items-center gap-2 px-3 min-h-9 text-[10px]">
+            <span class="dot bg-emerald-400 animate-pulse" />{{ copy('answer.preview') }}<span class="ml-auto">{{ copy('answer.source') }}</span>
+          </div>
+          <div class="p-3 space-y-2 flex-1" :class="isDark ? 'bg-d0' : 'bg-l2'">
+            <div class="flex items-start gap-2">
+              <span class="avatar bg-brand-400/20 text-brand-400"><i class="ri-user-line" /></span>
+              <div class="rounded-lg px-2.5 py-1.5 fs-caption" :class="isDark ? 'bg-brand-400/8 text-brand-200' : 'bg-brand-50 text-brand-600'">{{ copy('answer.question') }}</div>
             </div>
-            <div v-if="hitlMode === 'auto'" class="w-2 h-2 rounded-full bg-agent-400 shrink-0" />
-          </button>
-
-          <button
-            type="button"
-            class="flex-1 flex items-center gap-2 py-2 px-3 rounded-lg text-left transition-all"
-            :class="hitlMode === 'sensitive' ? (isDark ? 'bg-brand-400/8 border border-brand-400/20' : 'bg-brand-50 border border-brand-100') : (isDark ? 'border border-transparent hover:border-d4 hover:bg-white/2' : 'border border-transparent hover:border-bdrF hover:bg-l4/50')"
-            @click="ss.savePreference('hitlMode', 'sensitive')"
-          >
-            <i class="ri-shield-check-line text-[16px]" :class="hitlMode === 'sensitive' ? (isDark ? 'text-brand-300' : 'text-brand-600') : (isDark ? 'text-wt-dim' : 'text-lt-aux')" />
-            <div class="flex-1 min-w-0">
-              <div class="text-[12px] font-semibold" :class="hitlMode === 'sensitive' ? (isDark ? 'text-brand-300' : 'text-brand-600') : (isDark ? 'text-wt-sub' : 'text-lt-sub')">询问审批</div>
-              <div class="text-[10px] leading-snug" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">破坏性操作弹窗，其余自动</div>
+            <div class="flex items-start gap-2">
+              <span class="avatar" :class="isDark ? 'bg-agent-400/20 text-agent-400' : 'bg-agent-100 text-agent-500'"><i class="ri-sparkling-line" /></span>
+              <div class="rounded-lg px-2.5 py-2 fs-caption leading-relaxed flex-1" :class="isDark ? 'bg-d3 text-wt-sub' : 'bg-l3 text-lt-sub'">
+                <div class="font-semibold mb-1">{{ copy(`answer.${currentStyle}.heading`) }}</div><div class="preview-body">{{ copy(`answer.${currentStyle}.body`) }}</div>
+              </div>
             </div>
-            <div v-if="hitlMode === 'sensitive'" class="w-2 h-2 rounded-full bg-brand-400 shrink-0" />
-          </button>
+          </div>
+          <div class="border-t flex items-center justify-center min-h-7 px-3 text-[9px]">{{ copy('answer.current', { style: copy(`answer.${currentStyle}.label`) }) }}</div>
         </div>
       </div>
     </section>
 
-    <!-- ======== Reviva 应用管控 ======== -->
-    <section>
-      <div class="flex items-center gap-2 mb-4">
-        <div class="w-1 h-4 rounded-full bg-emerald-400" />
-        <span class="fs-title font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">Reviva 应用管控</span>
-        <span class="fs-caption ml-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">允许 Agent 在对话中查询和管理应用设置</span>
+    <section v-for="group in controlGroups" :key="group.id" :aria-labelledby="`${group.id}-heading`">
+      <div class="heading mb-4">
+        <span class="marker" :class="group.color" /><span :id="`${group.id}-heading`" class="fs-title font-bold">{{ copy(`${group.id}.title`) }}</span>
+        <span class="fs-caption">{{ copy(`${group.id}.hint`) }}</span>
       </div>
-
-      <div class="rounded-xl overflow-hidden border" :class="isDark ? 'border-d4 bg-d3' : 'border-bdrF bg-l3'">
-        <div class="flex items-center gap-3 px-4 py-3.5">
-          <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="allowRevivaManage ? (isDark ? 'bg-brand-400/14 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">
-            <i class="ri-settings-3-line text-[24px]" />
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="flex items-center gap-1.5 text-[12.5px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-              允许 Agent 管理 Reviva 设置
-              <span class="px-1.5 py-0.5 rounded text-[9px] font-medium" :class="allowRevivaManage ? (isDark ? 'bg-brand-400/12 text-brand-300' : 'bg-brand-50 text-brand-600') : (isDark ? 'bg-d0 text-wt-dim' : 'bg-l2 text-lt-aux')">{{ allowRevivaManage ? '已开启' : '已关闭' }}</span>
+      <div class="panel border">
+        <div v-for="row in group.rows" :key="row.key" class="control flex items-center gap-3 px-4 py-3.5" :class="{ 'border-b': group.id === 'approval' || group.id === 'chat' }">
+          <span class="tile" :class="{ active: row.enabled, 'toolbar-tile': group.id === 'toolbar' }"><i :class="[row.icon, group.id === 'toolbar' ? 'text-[17px]' : 'text-[24px]']" /></span>
+          <div class="min-w-0 flex-1">
+            <div class="fs-label font-semibold" :class="group.id === 'toolbar' ? 'inline' : 'flex flex-wrap items-center gap-1.5'">
+              {{ row.label }}
+              <span v-if="group.id !== 'toolbar'" class="badge" :class="{ active: row.enabled }">{{ row.badge || t(row.enabled ? 'common.enabled' : 'common.disabled') }}</span>
+            </div>
+            <p class="mt-0.5 fs-caption leading-relaxed">{{ row.desc }}</p>
+          </div>
+          <button v-if="group.id !== 'approval'" type="button" role="switch" :aria-checked="row.enabled"
+            :aria-label="group.id === 'chat' ? row.action : row.label" :title="row.action"
+            class="w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors"
+            :class="row.enabled ? 'bg-brand-500' : (isDark ? 'bg-d0 border border-d4' : 'bg-l4 border border-bdrF')"
+            @click="ss.savePreference(row.key, !row.enabled)">
+            <span class="block w-5 h-5 rounded-full bg-white shadow-sm transition-transform" :class="row.enabled ? 'translate-x-4' : 'translate-x-0'" />
+          </button>
+        </div>
+        <div v-if="group.id === 'chat'" class="p-3 sm:p-4">
+          <div class="fs-caption font-semibold mb-3">{{ copy('chat.choose') }}</div>
+          <div class="pair chat-options grid-cols-1 sm:grid-cols-2">
+            <button v-for="style in ['directory', 'minimap']" :key="style" class="choice border chat-choice rounded-xl p-4 text-left disabled:opacity-50"
+              :disabled="ss.chatNavigationEnabled === false" :aria-pressed="chatStyle === style" @click="ss.savePreference('chatNavigationStyle', style)">
+              <span class="flex items-center gap-2.5">
+                <span class="tile" :class="{ active: chatStyle === style }"><i class="text-[20px]" :class="style === 'directory' ? 'ri-list-unordered' : 'ri-code-view'" /></span>
+                <span class="flex-1 min-w-0 flex flex-wrap items-center gap-1.5 fs-label font-bold">
+                  <span>{{ copy(`chat.${style}.label`) }}</span>
+                  <span v-if="style === 'directory'" class="badge active">{{ copy('chat.recommended') }}</span>
+                  <span v-if="chatStyle === style" class="badge active ml-auto">{{ copy('chat.current') }}</span>
+                </span>
+              </span>
+              <span class="block mt-2 fs-caption leading-relaxed">{{ copy(`chat.${style}.desc`) }}</span>
+              <span class="mt-3 flex flex-wrap gap-1.5">
+                <span v-for="trait in ['visibility', 'detail', 'use']" :key="trait" class="badge" :class="{ active: chatStyle === style }">{{ copy(`chat.${style}.${trait}`) }}</span>
+              </span>
+            </button>
+          </div>
+          <p v-if="ss.chatNavigationEnabled === false" class="mt-3 fs-caption">{{ copy('chat.restore', { style: copy(`chat.${chatStyle}.label`) }) }}</p>
+        </div>
+        <div v-if="group.id === 'approval'" class="pair grid-cols-2 p-2 gap-2">
+          <button v-for="mode in ['auto', 'sensitive']" :key="mode" type="button" :aria-pressed="hitlMode === mode"
+            class="choice border flex items-center gap-2 py-2 px-3 rounded-lg text-left" :class="{ sensitive: mode === 'sensitive' }"
+            @click="ss.savePreference('hitlMode', mode)">
+            <i class="text-[16px]" :class="mode === 'auto' ? 'ri-flashlight-line' : 'ri-shield-check-line'" />
+            <span class="flex-1 min-w-0">
+              <span class="block fs-label font-semibold">{{ copy(`approval.${mode}.label`) }}</span>
+              <span class="block fs-caption leading-snug">{{ copy(`approval.${mode}.desc`) }}</span>
             </span>
-            <span class="block mt-0.5 fs-caption leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">开启后所有 Agent 获得查看用量统计、切换主题、管理偏好设置和创作工具等能力。</span>
-          </span>
-          <button type="button" role="switch" :aria-checked="allowRevivaManage" aria-label="允许 Agent 管理 Reviva 设置" :title="(allowRevivaManage ? '关闭' : '开启')" class="w-10 h-6 rounded-full p-0.5 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 focus-visible:ring-offset-2" :class="allowRevivaManage ? 'bg-brand-500' : (isDark ? 'bg-d0 border border-d4' : 'bg-l4 border border-bdrF')" @click="ss.savePreference('allowRevivaManage', !allowRevivaManage)">
-            <span class="block w-5 h-5 rounded-full bg-white shadow-sm transition-transform" :class="allowRevivaManage ? 'translate-x-4' : 'translate-x-0'" />
+            <span v-if="hitlMode === mode" class="dot" :class="mode === 'auto' ? 'bg-agent-400' : 'bg-brand-400'" />
           </button>
         </div>
       </div>
     </section>
-
   </div>
 </template>
+
+<style scoped>
+.preferences {
+  container-type: inline-size;
+  color: var(--ui-text-main);
+  overflow-wrap: anywhere;
+  --muted: var(--ui-text-aux);
+  --tile: var(--ui-bg-2);
+  --selected: var(--ui-brand-600);
+  --selected-bg: var(--ui-brand-50);
+  --edge: var(--ui-border-card);
+}
+.preferences.is-dark {
+  --muted: var(--ui-text-dim);
+  --tile: var(--ui-bg-0);
+  --selected: var(--ui-brand-300);
+  --selected-bg: rgba(var(--ui-brand-400-rgb), .14);
+  --edge: var(--ui-bg-4);
+}
+.preferences button { white-space: normal; overflow-wrap: anywhere; }
+.preferences button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.heading { position: relative; padding-left: .75rem; min-width: 0; column-gap: .75rem; }
+.marker { position: absolute; left: 0; top: calc(var(--ui-size-title, 14px) * .75 - .5rem); width: .25rem; height: 1rem; border-radius: 4px; }
+.picker-row { display: grid; grid-template-columns: minmax(0, 1fr) 16rem; align-items: center; gap: 8px 16px; }
+.heading .fs-caption, p.fs-caption, .choice .fs-caption, .window-style-option .fs-caption, .answer-preview { color: var(--muted); }
+.pair { display: grid; }
+.pair:lang(en) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 40rem) {
+  .picker-row { grid-template-columns: minmax(0, 1fr); }
+  .pair:lang(en) { grid-template-columns: minmax(0, 1fr); }
+}
+.panel { border-color: var(--edge); border-radius: .75rem; background: var(--ui-bg-3); color: var(--ui-text-sub); }
+.window-style-option { padding: 12px; border: 1px solid var(--ui-border-panel); border-radius: var(--ui-radius-card, 12px); color: var(--ui-text-main); }
+.window-copy:lang(en) { flex-basis: 12em; }
+.window-copy:lang(zh-CN) .fs-label, .control:lang(zh-CN) .fs-label, .chat-choice:lang(zh-CN) .fs-label { font-size: 12.5px; }
+.window-style-option:hover, .window-style-option[aria-pressed=true] { border-color: var(--brand); }
+.window-style-option[aria-pressed=true] { color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--ui-bg-3)); box-shadow: inset 0 0 0 1px var(--brand); }
+.window-style-option .badge { border: 1px solid color-mix(in srgb, var(--brand) 38%, var(--ui-border-panel)); background: color-mix(in srgb, var(--brand) 14%, var(--ui-bg-3)); color: var(--brand); font-size: 10px; line-height: 1.2; }
+.preview-window { border: 1px solid var(--ui-border-panel); background: var(--ui-bg-0); }
+.preview-bar { height: 30px; background: var(--ui-nav-bg, var(--ui-bg-1)); color: var(--ui-text-sub); border-bottom: 1px solid var(--ui-border-panel); }
+.lights i { width: 8px; height: 8px; border-radius: 50%; background: #ff6058; }
+.lights i:nth-child(2) { background: #ffbd2e; }
+.lights i:last-child { background: #28c840; }
+.preview-nav i, .preview-lines i { width: 18px; height: 4px; border-radius: 2px; background: var(--ui-text-dim); opacity: .4; }
+.preview-nav i:first-child { background: var(--brand); opacity: 1; }
+.preview-lines i { width: 62%; background: var(--ui-border-panel); opacity: 1; }
+.preview-lines i:last-child { width: 40%; }
+.control, .answer-preview > div { border-color: var(--edge); }
+.badge { padding: 3px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; line-height: 1.3; }
+.control .badge { padding: .125rem .375rem; border-radius: .25rem; font-size: 9px; font-weight: 500; }
+.active { color: var(--selected); background: var(--selected-bg); }
+.tile, .avatar { display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0; }
+.tile { width: 2rem; height: 2rem; border-radius: .5rem; }
+.toolbar-tile { width: 2.25rem; height: 2.25rem; }
+.avatar { width: 1.25rem; height: 1.25rem; font-size: 10px; border-radius: 50%; }
+.tile:not(.active), .badge:not(.active) { background: var(--tile); color: var(--muted); }
+.dot { width: .5rem; height: .5rem; flex-shrink: 0; border-radius: 50%; }
+.styles-list .choice + .choice { margin-top: .125rem; }
+.choice:lang(zh-CN):not(.chat-choice) .fs-label { font-size: 12px; }
+.choice:lang(zh-CN):not(.chat-choice) .fs-caption, .preview-body:lang(zh-CN) { font-size: 10px; }
+.choice { color: var(--ui-text-sub); border-color: transparent; transition: background-color .15s, border-color .15s; }
+.choice:hover { border-color: var(--edge); background: color-mix(in srgb, var(--ui-bg-4) 50%, transparent); }
+.choice[aria-pressed=true] { color: var(--ui-agent-500); background: var(--ui-agent-50); border-color: var(--ui-agent-100); }
+.is-dark .choice[aria-pressed=true] { color: var(--ui-agent-400); background: rgba(var(--ui-agent-400-rgb), .08); border-color: rgba(var(--ui-agent-400-rgb), .2); }
+.preferences .choice.sensitive[aria-pressed=true] { color: var(--selected); background: var(--selected-bg); border-color: var(--ui-brand-100); }
+.chat-options { gap: calc(1.5rem + 1px); }
+.chat-choice { position: relative; border-color: var(--edge); }
+.chat-choice + .chat-choice::before { content: ''; position: absolute; inset: calc(-.75rem - 2px) 0 auto; height: 1px; background: var(--edge); }
+@container (width > 40rem) {
+  .chat-choice:lang(en) + .chat-choice::before { inset: 0 auto 0 calc(-.75rem - 2px); width: 1px; height: auto; }
+}
+.preferences .chat-choice[aria-pressed=true] { color: var(--ui-text-main); background: color-mix(in srgb, var(--selected-bg) 50%, transparent); border-color: var(--ui-brand-300); }
+.chat-choice .active { background: color-mix(in srgb, var(--selected) 10%, var(--selected-bg)); }
+.chat-choice .badge:lang(zh-CN) { font-size: 9px; }
+</style>

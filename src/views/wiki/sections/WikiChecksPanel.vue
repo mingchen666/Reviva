@@ -1,4 +1,5 @@
 <script setup>
+import { resolvedLocale, t } from '@/i18n'
 import { computed, ref } from 'vue'
 
 const props = defineProps({
@@ -16,56 +17,56 @@ const props = defineProps({
 const emit = defineEmits(['run-lint', 'run-semantic-audit', 'run-evaluation', 'open-page'])
 const lintSummary = computed(() => props.lintReport?.summary || { error: 0, warning: 0, info: 0 })
 const severityFilter = ref('all')
-const severities = [
-  { value: 'error', label: '错误', icon: 'ri-close-circle-line' },
-  { value: 'warning', label: '警告', icon: 'ri-alert-line' },
-  { value: 'info', label: '提示', icon: 'ri-information-line' },
-]
+const severities = computed(() => [
+  { value: 'error', label: t('knowledge.wiki.sections.wiki-checks-panel.error'), icon: 'ri-close-circle-line' },
+  { value: 'warning', label: t('knowledge.wiki.sections.wiki-checks-panel.warning'), icon: 'ri-alert-line' },
+  { value: 'info', label: t('knowledge.wiki.sections.wiki-checks-panel.info'), icon: 'ri-information-line' },
+])
 const issues = computed(() => (Array.isArray(props.lintReport?.issues) ? props.lintReport.issues : []).filter(item => item && typeof item === 'object'))
 const filteredIssues = computed(() => issues.value.filter(item => severityFilter.value === 'all' || item.severity === severityFilter.value))
-const filterLabel = computed(() => severities.find(item => item.value === severityFilter.value)?.label || '问题')
+const filterLabel = computed(() => severities.value.find(item => item.value === severityFilter.value)?.label || t('knowledge.wiki.sections.wiki-checks-panel.issue'))
 const hasMissingDetails = computed(() => ['error', 'warning', 'info'].some(severity =>
   Number(lintSummary.value[severity] || 0) > issues.value.filter(item => item.severity === severity).length,
 ))
 const pagePaths = computed(() => new Set(props.pages.map(page => page.path)))
 
 // Explain the deterministic lint codes without suggesting an automatic write.
-const issueHelp = {
-  SCHEMA_MISSING: ['缺少 Wiki 规则文件', '补充 schema.md 后重新检查。'],
-  SCHEMA_TOO_LARGE: ['Wiki 规则文件过长', '精简 schema.md，保留页面规范和必要的维护规则。'],
-  REQUIRED_PAGE_MISSING: ['缺少导航页', '补充所列导航页，并链接已有知识页。'],
-  FRONTMATTER_INVALID: ['页面元数据格式无效', '检查页面开头的 YAML 元数据及分隔符格式。'],
-  PAGE_ID_MISSING: ['页面缺少 ID', '在页面元数据中补充唯一的 id。'],
-  PAGE_TYPE_INVALID: ['页面类型无效', '核对 type 是否与页面所在分类一致。'],
-  PAGE_STATUS_INVALID: ['页面状态无效', '核对 status，可用值为 active、stale、unsupported、review_required。'],
-  SOURCE_IDS_INVALID: ['来源列表格式错误', '将 source_ids 写为 YAML 列表，填写当前 Wiki 的真实来源 ID。'],
-  SOURCE_REFERENCE_MISSING: ['引用的来源不存在', '核对来源是否已移除，补充有效证据或修订失去支持的内容。'],
-  SUMMARY_SOURCE_MISSING: ['摘要未关联来源', '核对摘要对应的原文，在 source_ids 中补充真实来源 ID。'],
-  PAGE_SOURCE_MISSING: ['知识页缺少来源依据', '核对页面事实，为 source_ids 补充有效来源。'],
-  PAGE_ID_DUPLICATE: ['页面 ID 重复', '为所列页面设置不同的稳定 ID。'],
-  PAGE_TITLE_DUPLICATE: ['页面标题重复', '核对是否为同一主题；不同主题应使用可区分的标题。'],
-  PAGE_REGISTRY_MISSING: ['页面未登记', '刷新 Wiki 后重新检查，确认页面已纳入索引。'],
-  PAGE_REGISTRY_STALE: ['页面索引已过期', '刷新 Wiki 后重新检查，确认索引与当前页面一致。'],
-  LINK_BROKEN: ['链接失效', '检查目标页面是否存在，以及链接是否相对当前页面填写。例如摘要页链接到概念页应使用 ../concepts/文件名.md。'],
-  ASSET_MISSING: ['图片资源不存在', '核对图片路径及资源文件是否仍在当前 Wiki 中。'],
-  INDEX_COVERAGE_MISSING: ['首页导航未收录此页', '在 index.md 中添加指向该知识页的链接。'],
-  PAGE_ORPHAN: ['页面没有入站链接', '从导航页或相关知识页添加指向此页的链接。'],
-  SOURCE_SUMMARY_MISSING: ['已解析来源缺少摘要', '为该来源生成有证据支持的正式摘要页。'],
-  PAGE_REGISTRY_ORPHAN: ['索引引用了不存在的页面', '核对页面是否已删除或移动，再刷新 Wiki 索引。'],
-}
+const issueHelp = computed(() => ({
+  SCHEMA_MISSING: [t('knowledge.wiki.sections.wiki-checks-panel.missing-wiki-rules-file'), t('knowledge.wiki.sections.wiki-checks-panel.add-schema-md-then-run-the-check-again')],
+  SCHEMA_TOO_LARGE: [t('knowledge.wiki.sections.wiki-checks-panel.wiki-rules-file-is-too-long'), t('knowledge.wiki.sections.wiki-checks-panel.shorten-schema-md-and-keep-the-page-format-and-essenti')],
+  REQUIRED_PAGE_MISSING: [t('knowledge.wiki.sections.wiki-checks-panel.missing-navigation-page'), t('knowledge.wiki.sections.wiki-checks-panel.add-the-listed-navigation-pages-and-link-to-existing-k')],
+  FRONTMATTER_INVALID: [t('knowledge.wiki.sections.wiki-checks-panel.invalid-page-metadata-format'), t('knowledge.wiki.sections.wiki-checks-panel.check-the-yaml-metadata-and-delimiters-at-the-start-of')],
+  PAGE_ID_MISSING: [t('knowledge.wiki.sections.wiki-checks-panel.page-id-is-missing'), t('knowledge.wiki.sections.wiki-checks-panel.add-a-unique-id-to-the-page-metadata')],
+  PAGE_TYPE_INVALID: [t('knowledge.wiki.sections.wiki-checks-panel.invalid-page-type'), t('knowledge.wiki.sections.wiki-checks-panel.check-that-type-matches-the-page-category')],
+  PAGE_STATUS_INVALID: [t('knowledge.wiki.sections.wiki-checks-panel.invalid-page-status'), t('knowledge.wiki.sections.wiki-checks-panel.check-status-allowed-values-active-stale-unsupported-r')],
+  SOURCE_IDS_INVALID: [t('knowledge.wiki.sections.wiki-checks-panel.invalid-source-list-format'), t('knowledge.wiki.sections.wiki-checks-panel.write-source-ids-as-a-yaml-list-of-valid-source-ids-fr')],
+  SOURCE_REFERENCE_MISSING: [t('knowledge.wiki.sections.wiki-checks-panel.referenced-source-not-found'), t('knowledge.wiki.sections.wiki-checks-panel.check-whether-the-source-was-removed-add-valid-evidenc')],
+  SUMMARY_SOURCE_MISSING: [t('knowledge.wiki.sections.wiki-checks-panel.summary-has-no-linked-source'), t('knowledge.wiki.sections.wiki-checks-panel.check-the-original-material-and-add-its-source-id-to-s')],
+  PAGE_SOURCE_MISSING: [t('knowledge.wiki.sections.wiki-checks-panel.knowledge-page-has-no-source-evidence'), t('knowledge.wiki.sections.wiki-checks-panel.check-the-page-s-claims-and-add-valid-sources-to-sourc')],
+  PAGE_ID_DUPLICATE: [t('knowledge.wiki.sections.wiki-checks-panel.duplicate-page-id'), t('knowledge.wiki.sections.wiki-checks-panel.assign-a-different-stable-id-to-each-listed-page')],
+  PAGE_TITLE_DUPLICATE: [t('knowledge.wiki.sections.wiki-checks-panel.duplicate-page-title'), t('knowledge.wiki.sections.wiki-checks-panel.check-whether-these-pages-cover-the-same-topic-use-dis')],
+  PAGE_REGISTRY_MISSING: [t('knowledge.wiki.sections.wiki-checks-panel.page-is-not-registered'), t('knowledge.wiki.sections.wiki-checks-panel.refresh-the-wiki-and-run-the-check-again-to-confirm-th')],
+  PAGE_REGISTRY_STALE: [t('knowledge.wiki.sections.wiki-checks-panel.page-index-is-out-of-date'), t('knowledge.wiki.sections.wiki-checks-panel.refresh-the-wiki-and-run-the-check-again-to-update-the')],
+  LINK_BROKEN: [t('knowledge.wiki.sections.wiki-checks-panel.broken-link'), t('knowledge.wiki.sections.wiki-checks-panel.check-that-the-target-page-exists-and-the-relative-lin')],
+  ASSET_MISSING: [t('knowledge.wiki.sections.wiki-checks-panel.image-asset-not-found'), t('knowledge.wiki.sections.wiki-checks-panel.check-the-image-path-and-confirm-the-file-still-exists')],
+  INDEX_COVERAGE_MISSING: [t('knowledge.wiki.sections.wiki-checks-panel.page-is-missing-from-the-home-navigation'), t('knowledge.wiki.sections.wiki-checks-panel.add-a-link-to-this-knowledge-page-in-index-md')],
+  PAGE_ORPHAN: [t('knowledge.wiki.sections.wiki-checks-panel.page-has-no-incoming-links'), t('knowledge.wiki.sections.wiki-checks-panel.add-a-link-to-this-page-from-the-navigation-or-a-relat')],
+  SOURCE_SUMMARY_MISSING: [t('knowledge.wiki.sections.wiki-checks-panel.parsed-source-has-no-summary'), t('knowledge.wiki.sections.wiki-checks-panel.create-a-canonical-summary-page-backed-by-evidence-fro')],
+  PAGE_REGISTRY_ORPHAN: [t('knowledge.wiki.sections.wiki-checks-panel.index-references-a-missing-page'), t('knowledge.wiki.sections.wiki-checks-panel.check-whether-the-page-was-deleted-or-moved-then-refre')],
+}))
 function issueTitle(item) {
-  return issueHelp[item.code]?.[0] || item.code || '检查发现问题'
+  return issueHelp.value[item.code]?.[0] || item.code || t('knowledge.wiki.sections.wiki-checks-panel.issues-found')
 }
 function issueSuggestion(item) {
-  return issueHelp[item.code]?.[1] || '根据检查结果核对相关内容，修改后重新检查。'
+  return issueHelp.value[item.code]?.[1] || t('knowledge.wiki.sections.wiki-checks-panel.review-the-affected-content-make-corrections-and-run-t')
 }
 function issueDescription(item) {
-  return String(item.message || '').replace(/^Linked page does not exist: /, '链接指向的页面不存在：')
-    .replace(/^Unresolved (?:markdown|wikilink) link: /, '无法解析链接：')
-    .replace(/^Image asset does not exist: /, '图片资源不存在：')
+  return String(item.message || '').replace(/^Linked page does not exist: /, t('knowledge.wiki.sections.wiki-checks-panel.link-target-does-not-exist'))
+    .replace(/^Unresolved (?:markdown|wikilink) link: /, t('knowledge.wiki.sections.wiki-checks-panel.could-not-parse-link'))
+    .replace(/^Image asset does not exist: /, t('knowledge.wiki.sections.wiki-checks-panel.image-asset-not-found-2'))
 }
 function severityLabel(value) {
-  return severities.find(item => item.value === value)?.label || '问题'
+  return severities.value.find(item => item.value === value)?.label || t('knowledge.wiki.sections.wiki-checks-panel.issue')
 }
 function openIssuePage(item) {
   if (pagePaths.value.has(item.page_path)) emit('open-page', item.page_path)
@@ -73,7 +74,7 @@ function openIssuePage(item) {
 
 function formatDate(value) {
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(resolvedLocale.value, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 function metricValue(value) {
   return typeof value === 'number' ? `${Math.round(value * 1000) / 10}%` : '—'
@@ -82,62 +83,62 @@ function metricValue(value) {
 
 <template>
   <div class="wiki-checks-content" :class="{ 'is-dark': isDark }">
-    <section class="check-section" aria-label="健康检查">
+    <section class="check-section" :aria-label="$t('knowledge.wiki.sections.wiki-checks-panel.health-check')">
       <div class="section-heading">
-        <div><h3><i class="ri-shield-check-line" />健康检查</h3><p class="muted">检查链接、引用和页面结构</p></div>
-        <button class="action-button" :disabled="linting" @click="emit('run-lint')"><i :class="linting ? 'ri-loader-4-line spin' : 'ri-play-line'" />{{ linting ? '检查中' : '检查' }}</button>
+        <div><h3><i class="ri-shield-check-line" />{{ $t('knowledge.wiki.sections.wiki-checks-panel.health-check') }}</h3><p class="muted">{{ $t('knowledge.wiki.sections.wiki-checks-panel.check-links-citations-and-page-structure') }}</p></div>
+        <button class="action-button" :disabled="linting" @click="emit('run-lint')"><i :class="linting ? 'ri-loader-4-line spin' : 'ri-play-line'" />{{ linting ? t('knowledge.wiki.sections.wiki-checks-panel.checking') : t('knowledge.wiki.sections.wiki-checks-panel.check') }}</button>
       </div>
       <template v-if="lintReport">
-        <div class="check-counts" role="group" aria-label="按问题级别筛选">
+        <div class="check-counts" role="group" :aria-label="$t('knowledge.wiki.sections.wiki-checks-panel.filter-by-issue-level')">
           <button v-for="severity in severities" :key="severity.value" type="button" :class="[`metric-${severity.value}`, { selected: severityFilter === severity.value }]"
             :aria-pressed="severityFilter === severity.value" @click="severityFilter = severity.value">
             <i :class="severity.icon" /><b>{{ lintSummary[severity.value] || 0 }}</b> {{ severity.label }}
           </button>
         </div>
         <div class="issues-heading">
-          <span role="status">{{ severityFilter === 'all' ? '全部问题' : `${filterLabel}详情` }} · {{ filteredIssues.length }} 条</span>
-          <button type="button" class="show-all" :aria-pressed="severityFilter === 'all'" @click="severityFilter = 'all'">查看全部</button>
+          <span role="status">{{ severityFilter === 'all' ? t('knowledge.wiki.sections.wiki-checks-panel.all-issues') : t('knowledge.wiki.sections.wiki-checks-panel.value-details', { value1: (filterLabel) }) }} · {{ filteredIssues.length }} {{ $t('knowledge.wiki.sections.wiki-checks-panel.items') }}</span>
+          <button type="button" class="show-all" :aria-pressed="severityFilter === 'all'" @click="severityFilter = 'all'">{{ $t('knowledge.wiki.sections.wiki-checks-panel.view-all') }}</button>
         </div>
-        <p v-if="hasMissingDetails" class="empty-hint">这份报告的部分问题详情缺失，请点击“检查”重新生成完整报告。</p>
-        <ol v-if="filteredIssues.length" class="issue-list" aria-label="健康检查问题列表">
+        <p v-if="hasMissingDetails" class="empty-hint">{{ $t('knowledge.wiki.sections.wiki-checks-panel.some-issue-details-are-missing-select-check-to-generat') }}</p>
+        <ol v-if="filteredIssues.length" class="issue-list" :aria-label="$t('knowledge.wiki.sections.wiki-checks-panel.health-check-issues')">
           <li v-for="(item, index) in filteredIssues" :key="`${item.code}:${item.page_path || item.source_id || ''}:${index}`" class="issue-card">
             <div class="issue-title"><span class="issue-severity" :class="`metric-${item.severity}`">{{ severityLabel(item.severity) }}</span><h4>{{ issueTitle(item) }}</h4></div>
-            <button v-if="pagePaths.has(item.page_path)" type="button" class="issue-page" :aria-label="`打开页面 ${item.page_path}`" @click="openIssuePage(item)"><i class="ri-file-text-line" /><span>{{ item.page_path }}</span><i class="ri-arrow-right-up-line" /></button>
-            <p v-else-if="item.page_path" class="issue-location">涉及页面：{{ item.page_path }}（不在当前页面列表中）</p>
-            <p v-if="item.source_id" class="issue-location">来源：{{ item.source_id }}</p>
+            <button v-if="pagePaths.has(item.page_path)" type="button" class="issue-page" :aria-label="t('knowledge.wiki.sections.wiki-checks-panel.open-page-value', { value1: (item.page_path) })" @click="openIssuePage(item)"><i class="ri-file-text-line" /><span>{{ item.page_path }}</span><i class="ri-arrow-right-up-line" /></button>
+            <p v-else-if="item.page_path" class="issue-location">{{ $t('knowledge.wiki.sections.wiki-checks-panel.affected-pages') }}{{ item.page_path }}{{ $t('knowledge.wiki.sections.wiki-checks-panel.not-in-the-current-page-list') }}</p>
+            <p v-if="item.source_id" class="issue-location">{{ $t('knowledge.wiki.sections.wiki-checks-panel.source') }}{{ item.source_id }}</p>
             <p v-if="item.message" class="issue-description">{{ issueDescription(item) }}</p>
-            <p class="issue-suggestion"><strong>处理建议</strong>{{ issueSuggestion(item) }}</p>
-            <details v-if="item.code" class="issue-technical"><summary>检查代码</summary><code>{{ item.code }}</code></details>
+            <p class="issue-suggestion"><strong>{{ $t('knowledge.wiki.sections.wiki-checks-panel.suggested-action') }}</strong>{{ issueSuggestion(item) }}</p>
+            <details v-if="item.code" class="issue-technical"><summary>{{ $t('knowledge.wiki.sections.wiki-checks-panel.check-code') }}</summary><code>{{ item.code }}</code></details>
           </li>
         </ol>
-        <p v-else-if="!hasMissingDetails" class="empty-hint">{{ issues.length ? `本次检查没有${filterLabel}。可切换其他级别查看。` : '本次检查未发现问题。' }}</p>
+        <p v-else-if="!hasMissingDetails" class="empty-hint">{{ issues.length ? t('knowledge.wiki.sections.wiki-checks-panel.no-value-found-try-another-issue-level', { value1: (filterLabel) }) : t('knowledge.wiki.sections.wiki-checks-panel.no-issues-found') }}</p>
       </template>
-      <p v-else class="empty-hint">尚未检查，可随时运行本地检查。</p>
+      <p v-else class="empty-hint">{{ $t('knowledge.wiki.sections.wiki-checks-panel.not-checked-yet-you-can-run-a-local-check-anytime') }}</p>
     </section>
 
-    <section class="check-section" aria-label="AI 语义巡检">
+    <section class="check-section" :aria-label="$t('knowledge.wiki.sections.wiki-checks-panel.ai-semantic-review')">
       <div class="section-heading">
-        <div><h3><i class="ri-sparkling-2-line" />AI 语义巡检</h3><p class="muted">检查知识内容的语义一致性</p></div>
-        <button class="action-button" :disabled="!semanticAuditEnabled || auditing" @click="emit('run-semantic-audit')"><i :class="auditing ? 'ri-loader-4-line spin' : 'ri-play-line'" />{{ auditing ? '巡检中' : '巡检' }}</button>
+        <div><h3><i class="ri-sparkling-2-line" />{{ $t('knowledge.wiki.sections.wiki-checks-panel.ai-semantic-review') }}</h3><p class="muted">{{ $t('knowledge.wiki.sections.wiki-checks-panel.check-semantic-consistency-across-knowledge-pages') }}</p></div>
+        <button class="action-button" :disabled="!semanticAuditEnabled || auditing" @click="emit('run-semantic-audit')"><i :class="auditing ? 'ri-loader-4-line spin' : 'ri-play-line'" />{{ auditing ? t('knowledge.wiki.sections.wiki-checks-panel.reviewing') : t('knowledge.wiki.sections.wiki-checks-panel.review') }}</button>
       </div>
-      <p class="empty-hint">{{ semanticAuditEnabled ? (semanticAudit?.created_at ? `最近巡检 ${formatDate(semanticAudit.created_at)}` : '已启用，尚未运行') : '可在 WikiAgent 设置中开启' }}</p>
+      <p class="empty-hint">{{ semanticAuditEnabled ? (semanticAudit?.created_at ? t('knowledge.wiki.sections.wiki-checks-panel.last-reviewed-value', { value1: (formatDate(semanticAudit.created_at)) }) : t('knowledge.wiki.sections.wiki-checks-panel.enabled-not-run-yet')) : t('knowledge.wiki.sections.wiki-checks-panel.enable-this-in-wikiagent-settings') }}</p>
     </section>
 
-    <section class="check-section" aria-label="检索评估">
+    <section class="check-section" :aria-label="$t('knowledge.wiki.sections.wiki-checks-panel.retrieval-evaluation')">
       <div class="section-heading">
-        <div><h3><i class="ri-line-chart-line" />检索评估</h3><p class="muted">检查检索命中与引用质量，不改动页面。</p></div>
-        <button class="action-button" :disabled="evaluating" @click="emit('run-evaluation')"><i :class="evaluating ? 'ri-loader-4-line spin' : 'ri-play-line'" />{{ evaluating ? '评估中' : '运行评估' }}</button>
+        <div><h3><i class="ri-line-chart-line" />{{ $t('knowledge.wiki.sections.wiki-checks-panel.retrieval-evaluation') }}</h3><p class="muted">{{ $t('knowledge.wiki.sections.wiki-checks-panel.evaluate-search-results-and-citation-quality-without-c') }}</p></div>
+        <button class="action-button" :disabled="evaluating" @click="emit('run-evaluation')"><i :class="evaluating ? 'ri-loader-4-line spin' : 'ri-play-line'" />{{ evaluating ? t('knowledge.wiki.sections.wiki-checks-panel.evaluating') : t('knowledge.wiki.sections.wiki-checks-panel.run-evaluation') }}</button>
       </div>
-      <p v-if="!evaluation" class="empty-hint">尚无评估报告。运行后可查看当前 Wiki 的检索表现。</p>
+      <p v-if="!evaluation" class="empty-hint">{{ $t('knowledge.wiki.sections.wiki-checks-panel.no-evaluation-report-yet-run-an-evaluation-to-see-how') }}</p>
       <template v-else>
-        <div class="evaluation-meta"><span>{{ evaluation.case_count || 0 }} 条用例</span><span>{{ evaluation.status === 'empty' ? '评估集为空' : '最近一次评估' }}</span><time>{{ formatDate(evaluation.created_at) }}</time></div>
+        <div class="evaluation-meta"><span>{{ evaluation.case_count || 0 }} {{ $t('knowledge.wiki.sections.wiki-checks-panel.test-cases') }}</span><span>{{ evaluation.status === 'empty' ? t('knowledge.wiki.sections.wiki-checks-panel.evaluation-set-is-empty') : t('knowledge.wiki.sections.wiki-checks-panel.most-recent-evaluation') }}</span><time>{{ formatDate(evaluation.created_at) }}</time></div>
         <div class="evaluation-metrics">
           <div><span>Recall@5</span><strong :class="{ 'has-value': evaluation.metrics?.recall_at_5 != null }">{{ metricValue(evaluation.metrics?.recall_at_5) }}</strong></div>
           <div><span>Recall@10</span><strong :class="{ 'has-value': evaluation.metrics?.recall_at_10 != null }">{{ metricValue(evaluation.metrics?.recall_at_10) }}</strong></div>
           <div><span>MRR</span><strong :class="{ 'has-value': evaluation.metrics?.mrr != null }">{{ metricValue(evaluation.metrics?.mrr) }}</strong></div>
-          <div><span>引用有效率</span><strong :class="{ 'has-value': evaluation.metrics?.citation_validity != null, 'fully-valid': evaluation.metrics?.citation_validity === 1 }">{{ metricValue(evaluation.metrics?.citation_validity) }}</strong></div>
+          <div><span>{{ $t('knowledge.wiki.sections.wiki-checks-panel.citation-accuracy') }}</span><strong :class="{ 'has-value': evaluation.metrics?.citation_validity != null, 'fully-valid': evaluation.metrics?.citation_validity === 1 }">{{ metricValue(evaluation.metrics?.citation_validity) }}</strong></div>
         </div>
-        <details v-if="health?.scores" class="health-details"><summary>质量指标</summary><div class="health-scores"><span>搜索 <b>{{ metricValue(health.scores.search) }}</b></span><span>引用 <b>{{ metricValue(health.scores.citation) }}</b></span><span>覆盖 <b>{{ metricValue(health.scores.coverage) }}</b></span><span>结构 <b>{{ metricValue(health.scores.lint) }}</b></span></div></details>
+        <details v-if="health?.scores" class="health-details"><summary>{{ $t('knowledge.wiki.sections.wiki-checks-panel.quality-metrics') }}</summary><div class="health-scores"><span>{{ $t('knowledge.wiki.sections.wiki-checks-panel.search') }} <b>{{ metricValue(health.scores.search) }}</b></span><span>{{ $t('knowledge.wiki.sections.wiki-checks-panel.citations') }} <b>{{ metricValue(health.scores.citation) }}</b></span><span>{{ $t('knowledge.wiki.sections.wiki-checks-panel.coverage') }} <b>{{ metricValue(health.scores.coverage) }}</b></span><span>{{ $t('knowledge.wiki.sections.wiki-checks-panel.structure') }} <b>{{ metricValue(health.scores.lint) }}</b></span></div></details>
       </template>
     </section>
   </div>

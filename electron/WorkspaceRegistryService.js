@@ -1,6 +1,7 @@
 import path from 'node:path'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
+import { workspaceError } from './workspaceError.js'
 
 const REGISTRY_FILE = 'workspaces.json'
 const LEGACY_POINTER_FILE = 'workspace-root.json'
@@ -46,12 +47,12 @@ export class WorkspaceRegistryService {
     for (const workspace of this._data.workspaces) {
       const samePath = this._pathKey(workspace.rootPath) === this._pathKey(normalizedRoot)
       if (samePath && allowSamePath) continue
-      if (samePath) throw new Error('该目录已在工作空间列表中')
+      if (samePath) throw workspaceError('alreadyListed', '该目录已在工作空间列表中')
       const relativeToExisting = path.relative(workspace.rootPath, normalizedRoot)
       const relativeToCandidate = path.relative(normalizedRoot, workspace.rootPath)
       const insideExisting = relativeToExisting && !relativeToExisting.startsWith('..') && !path.isAbsolute(relativeToExisting)
       const containsExisting = relativeToCandidate && !relativeToCandidate.startsWith('..') && !path.isAbsolute(relativeToCandidate)
-      if (insideExisting || containsExisting) throw new Error(`工作空间不能与“${workspace.name}”互相嵌套`)
+      if (insideExisting || containsExisting) throw workspaceError('nestedWorkspace', `工作空间不能与“${workspace.name}”互相嵌套`, { name: workspace.name })
     }
   }
 
@@ -200,25 +201,25 @@ export class WorkspaceRegistryService {
 
   async validateWorkspace(rootPath, { requireDatabase = true, allowLegacyConfig = false } = {}) {
     const normalizedRoot = this.normalizeRoot(rootPath)
-    if (!normalizedRoot || !fs.existsSync(normalizedRoot)) return { valid: false, error: '工作目录不存在' }
+    if (!normalizedRoot || !fs.existsSync(normalizedRoot)) return { valid: false, errorCode: 'missingRoot', error: '工作目录不存在' }
     const config = await this.readWorkspaceConfig(normalizedRoot)
-    if ((!config || !config.workspaceId) && !allowLegacyConfig) return { valid: false, error: '缺少有效的 .reviva/config.json' }
+    if ((!config || !config.workspaceId) && !allowLegacyConfig) return { valid: false, errorCode: 'missingConfig', error: '缺少有效的 .reviva/config.json' }
     const dbPath = path.join(normalizedRoot, META_DIR, DB_FILE)
-    if (requireDatabase && !fs.existsSync(dbPath)) return { valid: false, error: '缺少 .reviva/reviva.db' }
+    if (requireDatabase && !fs.existsSync(dbPath)) return { valid: false, errorCode: 'missingDatabase', error: '缺少 .reviva/reviva.db' }
     const migrationPath = path.join(normalizedRoot, META_DIR, 'migration-state.json')
     if (fs.existsSync(migrationPath)) {
       try {
         const migration = JSON.parse(await fs.promises.readFile(migrationPath, 'utf-8'))
-        if (migration.status && migration.status !== 'completed') return { valid: false, error: '该工作空间迁移尚未完成' }
+        if (migration.status && migration.status !== 'completed') return { valid: false, errorCode: 'incomplete', error: '该工作空间迁移尚未完成' }
       } catch {
-        return { valid: false, error: '迁移状态文件损坏' }
+        return { valid: false, errorCode: 'corruptState', error: '迁移状态文件损坏' }
       }
     }
     return { valid: true, rootPath: normalizedRoot, config: config || null, dbPath }
   }
 
   async validateRegisteredWorkspace(workspace, { repairLegacyConfig = true } = {}) {
-    if (!workspace?.id || !workspace?.rootPath) return { valid: false, error: '工作空间注册记录无效' }
+    if (!workspace?.id || !workspace?.rootPath) return { valid: false, errorCode: 'invalidRecord', error: '工作空间注册记录无效' }
     const validation = await this.validateWorkspace(workspace.rootPath, {
       allowLegacyConfig: repairLegacyConfig,
     })
@@ -226,7 +227,7 @@ export class WorkspaceRegistryService {
 
     const configuredId = validation.config?.workspaceId
     if (configuredId && configuredId !== workspace.id) {
-      return { ...validation, valid: false, error: '工作空间 ID 与注册记录不一致' }
+      return { ...validation, valid: false, errorCode: 'idMismatch', error: '工作空间 ID 与注册记录不一致' }
     }
 
     if (!configuredId && repairLegacyConfig) {
@@ -251,7 +252,7 @@ export class WorkspaceRegistryService {
 
   async registerWorkspace(data, { setPending = false, setActive = false } = {}) {
     const normalized = this._normalizeEntry(data)
-    if (!normalized) throw new Error('工作空间路径无效')
+    if (!normalized) throw workspaceError('invalidPath', '工作空间路径无效')
     const byPath = this.findByPath(normalized.rootPath)
     const byId = this.findById(normalized.id)
     if (!byPath && !byId) this.assertNoWorkspaceNesting(normalized.rootPath)
@@ -273,7 +274,7 @@ export class WorkspaceRegistryService {
 
   async setPending(id) {
     const entry = this.findById(id)
-    if (!entry) throw new Error('工作空间不存在')
+    if (!entry) throw workspaceError('notFound', '工作空间不存在')
     this._data.pendingWorkspaceId = id === this._data.activeWorkspaceId ? null : id
     await this._writeRegistry()
     return this.getState()

@@ -1,0 +1,49 @@
+{
+  "groups": {
+    "global": "全局快捷键",
+    "app": "应用内",
+    "input": "输入框"
+  },
+  "actions": {
+    "global_invoke": { "name": "唤起应用", "description": "从任意位置呼出 Reviva 主窗口" },
+    "app_new": { "name": "新建对话", "description": "快速开启一个新的对话" },
+    "app_search": { "name": "命令面板", "description": "打开命令面板，搜索页面、设置和对话" },
+    "app_switch": { "name": "切换对话", "description": "在最近访问的对话之间循环切换" },
+    "input_send": { "name": "发送消息", "description": "发送当前输入框内容" },
+    "input_newline": { "name": "换行", "description": "在输入框中插入新行" }
+  },
+  "hints": {
+    "editBeforeEsc": "点击快捷键进行编辑，按下新的组合键后自动保存，按",
+    "editBetweenTriggers": "取消。全局快捷键在应用外也可使用；输入框中的",
+    "editAfterTriggers": "和",
+    "editEnd": "是固定触发符，不属于键盘快捷键。",
+    "globalFailure": "全局快捷键注册失败，可能与其他应用冲突：{items}。请更换组合键或关闭占用该快捷键的其他应用。",
+    "conflict": "与「{name}」冲突",
+    "conflictPair": "{first} 与 {second}",
+    "registrationFailure": "注册失败：可能与其他应用冲突",
+    "useAnyway": "仍然使用",
+    "recording": "按下组合键...",
+    "shortcutAria": "{name}：{keys}，{action}",
+    "editShortcut": "点击编辑"
+  },
+  "errors": {
+    "registration": "快捷键注册失败",
+    "globalConflict": "全局快捷键与其他应用冲突，已保留原快捷键",
+    "save": "快捷键保存失败，已恢复为上次保存的配置",
+    "needsModifier": "应用内快捷键必须包含 Ctrl、Shift 或 Alt 修饰键",
+    "invalidKey": "快捷键必须包含一个有效按键，不能只按修饰键",
+    "importEmpty": "文件中没有找到快捷键配置",
+    "importConflict": "导入配置存在快捷键冲突：{keys}",
+    "importInvalid": "无法读取快捷键配置。请检查 JSON 格式和快捷键值。",
+    "importFailed": "导入快捷键配置失败"
+  },
+  "actionsText": {
+    "reset": "恢复默认",
+    "export": "导出配置",
+    "import": "导入配置",
+    "saveFailedTitle": "保存失败",
+    "importComplete": "导入完成",
+    "imported": "快捷键配置已导入",
+    "importFailedTitle": "导入失败"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "notice": {
+    "title": "Network proxy",
+    "description": "Configure a proxy to access overseas APIs such as Anthropic and OpenAI. Providers in China can connect directly."
+  },
+  "mode": {
+    "title": "Proxy mode",
+    "description": "Choose how network requests use a proxy.",
+    "system": { "label": "System proxy", "description": "Use your operating system's proxy settings" },
+    "custom": { "label": "Custom proxy", "description": "Enter a host and port" },
+    "direct": { "label": "Direct connection", "description": "Connect without a proxy" }
+  },
+  "custom": {
+    "title": "Custom proxy",
+    "protocol": "Protocol",
+    "host": "Host",
+    "port": "Port",
+    "authRequired": "Authentication required",
+    "authDescription": "The proxy server requires a username and password.",
+    "username": "Username",
+    "password": "Password"
+  },
+  "actions": {
+    "test": "Test proxy",
+    "reset": "Restore defaults"
+  }
+}

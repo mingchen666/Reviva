@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   authRequest: Object,
@@ -11,6 +12,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['approve', 'deny'])
+const { t, locale } = useI18n()
 
 const showParams = ref(false)
 const allowSession = ref(false)
@@ -22,18 +24,18 @@ const isLiveMode = computed(() => !props.decision)
 const toolDisplay = computed(() => {
   const name = props.authRequest.toolName || ''
   const map = {
-    write_file:    { icon: 'ri-file-edit-line',     title: '文件写入授权',  desc: 'Agent 请求写入或创建文件，此操作可能修改您的文件，需要您的授权确认。' },
-    edit_file:     { icon: 'ri-file-text-line',     title: '文件编辑授权',  desc: 'Agent 请求编辑文件内容，此操作可能修改现有文件，需要您的授权确认。' },
-    exec_command:  { icon: 'ri-terminal-box-line',  title: '命令执行授权',  desc: 'Agent 请求执行系统命令，此操作可能影响系统状态，需要您的授权确认。' },
-    delete_file:   { icon: 'ri-delete-bin-line',    title: '文件删除授权',  desc: 'Agent 请求删除文件，此操作不可撤销，需要您的授权确认。' },
+    write_file:    { icon: 'ri-file-edit-line',     title: t('workchat.approval.writeTitle'), desc: t('workchat.approval.writeMessage') },
+    edit_file:     { icon: 'ri-file-text-line',     title: t('workchat.approval.editTitle'), desc: t('workchat.approval.editMessage') },
+    exec_command:  { icon: 'ri-terminal-box-line',  title: t('workchat.approval.commandTitle'), desc: t('workchat.approval.commandMessage') },
+    delete_file:   { icon: 'ri-delete-bin-line',    title: t('workchat.approval.deleteTitle'), desc: t('workchat.approval.deleteMessage') },
   }
   if (map[name]) return map[name]
-  return { icon: 'ri-shield-check-line', title: name || '操作授权', desc: 'Agent 请求执行一项敏感操作，需要您的授权确认。' }
+  return { icon: 'ri-shield-check-line', title: name || t('workchat.approval.sensitiveTitle'), desc: t('workchat.approval.sensitiveMessage') }
 })
 
 const riskLabel = computed(() => {
   const level = props.authRequest.riskLevel || 'medium'
-  return { low: '低风险', medium: '中风险', high: '高风险' }[level]
+  return t('workchat.approval.risk.' + level)
 })
 
 const riskBadge = computed(() => {
@@ -58,8 +60,8 @@ const decisionBadge = computed(() => {
 })
 
 const decisionLabel = computed(() => {
-  if (props.decision === 'approved') return '已允许'
-  if (props.decision === 'denied') return '已拒绝'
+  if (props.decision === 'approved') return t('workchat.approval.allowed')
+  if (props.decision === 'denied') return t('workchat.approval.denied')
   return ''
 })
 
@@ -101,6 +103,7 @@ function formatParams(params) {
   <Transition name="auth-slide" appear>
     <div class="auth-card-container rounded-xl overflow-hidden"
       :class="[
+        { 'auth-card--en': locale === 'en' },
         isDark ? 'bg-d3' : 'bg-l2',
         decision === 'approved'
           ? (isDark ? 'border border-output-400/20' : 'border border-emerald-200')
@@ -144,7 +147,7 @@ function formatParams(params) {
                 class="flex items-center gap-1 text-[11px] font-medium transition-colors"
                 :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'">
                 <i :class="showParams ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" class="text-[11px]" />
-                查看参数详情
+                {{ $t('workchat.approval.parameters') }}
               </button>
               <div v-if="showParams" class="mt-1.5 px-3 py-2 rounded-lg text-[11px] overflow-auto max-h-[100px] thin-scroll"
                 :class="isDark ? 'bg-d0 text-wt-dim' : 'bg-l1 text-lt-aux'">
@@ -157,7 +160,7 @@ function formatParams(params) {
             <label class="flex items-center gap-2 text-[11px] cursor-pointer select-none"
               :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
               <input type="checkbox" v-model="allowSession" class="w-[14px] h-[14px] rounded accent-brand-400" />
-              本次会话内允许同类操作
+              {{ $t('workchat.approval.allowSimilar') }}
             </label>
           </div>
         </div>
@@ -169,14 +172,14 @@ function formatParams(params) {
         <div class="px-4 py-2 flex items-center gap-2"
           :class="isDark ? 'border-t border-d4' : 'border-t border-bdrL'">
           <button @click="handleApprove"
-            class="h-7 px-4 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors"
+            class="auth-action-button h-7 px-4 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors"
             :class="isDark ? 'bg-brand-400/15 text-brand-400 hover:bg-brand-400/25' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-            <i class="ri-check-line text-[11px]" /> 允许执行
+            <i class="ri-check-line text-[11px]" /> {{ $t('workchat.approval.allow') }}
           </button>
           <button @click="handleDeny"
-            class="h-7 px-4 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors"
+            class="auth-action-button h-7 px-4 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors"
             :class="isDark ? 'bg-red-400/12 text-red-400 hover:bg-red-400/20' : 'bg-red-50 text-red-500 hover:bg-red-100'">
-            <i class="ri-close-line text-[11px]" /> 拒绝
+            <i class="ri-close-line text-[11px]" /> {{ $t('workchat.approval.deny') }}
           </button>
         </div>
       </template>
@@ -193,7 +196,7 @@ function formatParams(params) {
               class="flex items-center gap-1 text-[11px] font-medium transition-colors"
               :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'">
               <i :class="showParams ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" class="text-[11px]" />
-              查看参数详情
+              {{ $t('workchat.approval.parameters') }}
             </button>
             <div v-if="showParams" class="mt-1 px-3 py-2 rounded-lg text-[11px] overflow-auto max-h-[120px] thin-scroll"
               :class="isDark ? 'bg-d0 text-wt-dim' : 'bg-l1 text-lt-aux'">
@@ -208,6 +211,9 @@ function formatParams(params) {
 
 <style scoped>
 .auth-card-container { max-height: 280px; }
+.auth-card--en { max-height: min(360px, calc(100vh - 160px)); overflow-y: auto; }
+.auth-card--en .auth-action-button { height: auto; min-height: 28px; white-space: normal; line-height: 1.25; }
+.auth-card--en label { line-height: 1.4; }
 .auth-slide-enter-active { transition: all .25s ease-out; }
 .auth-slide-leave-active { transition: all .15s ease-in; }
 .auth-slide-enter-from { opacity: 0; transform: translateY(-8px); }

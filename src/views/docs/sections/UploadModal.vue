@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import MsModal from '@/components/MsModal/MsModal.vue'
 import { ref, computed, onBeforeUnmount } from 'vue'
 
@@ -32,13 +33,13 @@ const mediaPresetActiveIndex = ref(-1)
 const mediaPresetOptions = Object.freeze([
   {
     value: 'subtitle_first',
-    title: '字幕优先',
-    description: '优先读取已有字幕，无字幕时再调用语音转写。',
+    title: t('knowledge.docs.sections.upload-modal.subtitle-first'),
+    description: t('knowledge.docs.sections.upload-modal.prefer-existing-subtitles-and-transcribe-speech-only-w'),
   },
   {
     value: 'keyframe_enhanced',
-    title: '字幕 + 关键帧增强',
-    description: '生成文字稿，并提取关键画面辅助理解。',
+    title: t('knowledge.docs.sections.upload-modal.subtitles-keyframes'),
+    description: t('knowledge.docs.sections.upload-modal.generate-a-transcript-and-extract-keyframes-for-contex'),
   },
 ])
 
@@ -79,19 +80,19 @@ const selectedSpeechCapability = computed(() => props.speechProvider?.modelCapab
 const aliyunRequiresPublicUrl = computed(() => props.speechProvider?.id === 'aliyun_bailian_asr'
   && !selectedSpeechCapability.value?.inputModes?.includes('local_file'))
 const speechProviderTitle = computed(() => {
-  if (!props.speechProvider || props.speechProvider.unavailable) return '所选语音转文字服务当前不可用'
+  if (!props.speechProvider || props.speechProvider.unavailable) return t('knowledge.docs.sections.upload-modal.the-selected-speech-to-text-service-is-unavailable')
   const model = props.speechProvider.modelName || props.speechProvider.model || ''
   return `${props.speechProvider.name}${model ? ` · ${model}` : ''}`
 })
 const speechProviderDescription = computed(() => {
-  if (!props.speechProvider || props.speechProvider.unavailable) return '请先完善服务商配置，或在媒体解析设置中选择其他服务。'
-  if (props.speechProvider.id !== 'aliyun_bailian_asr') return '本地文件或远程媒体会按媒体解析设置中明确选择的服务提交。'
+  if (!props.speechProvider || props.speechProvider.unavailable) return t('knowledge.docs.sections.upload-modal.complete-the-provider-configuration-or-choose-another')
+  if (props.speechProvider.id !== 'aliyun_bailian_asr') return t('knowledge.docs.sections.upload-modal.local-files-and-remote-media-use-the-service-explicitl')
   const capability = selectedSpeechCapability.value
-  if (!capability) return '自定义百炼模型按异步文件转写接口调用，需要公网可访问的音视频文件直链。'
+  if (!capability) return t('knowledge.docs.sections.upload-modal.custom-bailian-models-use-asynchronous-file-transcript')
   const diarization = capability.supportsDiarization
-    ? (props.speechProvider.enableDiarization ? ' · 说话人分离建议不超过 2 小时' : '')
-    : ' · 不支持说话人分离'
-  return `${capability.inputModes.includes('local_file') ? '支持公网 URL 或本地文件' : '需要公网可访问的文件直链'} · ${props.speechProvider.modelLimitText}${diarization}`
+    ? (props.speechProvider.enableDiarization ? t('knowledge.docs.sections.upload-modal.speaker-diarization-is-recommended-for-files-under-2-h') : '')
+    : t('knowledge.docs.sections.upload-modal.speaker-diarization-is-not-supported')
+  return `${capability.inputModes.includes('local_file') ? t('knowledge.docs.sections.upload-modal.public-url-or-local-file-supported') : t('knowledge.docs.sections.upload-modal.a-publicly-accessible-direct-file-link-is-required')} · ${props.speechProvider.modelLimitText}${diarization}`
 })
 const selectedMediaPreset = computed(() => mediaPresetOptions.find(option => option.value === mediaPreset.value) || mediaPresetOptions[0])
 
@@ -152,7 +153,7 @@ function handleMediaPresetFocusOut(event) {
 }
 
 function jobStatusText(job) {
-  const map = { pending: '排队中', running: '处理中', succeeded: '已完成', partial: '部分完成', failed: '失败', interrupted: '已中断' }
+  const map = { pending: t('knowledge.docs.sections.upload-modal.queued'), running: t('knowledge.docs.sections.upload-modal.processing'), succeeded: t('knowledge.docs.sections.upload-modal.complete'), partial: t('knowledge.docs.sections.upload-modal.partially-complete'), failed: t('knowledge.docs.sections.upload-modal.failed'), interrupted: t('knowledge.docs.sections.upload-modal.interrupted') }
   return map[job.status] || job.status
 }
 
@@ -197,8 +198,8 @@ async function pickFiles() {
   const paths = await api()?.openFile?.({
     properties: ['openFile', 'multiSelections'],
     filters: [
-      { name: '所有支持的文件', extensions: ['pdf', 'docx', 'doc', 'txt', 'md', 'markdown', 'xlsx', 'xls', 'pptx', 'ppt', 'png', 'jpg', 'jpeg', 'gif', 'csv', 'json', 'js', 'ts', 'py', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'opus', 'mp4', 'mov', 'mkv', 'webm', 'm4v', 'avi'] },
-      { name: '所有文件', extensions: ['*'] },
+      { name: t('knowledge.docs.sections.upload-modal.all-supported-files'), extensions: ['pdf', 'docx', 'doc', 'txt', 'md', 'markdown', 'xlsx', 'xls', 'pptx', 'ppt', 'png', 'jpg', 'jpeg', 'gif', 'csv', 'json', 'js', 'ts', 'py', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'opus', 'mp4', 'mov', 'mkv', 'webm', 'm4v', 'avi'] },
+      { name: t('knowledge.docs.sections.upload-modal.all-files'), extensions: ['*'] },
     ],
   })
   if (!paths || paths.length === 0) return
@@ -300,10 +301,10 @@ onBeforeUnmount(closeMediaPresetMenu)
           <i class="ri-upload-cloud-2-line text-[18px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
         </div>
         <div>
-          <div class="text-[14px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">添加文档</div>
+          <div class="text-[14px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.docs.sections.upload-modal.add-documents') }}</div>
           <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
             <i class="ri-folder-line text-[12px] mr-0.5" />
-            {{ currentPath || '根目录' }}
+            {{ currentPath || t('knowledge.docs.sections.upload-modal.root-folder') }}
           </div>
         </div>
       </div>
@@ -317,21 +318,21 @@ onBeforeUnmount(closeMediaPresetMenu)
         :class="tab === 'local'
           ? (isDark ? 'bg-d3 text-wt-main shadow-sm' : 'bg-white text-lt-main shadow-sm')
           : (isDark ? 'text-wt-dim hover:text-wt-aux' : 'text-lt-sub hover:text-lt-main')">
-        <i class="ri-folder-upload-line text-[14px]" />本地文件
+        <i class="ri-folder-upload-line text-[14px]" />{{ $t('knowledge.docs.sections.upload-modal.local-files') }}
       </button>
       <button @click="tab = 'url'"
         class="flex-1 h-8 rounded-md text-[14px] font-medium transition-all flex items-center justify-center gap-1.5"
         :class="tab === 'url'
           ? (isDark ? 'bg-d3 text-wt-main shadow-sm' : 'bg-white text-lt-main shadow-sm')
           : (isDark ? 'text-wt-dim hover:text-wt-aux' : 'text-lt-sub hover:text-lt-main')">
-        <i class="ri-global-line text-[14px]" />网页 URL
+        <i class="ri-global-line text-[14px]" />{{ $t('knowledge.docs.sections.upload-modal.web-page-url') }}
       </button>
       <button @click="tab = 'media'"
         class="flex-1 h-8 rounded-md text-[14px] font-medium transition-all flex items-center justify-center gap-1.5"
         :class="tab === 'media'
           ? (isDark ? 'bg-d3 text-wt-main shadow-sm' : 'bg-white text-lt-main shadow-sm')
           : (isDark ? 'text-wt-dim hover:text-wt-aux' : 'text-lt-sub hover:text-lt-main')">
-        <i class="ri-movie-2-ai-line text-[14px]" />音视频链接
+        <i class="ri-movie-2-ai-line text-[14px]" />{{ $t('knowledge.docs.sections.upload-modal.audio-video-link') }}
       </button>
     </div>
 
@@ -355,10 +356,10 @@ onBeforeUnmount(closeMediaPresetMenu)
           </div>
           <div class="text-center">
             <p class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-              {{ isDragging ? '松开以添加文件' : '点击选择或拖放文件到这里' }}
+              {{ isDragging ? t('knowledge.docs.sections.upload-modal.release-to-add-files') : t('knowledge.docs.sections.upload-modal.select-or-drag-and-drop-files-here') }}
             </p>
             <p class="text-[10px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              支持 PDF、Office、Markdown、图片，以及常见音频和视频格式
+              {{ $t('knowledge.docs.sections.upload-modal.supports-pdf-office-documents-markdown-images-and-comm') }}
             </p>
           </div>
         </div>
@@ -384,7 +385,7 @@ onBeforeUnmount(closeMediaPresetMenu)
       <div v-if="pickedFiles.length > 0" class="mt-2 text-[12px] flex items-center gap-1"
         :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
         <i class="ri-information-line text-[14px]" />
-        已选择 {{ pickedFiles.length }} 个文件
+        {{ $t('knowledge.docs.sections.upload-modal.selected') }} {{ pickedFiles.length }} {{ $t('knowledge.docs.sections.upload-modal.files') }}
       </div>
       <div
         v-if="pickedMediaFiles.length && aliyunRequiresPublicUrl"
@@ -392,10 +393,10 @@ onBeforeUnmount(closeMediaPresetMenu)
         :class="isDark ? 'media-route-notice--dark' : 'media-route-notice--light'">
         <i class="ri-link-unlink-m" />
         <div class="min-w-0 flex-1">
-          <strong>当前百炼模型不能直接接收本地文件</strong>
-          <span>文件仍可保存到文档库；自动转录请改用公网音视频直链，或在媒体解析设置中选择支持文件上传的服务。</span>
+          <strong>{{ $t('knowledge.docs.sections.upload-modal.the-selected-bailian-model-cannot-receive-local-files') }}</strong>
+          <span>{{ $t('knowledge.docs.sections.upload-modal.files-can-still-be-saved-to-your-library-for-automatic') }}</span>
         </div>
-        <button type="button" @click="switchToMediaLink">使用音视频链接</button>
+        <button type="button" @click="switchToMediaLink">{{ $t('knowledge.docs.sections.upload-modal.use-an-audio-video-link') }}</button>
       </div>
     </div>
 
@@ -409,11 +410,11 @@ onBeforeUnmount(closeMediaPresetMenu)
             <i class="ri-settings-3-line text-[18px]" :class="isDark ? 'text-amber-400' : 'text-amber-600'" />
           </div>
           <div class="flex-1">
-            <div class="text-[12px] font-semibold" :class="isDark ? 'text-amber-400' : 'text-amber-700'">尚未选择网页解析引擎</div>
+            <div class="text-[12px] font-semibold" :class="isDark ? 'text-amber-400' : 'text-amber-700'">{{ $t('knowledge.docs.sections.upload-modal.no-web-processing-engine-selected') }}</div>
             <p class="text-[11px] mt-1 leading-relaxed" :class="isDark ? 'text-amber-400/80' : 'text-amber-600'">
-              请先在文档解析设置中选择 Jina Reader、Firecrawl 或 Tavily Extract。
+              {{ $t('knowledge.docs.sections.upload-modal.select-jina-reader-firecrawl-or-tavily-extract-in-docu') }}
             </p>
-            <button class="mt-2 text-[10.5px] font-medium" :class="isDark ? 'text-brand-400' : 'text-brand-600'" @click="openWebSettings">去解析设置</button>
+            <button class="mt-2 text-[10.5px] font-medium" :class="isDark ? 'text-brand-400' : 'text-brand-600'" @click="openWebSettings">{{ $t('knowledge.docs.sections.upload-modal.open-processing-settings') }}</button>
           </div>
         </div>
       </div>
@@ -421,7 +422,7 @@ onBeforeUnmount(closeMediaPresetMenu)
       <div class="space-y-3">
         <div>
           <label class="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
-            :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">URL 地址</label>
+            :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.upload-modal.url') }}</label>
           <input v-model="urlInput" type="text" placeholder="https://example.com/article"
             class="w-full h-9 px-3 rounded-lg text-[12px] outline-none"
             :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim' : 'bg-l3 border border-bdrF text-lt-sub placeholder-lt-aux'" />
@@ -430,21 +431,21 @@ onBeforeUnmount(closeMediaPresetMenu)
           <div class="flex items-center justify-between gap-3">
             <div>
               <div class="text-[11.5px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ selectedProvider.name }}</div>
-              <div class="text-[10px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ selectedProviderConfig?.apiKeyConfigured ? `已配置 Key ${selectedProviderConfig.apiKeyMasked}` : '未配置 API Key' }}</div>
+              <div class="text-[10px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ selectedProviderConfig?.apiKeyConfigured ? t('knowledge.docs.sections.upload-modal.key-configured-value', { value1: (selectedProviderConfig.apiKeyMasked) }) : t('knowledge.docs.sections.upload-modal.api-key-not-configured') }}</div>
             </div>
-            <button class="text-[10.5px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" @click="openWebSettings">解析设置</button>
+            <button class="text-[10.5px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" @click="openWebSettings">{{ $t('knowledge.docs.sections.upload-modal.processing-settings') }}</button>
           </div>
         </div>
         <label class="flex items-start gap-2 text-[11px]" :class="supportsHtml ? (isDark ? 'text-wt-sub' : 'text-lt-sub') : (isDark ? 'text-wt-dim' : 'text-lt-aux')">
           <input v-model="includeHtml" type="checkbox" class="mt-0.5" :disabled="!supportsHtml" />
-          <span>同时保存 HTML <span v-if="!supportsHtml">（{{ selectedProvider?.name || '当前引擎' }} 仅支持 Markdown）</span><span v-else-if="selectedProvider?.id === 'jina'">（可能额外发起一次请求）</span></span>
+          <span>{{ $t('knowledge.docs.sections.upload-modal.save-html-copy') }} <span v-if="!supportsHtml">（{{ selectedProvider?.name || t('knowledge.docs.sections.upload-modal.current-engine') }} {{ $t('knowledge.docs.sections.upload-modal.markdown-only') }}</span><span v-else-if="selectedProvider?.id === 'jina'">{{ $t('knowledge.docs.sections.upload-modal.may-send-an-additional-request') }}</span></span>
         </label>
-        <div class="text-[10.5px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">仅导入当前页面；Markdown 中的远程图片 URL 保持不变，不下载到本地。</div>
+        <div class="text-[10.5px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.upload-modal.imports-this-page-only-remote-image-urls-in-markdown-a') }}</div>
 
         <div v-if="webJobs.length" class="pt-2 border-t" :class="isDark ? 'border-d4' : 'border-bdrL'">
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[10.5px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">最近导入</span>
-            <button class="text-[10px]" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'" @click="emit('clear-web-jobs')">清除已完成记录</button>
+            <span class="text-[10.5px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.docs.sections.upload-modal.recent-imports') }}</span>
+            <button class="text-[10px]" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'" @click="emit('clear-web-jobs')">{{ $t('knowledge.docs.sections.upload-modal.clear-completed-items') }}</button>
           </div>
           <div class="max-h-[150px] overflow-y-auto thin-scroll space-y-1.5">
             <div v-for="job in recentWebJobs" :key="job.id" class="rounded-lg px-2.5 py-2 flex items-center gap-2" :class="isDark ? 'bg-d0' : 'bg-l3'">
@@ -454,8 +455,8 @@ onBeforeUnmount(closeMediaPresetMenu)
                 <div class="text-[9.5px]" :class="jobTone(job)">{{ jobStatusText(job) }} · {{ job.progress || 0 }}%</div>
                 <div v-if="job.error_message" class="text-[9.5px] mt-0.5 truncate" :class="isDark ? 'text-red-300/80' : 'text-red-500'" :title="job.error_message">{{ job.error_message }}</div>
               </div>
-              <button v-if="job.status === 'succeeded' || job.status === 'partial'" class="text-[10px] text-brand-400" @click="emit('open-web-result', job)">打开</button>
-              <button v-if="job.status === 'failed' || job.status === 'interrupted'" class="text-[10px] text-brand-400" @click="emit('retry-web-job', job.id)">重试</button>
+              <button v-if="job.status === 'succeeded' || job.status === 'partial'" class="text-[10px] text-brand-400" @click="emit('open-web-result', job)">{{ $t('knowledge.docs.sections.upload-modal.open') }}</button>
+              <button v-if="job.status === 'failed' || job.status === 'interrupted'" class="text-[10px] text-brand-400" @click="emit('retry-web-job', job.id)">{{ $t('knowledge.docs.sections.upload-modal.retry') }}</button>
               <button v-if="!['pending','running'].includes(job.status)" class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" @click="emit('delete-web-job', job.id)"><i class="ri-close-line" /></button>
             </div>
           </div>
@@ -472,9 +473,9 @@ onBeforeUnmount(closeMediaPresetMenu)
             <i class="ri-link-m text-[18px]" :class="isDark ? 'text-brand-400' : 'text-brand-600'" />
           </div>
           <div class="min-w-0">
-            <div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">远程音视频解析</div>
+            <div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.docs.sections.upload-modal.remote-audio-video-processing') }}</div>
             <p class="text-[11px] mt-1 leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              支持B站BV/b23 链接和音视频文件url。B 站优先读取当前分P字幕，无字幕时再下载音轨。
+              {{ $t('knowledge.docs.sections.upload-modal.supports-bilibili-bv-b23-links-and-direct-audio-video') }}
             </p>
           </div>
         </div>
@@ -494,22 +495,22 @@ onBeforeUnmount(closeMediaPresetMenu)
           <strong>{{ speechProviderTitle }}</strong>
           <small>{{ speechProviderDescription }}</small>
         </div>
-        <button type="button" @click="openMediaSettings">更改</button>
+        <button type="button" @click="openMediaSettings">{{ $t('knowledge.docs.sections.upload-modal.change') }}</button>
       </div>
 
       <div>
         <label class="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
-          :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">音视频地址</label>
-        <input v-model="mediaUrlInput" type="text" placeholder="BV1xx...、https://b23.tv/... 或 https://.../video.mp4"
+          :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.upload-modal.audio-video-url') }}</label>
+        <input v-model="mediaUrlInput" type="text" :placeholder="$t('knowledge.docs.sections.upload-modal.bv1xx-https-b23-tv-or-https-video-mp4')"
           class="w-full h-9 px-3 rounded-lg text-[12px] outline-none"
           :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim' : 'bg-l3 border border-bdrF text-lt-sub placeholder-lt-aux'" />
-        <div v-if="mediaUrlInput && !validMediaUrl" class="text-[10px] mt-1.5 text-red-400">请输入 B 站视频链接，或带受支持扩展名的公网音视频直链。</div>
+        <div v-if="mediaUrlInput && !validMediaUrl" class="text-[10px] mt-1.5 text-red-400">{{ $t('knowledge.docs.sections.upload-modal.enter-a-bilibili-video-link-or-a-public-audio-video-ur') }}</div>
       </div>
 
       <div>
         <label class="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
-          :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">显示标题（可选）</label>
-        <input v-model="mediaTitle" type="text" placeholder="留空则读取来源标题或文件名"
+          :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.upload-modal.display-title-optional') }}</label>
+        <input v-model="mediaTitle" type="text" :placeholder="$t('knowledge.docs.sections.upload-modal.leave-blank-to-use-the-source-title-or-file-name')"
           class="w-full h-9 px-3 rounded-lg text-[12px] outline-none"
           :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim' : 'bg-l3 border border-bdrF text-lt-sub placeholder-lt-aux'" />
       </div>
@@ -517,7 +518,7 @@ onBeforeUnmount(closeMediaPresetMenu)
       <div class="media-preset-row grid grid-cols-[1fr_auto] gap-3 items-end">
         <div ref="mediaPresetRoot" class="media-preset-select" @focusout="handleMediaPresetFocusOut">
           <label class="block text-[10px] font-bold uppercase tracking-wider mb-1.5"
-            :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">解析方式</label>
+            :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.upload-modal.processing-method') }}</label>
           <button
             type="button"
             class="media-preset-select__trigger"
@@ -527,7 +528,7 @@ onBeforeUnmount(closeMediaPresetMenu)
             ]"
             role="combobox"
             aria-haspopup="listbox"
-            aria-label="选择媒体解析方式"
+            :aria-label="$t('knowledge.docs.sections.upload-modal.choose-a-media-processing-method')"
             :aria-expanded="mediaPresetOpen"
             @click="toggleMediaPresetMenu"
             @keydown="handleMediaPresetKeydown">
@@ -569,12 +570,12 @@ onBeforeUnmount(closeMediaPresetMenu)
         <div class="h-9 px-3 rounded-lg flex items-center gap-1.5 text-[10.5px] border"
           :class="isDark ? 'border-d4 text-wt-aux bg-d0' : 'border-bdrF text-lt-aux bg-l3'">
           <i :class="mediaSourceType === 'bilibili' ? 'ri-bilibili-line' : 'ri-download-cloud-2-line'" class="text-[14px]" />
-          {{ mediaSourceType === 'bilibili' ? 'B 站来源' : '公网直链' }}
+          {{ mediaSourceType === 'bilibili' ? t('knowledge.docs.sections.upload-modal.bilibili-source') : t('knowledge.docs.sections.upload-modal.public-direct-link') }}
         </div>
       </div>
 
       <div class="text-[10.5px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-        将使用媒体解析设置中显示的语音转文字服务；只有选择“自动”时才使用默认服务商。文档目录只保存安全的媒体引用，不写入原始或签名 URL。
+        {{ $t('knowledge.docs.sections.upload-modal.uses-the-speech-to-text-service-shown-in-media-process') }}
       </div>
       <div v-if="mediaError" class="rounded-lg px-3 py-2 text-[11px] border"
         :class="isDark ? 'border-red-400/25 bg-red-400/8 text-red-300' : 'border-red-200 bg-red-50 text-red-600'">
@@ -584,7 +585,7 @@ onBeforeUnmount(closeMediaPresetMenu)
 
     <template #footer="{ close }">
       <button @click="close()" class="px-4 py-2 rounded-lg text-[13px] font-medium transition-colors"
-        :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+        :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ $t('knowledge.docs.sections.upload-modal.cancel') }}</button>
       <button @click="handleSubmit"
         :disabled="tab === 'local' ? pickedFiles.length === 0 : (tab === 'url' ? !canSubmitUrl : !canSubmitMedia)"
         class="px-4 py-2 rounded-lg text-[13px] font-medium transition-all flex items-center gap-1"
@@ -593,10 +594,10 @@ onBeforeUnmount(closeMediaPresetMenu)
           : (isDark ? 'bg-d0 text-wt-dim cursor-not-allowed' : 'bg-l4 text-lt-aux cursor-not-allowed')">
         <i class="ri-upload-2-line text-[13px]" />
         <span>{{ tab === 'local'
-          ? (pickedFiles.length > 0 ? `上传 ${pickedFiles.length} 个文件` : '上传')
+          ? (pickedFiles.length > 0 ? t('knowledge.docs.sections.upload-modal.upload-value-files', { value1: (pickedFiles.length) }) : t('knowledge.docs.sections.upload-modal.upload'))
           : tab === 'url'
-            ? (webSubmitting ? '创建任务中' : '导入网页')
-            : (mediaSubmitting ? '正在登记' : '添加并解析') }}</span>
+            ? (webSubmitting ? t('knowledge.docs.sections.upload-modal.creating-task') : t('knowledge.docs.sections.upload-modal.import-web-page'))
+            : (mediaSubmitting ? t('knowledge.docs.sections.upload-modal.registering') : t('knowledge.docs.sections.upload-modal.add-and-process')) }}</span>
       </button>
     </template>
   </MsModal>

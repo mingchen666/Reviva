@@ -67,8 +67,8 @@ async function handlePaste(e) {
           <i class="ri-attachment-2 text-[14px]" />
         </div>
         <div class="min-w-0">
-          <div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">本地附件</div>
-          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">文件、文件夹、图片</div>
+          <div class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.attach.local') }}</div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.attach.types') }}</div>
         </div>
       </div>
     </div>
@@ -80,14 +80,14 @@ async function handlePaste(e) {
           class="h-10 rounded-lg flex items-center justify-center gap-1.5 text-[11px] font-medium transition-colors"
           :class="isDark ? 'text-wt-sub bg-d0 hover:bg-d4' : 'text-lt-sub bg-white hover:bg-l4'">
           <i class="ri-file-line text-[13px] text-emerald-400" />
-          <span>选择文件</span>
+          <span>{{ $t('workchat.attach.chooseFile') }}</span>
         </button>
         <button
           @click="emit('add-ctx', { type: 'local_folder' })"
           class="h-10 rounded-lg flex items-center justify-center gap-1.5 text-[11px] font-medium transition-colors"
           :class="isDark ? 'text-wt-sub bg-d0 hover:bg-d4' : 'text-lt-sub bg-white hover:bg-l4'">
           <i class="ri-folder-line text-[13px] text-amber-400" />
-          <span>选择文件夹</span>
+          <span>{{ $t('workchat.attach.chooseFolder') }}</span>
         </button>
       </div>
 
@@ -100,15 +100,15 @@ async function handlePaste(e) {
           ? (isDark ? 'bg-brand-400/12 text-brand-400 border-brand-400/30' : 'bg-brand-50 text-brand-500 border-brand-300')
           : (isDark ? 'bg-d0 text-wt-dim border-d4 hover:border-brand-400/20' : 'bg-white text-lt-aux border-bdrF hover:border-brand-300')">
         <i :class="isDragOver ? 'ri-upload-cloud-2-line' : 'ri-clipboard-line'" class="text-[17px]" />
-        <span>{{ isDragOver ? '释放以添加文件' : '拖放或粘贴文件' }}</span>
-        <span class="text-[10px]" :class="isDark ? 'text-wt-dim/70' : 'text-lt-aux/70'">图片会作为附件加入</span>
+        <span>{{ $t(isDragOver ? 'workchat.attach.drop' : 'workchat.attach.dropOrPaste') }}</span>
+        <span class="text-[10px]" :class="isDark ? 'text-wt-dim/70' : 'text-lt-aux/70'">{{ $t('workchat.attach.imageAdded') }}</span>
       </div>
 
     </div>
 
     <div class="px-3 py-1.5 flex items-center justify-between" :class="isDark ? 'border-t border-d4' : 'border-t border-bdrL'">
-      <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">仅添加本地上下文</span>
-      <button @click="emit('close')" class="text-[10px]" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'">关闭</button>
+      <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.attach.localContextOnly') }}</span>
+      <button @click="emit('close')" class="text-[10px]" :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'">{{ $t('workchat.common.close') }}</button>
     </div>
   </div>
 </template>

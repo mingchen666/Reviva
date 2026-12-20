@@ -1,0 +1,14 @@
+{
+  "intro": {"title": "Reviva Agents 长期记忆", "description": "Agent 在对话中自动学习并写入记忆，跨对话持久保留。语义记忆在每次 Agent 运行时自动注入到全局记忆文件，程序记忆按需调用，情节记忆保留对话历史。你也可以手动添加记忆条目。"},
+  "types": {
+    "semantic": {"label": "语义", "description": "事实与偏好，每次对话自动加载"},
+    "procedural": {"label": "程序", "description": "技能与指令，Agent 按需调用"},
+    "episodic": {"label": "情节", "description": "对话摘要，保留历史经验"}
+  },
+  "filters": {"all": "全部", "semantic": "语义", "procedural": "程序", "episodic": "情节"},
+  "actions": {"add": "手动添加", "search": "搜索记忆内容...", "loading": "加载中...", "save": "保存", "cancel": "取消", "edit": "编辑", "delete": "删除", "empty": "没有匹配的记忆", "emptyHint": "Agent 在对话中会自动积累记忆"},
+  "source": {"agent": "Agent 自动", "manual": "手动添加"},
+  "modal": {
+    "title": "手动添加记忆", "type": "记忆类型", "content": "记忆内容", "placeholder": "输入要添加的记忆内容，例如：项目使用 pnpm 管理 monorepo...", "tooLong": "超出字数限制", "add": "添加"
+  }
+}

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   toolCall: Object,
@@ -10,6 +11,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['retry'])
+const { t, locale } = useI18n()
 
 const showDetails = ref(false)
 
@@ -126,27 +128,27 @@ function isMeaningfulToolName(name) {
 }
 
 function skillActionLabel(name) {
-  if (name === 'ls') return '浏览 Skill'
-  if (name === 'glob' || name === 'grep') return '检索 Skill'
-  return '读取 Skill'
+  if (name === 'ls') return t('workchat.tools.actions.browseSkill')
+  if (name === 'glob' || name === 'grep') return t('workchat.tools.actions.searchSkill')
+  return t('workchat.tools.actions.readSkill')
 }
 
 const displayName = computed(() => {
-  if (isKbSearch.value) return '知识库检索'
+  if (isKbSearch.value) return t('workchat.tools.actions.knowledgeSearch')
   if (isSkillAccess.value) {
     const suffix = skillRelativePath.value && skillRelativePath.value !== 'SKILL.md' ? `/${skillRelativePath.value}` : ''
     return `${skillActionLabel(toolName.value)}：${skillDisplayId.value}${suffix}`
   }
   const labels = {
-    read_file: '读取文件',
-    write_file: '写入文件',
-    edit_file: '编辑文件',
-    ls: '列出目录',
-    glob: '查找文件',
-    grep: '搜索文本',
+    read_file: t('workchat.tools.actions.readFile'),
+    write_file: t('workchat.tools.actions.writeFile'),
+    edit_file: t('workchat.tools.actions.editFile'),
+    ls: t('workchat.tools.actions.listDirectory'),
+    glob: t('workchat.tools.actions.findFile'),
+    grep: t('workchat.tools.actions.searchText'),
   }
   if (labels[toolName.value]) return labels[toolName.value]
-  return isMeaningfulToolName(toolName.value) ? toolName.value : '工具调用'
+  return isMeaningfulToolName(toolName.value) ? toolName.value : t('workchat.tools.actions.toolCall')
 })
 
 const statusIcon = computed(() => {
@@ -159,17 +161,17 @@ const statusIcon = computed(() => {
 const statusLabel = computed(() => {
   const s = effectiveStatus.value
   if (isKbSearch.value) {
-    if (s === 'running') return '检索中'
-    if (s === 'completed') return '已检索'
-    return '检索失败'
+    if (s === 'running') return t('workchat.tools.states.searching')
+    if (s === 'completed') return t('workchat.tools.states.searched')
+    return t('workchat.tools.states.searchFailed')
   }
   if (isSkillAccess.value) {
-    if (s === 'running') return toolName.value === 'ls' ? '浏览中' : (toolName.value === 'grep' || toolName.value === 'glob' ? '检索中' : '加载中')
-    if (s === 'completed') return '已加载'
+    if (s === 'running') return t(toolName.value === 'ls' ? 'workchat.tools.states.browsing' : (toolName.value === 'grep' || toolName.value === 'glob' ? 'workchat.tools.states.searching' : 'workchat.tools.states.loading'))
+    if (s === 'completed') return t('workchat.tools.states.loaded')
   }
-  if (s === 'running') return '执行中'
-  if (s === 'completed') return '已完成'
-  return '失败'
+  if (s === 'running') return t('workchat.tools.states.running')
+  if (s === 'completed') return t('workchat.tools.states.completed')
+  return t('workchat.tools.states.failed')
 })
 
 const statusBg = computed(() => {
@@ -191,7 +193,7 @@ const isError = computed(() => effectiveStatus.value === 'error')
 function formatParams(input) {
   if (!input) return ''
   const skillName = extractSkillFrontmatterName(input)
-  if (skillName) return `Skill：${skillName}`
+  if (skillName) return t('workchat.tools.skillName', { name: skillName })
   try {
     const parsed = typeof input === 'string' ? JSON.parse(input) : input
     return JSON.stringify(parsed, null, 2)
@@ -208,8 +210,8 @@ function formatResult(result) {
 </script>
 
 <template>
-  <div class="flex items-start gap-2.5 px-3 py-2.5 rounded-lg"
-    :class="isDark ? 'bg-d4/60 border border-d4' : 'bg-l4/60 border border-bdrF'">
+  <div class="tool-call-card flex items-start gap-2.5 px-3 py-2.5 rounded-lg"
+    :class="[isDark ? 'bg-d4/60 border border-d4' : 'bg-l4/60 border border-bdrF', { 'tool-call-card--en': locale === 'en' }]">
     <!-- Status indicator -->
     <div class="w-[20px] h-[20px] rounded-md flex items-center justify-center shrink-0 mt-0.5"
       :class="statusBg">
@@ -223,7 +225,7 @@ function formatResult(result) {
     </div>
     <!-- Tool info -->
     <div class="flex-1 min-w-0">
-      <div class="flex items-center gap-2">
+      <div class="tool-call-heading flex items-center gap-2">
         <!-- Iteration badge -->
         <span v-if="iteration" class="text-[9px] font-bold px-1 py-0.5 rounded"
           :class="isDark ? 'bg-d0 text-wt-dim' : 'bg-l1 text-lt-aux'">#{{ iteration }}</span>
@@ -237,7 +239,7 @@ function formatResult(result) {
             ? (isDark ? 'bg-output-400/12 text-output-400' : 'bg-emerald-50 text-emerald-600')
             : (isDark ? 'bg-red-400/12 text-red-400' : 'bg-red-50 text-red-600')">
           <i :class="authDecision === 'approved' ? 'ri-check-line' : 'ri-close-line'" class="text-[10px]" />
-          {{ authDecision === 'approved' ? '已授权' : '已拒绝' }}
+          {{ $t(authDecision === 'approved' ? 'workchat.tools.authorized' : 'workchat.tools.denied') }}
           <span v-if="authDuration" class="text-[9px] opacity-60">{{ authDuration }}</span>
         </span>
       </div>
@@ -255,7 +257,7 @@ function formatResult(result) {
       <button v-if="isError" @click="emit('retry')"
         class="mt-1 text-[10px] font-medium flex items-center gap-1 transition-colors"
         :class="isDark ? 'text-brand-400 hover:text-brand-300' : 'text-brand-500 hover:text-brand-400'">
-        <i class="ri-refresh-line text-[10px]" /> 重试
+        <i class="ri-refresh-line text-[10px]" /> {{ $t('workchat.tools.states.retry') }}
       </button>
     </div>
     <!-- expand toggle -->
@@ -267,5 +269,6 @@ function formatResult(result) {
 </template>
 
 <style scoped>
+.tool-call-card--en .tool-call-heading { flex-wrap: wrap; }
 @keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
 </style>

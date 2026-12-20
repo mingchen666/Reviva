@@ -14,14 +14,14 @@ const emit = defineEmits(['action'])
 const appStore = useAppStore()
 const isDark = computed(() => appStore.isDark)
 
-const ACTIONS = [
+const ACTIONS = computed(() => [
   { key: 'polish', ...NOTE_AI_COMMANDS.polish },
   { key: 'expand', ...NOTE_AI_COMMANDS.expand },
   { key: 'shorten', ...NOTE_AI_COMMANDS.shorten },
   { key: 'translate', ...NOTE_AI_COMMANDS.translate },
   { key: 'translate-zh', ...NOTE_AI_COMMANDS['translate-zh'] },
   { key: 'explain', ...NOTE_AI_COMMANDS.explain },
-]
+])
 </script>
 
 <template>
@@ -72,4 +72,6 @@ const ACTIONS = [
   white-space: nowrap;
 }
 .action-btn:hover .action-tip { opacity: 1 }
+:lang(en) .selection-bubble { flex-wrap: wrap; max-width: calc(100vw - 24px); white-space: normal; }
+:lang(en) .selection-bubble .action-btn { min-height: 28px; height: auto; white-space: normal; }
 </style>

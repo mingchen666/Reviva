@@ -22,6 +22,7 @@ import {
   _sanitizeDefaultModels,
   normalizeWikiWebResearchSettings,
 } from './utils'
+import { ACCENT_STYLE_ID, buildAccentCss } from './accent'
 let _systemThemeListener = null
 
 export const useSettingsStore = defineStore('settings', () => {
@@ -40,6 +41,8 @@ export const useSettingsStore = defineStore('settings', () => {
   // ─── Preferences ───
   const themeId = ref('default')
   const themeMode = ref('light')
+  const navigationLayout = ref('left')
+  const windowControlsStyle = ref('system')
   const accentColor = ref('theme')
   const userThemes = ref([])
   const themeLoadErrors = ref([])
@@ -193,37 +196,31 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   // ─── Apply Accent Color ───
+  function accentSurfaces() {
+    const fallback = getBuiltinTheme('default').preview
+    const preview = currentTheme.value.preview || fallback
+    return Object.fromEntries(['light', 'dark'].map(mode => {
+      const surface = preview[mode] || fallback[mode]
+      return [mode, { page: surface.page, side: surface.sidebar, panel: surface.panel }]
+    }))
+  }
+
+  // A user accent is written once for both colour modes, so switching modes
+  // needs no reapply and teleported content picks it up from the stylesheet.
   function applyAccentColor() {
-    const appRoot = document.querySelector('#app > [data-theme]') || document.documentElement
-    const documentRoot = document.documentElement
-    const properties = [
-      ...[50, 100, 200, 300, 400, 500, 600].flatMap(step => [
-        `--ui-brand-${step}`,
-        `--ui-brand-${step}-rgb`,
-      ]),
-      '--brand',
-      '--brand-hover',
-      '--brand-rgb',
-    ]
-    for (const el of new Set([appRoot, documentRoot])) {
-      for (const property of properties) el.style.removeProperty(property)
-    }
     if (accentColor.value === 'theme') {
+      document.getElementById(ACCENT_STYLE_ID)?.remove()
       return
     }
-    const hex = currentAccentHex.value
-    const hover = currentAccentHover.value
-    const rgb = currentAccentRgb.value
-    const targets = themeId.value === 'default' ? [appRoot] : [...new Set([appRoot, documentRoot])]
-    for (const el of targets) {
-      for (const [step, color] of Object.entries(currentAccentScale.value)) {
-        el.style.setProperty(`--ui-brand-${step}`, color)
-        el.style.setProperty(`--ui-brand-${step}-rgb`, rgbStr(color))
-      }
-      el.style.setProperty('--brand', hex)
-      el.style.setProperty('--brand-hover', hover)
-      el.style.setProperty('--brand-rgb', rgb)
+    let style = document.getElementById(ACCENT_STYLE_ID)
+    if (!style) {
+      style = document.createElement('style')
+      style.id = ACCENT_STYLE_ID
+      const customStyle = document.getElementById('reviva-custom-css')
+      if (customStyle) document.head.insertBefore(style, customStyle)
+      else document.head.appendChild(style)
     }
+    style.textContent = buildAccentCss(currentAccentHex.value, accentSurfaces())
   }
 
   // ─── Apply Product Theme ───
@@ -503,10 +500,10 @@ export const useSettingsStore = defineStore('settings', () => {
 
 
   // ─── Save Preferences ───
-  async function savePreference(key, value) {
+  async function savePreference(key, value, { reportError = false } = {}) {
     const refsMap = {
       themeId, themeMode, accentColor, customAccentHex, fontSize, fontPxTitle, fontPxBody, fontPxCaption, fontPxLabel, fontPxDialog, fontPxContent,
-      langPref, animations, reducedMotion, answerStyle, conflictStrategy, quickInputEnabled, creationToolPreferences, agentSkillsPanelEnabled, chatNavigationEnabled, chatNavigationStyle,
+      langPref, animations, reducedMotion, answerStyle, conflictStrategy, quickInputEnabled, creationToolPreferences, agentSkillsPanelEnabled, chatNavigationEnabled, chatNavigationStyle, navigationLayout, windowControlsStyle,
       kbMode,
       chatToolbarAttach, chatToolbarWiki, chatToolbarContext, chatToolbarVoice, chatToolbarTokenCounter,
      chatToolbarLatency,
@@ -516,6 +513,7 @@ export const useSettingsStore = defineStore('settings', () => {
       notifyTaskDone, notifyTaskFailed, notifySound, notifySoundType, notifyDND,
       autoStart, minimizeToTray, trayIcon, singleInstance,
     }
+    const previousWindowControlsStyle = windowControlsStyle.value
     if (key === 'themeId') {
       const result = await applyTheme(value)
       if (!result.success) return result
@@ -529,6 +527,12 @@ export const useSettingsStore = defineStore('settings', () => {
     } else if (key === 'chatNavigationStyle') {
       value = _sanitizeChatNavigationStyle(value)
       chatNavigationStyle.value = value
+    } else if (key === 'navigationLayout') {
+      value = ['left', 'right', 'top', 'bottom'].includes(value) ? value : 'left'
+      navigationLayout.value = value
+    } else if (key === 'windowControlsStyle') {
+      value = value === 'macos' ? 'macos' : 'system'
+      windowControlsStyle.value = value
     } else if (key === 'agentSkillsPanelEnabled') {
       value = value === true
       agentSkillsPanelEnabled.value = value
@@ -538,7 +542,14 @@ export const useSettingsStore = defineStore('settings', () => {
 
     // Persist to DB
     if (window.electronAPI?.db) {
-      try { await window.electronAPI.db.settings.set(key, JSON.stringify(value)) } catch (e) { console.error('savePreference error:', e) }
+      try { await window.electronAPI.db.settings.set(key, JSON.stringify(value)) } catch (e) {
+        console.error('savePreference error:', e)
+        if (key === 'windowControlsStyle') {
+          windowControlsStyle.value = previousWindowControlsStyle
+          return { success: false, error: '窗口按钮样式保存失败，请重试' }
+        }
+        if (reportError) return { success: false, error: e.message }
+      }
     }
 
     // Apply effects
@@ -574,9 +585,15 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  async function saveDefaultModels() {
-    if (window.electronAPI?.db) {
-      try { await window.electronAPI.db.settings.set('defaultModels', JSON.stringify(defaultModels.value)) } catch (e) { console.error('saveDefaultModels error:', e) }
+  async function saveDefaultModels(models = defaultModels.value, { throwOnError = false } = {}) {
+    if (!window.electronAPI?.db) return { success: true }
+    try {
+      await window.electronAPI.db.settings.set('defaultModels', JSON.stringify(models))
+      return { success: true }
+    } catch (error) {
+      console.error('saveDefaultModels error:', error)
+      if (throwOnError) throw error
+      return { success: false, error: error.message }
     }
   }
 
@@ -591,6 +608,10 @@ export const useSettingsStore = defineStore('settings', () => {
       // Preferences (no JSON.parse needed — getAllSettings already parsed)
       themeId.value = String(all.themeId || 'default')
       themeMode.value = ['light', 'dark', 'system'].includes(all.themeMode) ? all.themeMode : 'light'
+      navigationLayout.value = ['left', 'right', 'top', 'bottom'].includes(all.navigationLayout)
+        ? all.navigationLayout
+        : all.navigationLayout === 'top' ? 'top' : 'left'
+      windowControlsStyle.value = all.windowControlsStyle === 'macos' ? 'macos' : 'system'
       accentColor.value = all.accentColor ?? 'theme'
       customAccentHex.value = all.customAccentHex ?? '#4A6CFF'
       fontSize.value = all.fontSize ?? 'medium'
@@ -1000,7 +1021,7 @@ export const useSettingsStore = defineStore('settings', () => {
     themeId, themeMode, accentColor, customAccentHex, fontSize, fontPxTitle, fontPxBody, fontPxCaption, fontPxLabel, fontPxDialog, fontPxContent, langPref,
     userThemes, themeLoadErrors, themesLoading, availableThemes,
     customCss, pendingCustomCss, customCssPreviewing, customCssBusy, customCssSecondsRemaining,
-    animations, reducedMotion, answerStyle, conflictStrategy, quickInputEnabled, creationToolPreferences, agentSkillsPanelEnabled, chatNavigationEnabled, chatNavigationStyle,
+    animations, reducedMotion, answerStyle, conflictStrategy, quickInputEnabled, creationToolPreferences, agentSkillsPanelEnabled, chatNavigationEnabled, chatNavigationStyle, navigationLayout, windowControlsStyle,
     kbMode,
     chatToolbarAttach, chatToolbarWiki, chatToolbarContext, chatToolbarVoice, chatToolbarTokenCounter,
    chatToolbarLatency,

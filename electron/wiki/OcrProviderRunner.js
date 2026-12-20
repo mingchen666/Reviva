@@ -348,8 +348,22 @@ function relativeZipRef(fileName, baseDir) {
   return rel && !rel.startsWith('..') ? rel : normalized
 }
 
+function mineruPages(blocks) {
+  const byPage = new Map()
+  for (const block of blocks) {
+    if (!Number.isSafeInteger(block?.page_idx) || block.page_idx < 0) continue
+    const parts = [block.text, block.content, block.table_body, ...(Array.isArray(block.table_caption) ? block.table_caption : []), ...(Array.isArray(block.img_caption) ? block.img_caption : [])]
+    const text = [...new Set(parts.filter(part => typeof part === 'string' && part.trim()))].join('\n')
+    if (!text) continue
+    const page = block.page_idx + 1
+    if (!byPage.has(page)) byPage.set(page, [])
+    byPage.get(page).push(text)
+  }
+  return [...byPage].map(([page, lines]) => ({ page, text: lines.join('\n'), blocks: [] }))
+}
+
 export class OcrProviderRunner {
-  async run({ provider, inputPath, outputDir, cacheDir, source }) {
+  async run({ provider, inputPath, outputDir, cacheDir, source, subsetPageCount = 0 }) {
     if (!provider) throw new Error('OCR provider is required')
     const config = providerConfig(provider)
     const mode = provider.mode || config.mode || 'remote'
@@ -360,7 +374,7 @@ export class OcrProviderRunner {
     } else if ((provider.type || '').toLowerCase() === 'paddleocr') {
       result = await this._runPaddleOcr({ provider, config, inputPath, source })
     } else if ((provider.type || '').toLowerCase() === 'mineru') {
-      result = await this._runMineru({ provider, config, inputPath, cacheDir, source })
+      result = await this._runMineru({ provider, config, inputPath, cacheDir, source, subsetPageCount })
     } else {
       result = await this._runRemote({ provider, config, inputPath, outputDir, cacheDir, source })
     }
@@ -597,7 +611,7 @@ export class OcrProviderRunner {
     })
   }
 
-  async _runMineru({ provider, config, inputPath, cacheDir, source }) {
+  async _runMineru({ provider, config, inputPath, cacheDir, source, subsetPageCount = 0 }) {
     const key = apiKey(provider, config)
     if (!key) throw new Error('MinerU provider API token is required')
     const host = cleanHost(provider.base_url || config.baseUrl || config.base_url || DEFAULT_MINERU_HOST)
@@ -694,9 +708,10 @@ export class OcrProviderRunner {
       zipUrl: completed.fullZipUrl,
       cacheDir,
       timeoutMs,
+      readPages: subsetPageCount > 1,
     })
     raw.zip = zipResult.meta
-    const pages = [{
+    const pages = subsetPageCount > 1 ? zipResult.pages : [{
       page: firstPageFromRanges(config.page_ranges || config.pageRanges),
       text: zipResult.markdown.trim(),
       blocks: [],
@@ -704,6 +719,7 @@ export class OcrProviderRunner {
       confidence: 0,
     }]
 
+    if (!pages?.length) throw new Error('MinerU did not return page-level OCR content')
     return this._buildResult({
       provider,
       payload: raw,
@@ -720,7 +736,7 @@ export class OcrProviderRunner {
     })
   }
 
-  async _readMineruZip({ zipUrl, cacheDir, timeoutMs }) {
+  async _readMineruZip({ zipUrl, cacheDir, timeoutMs, readPages = false }) {
     const response = await fetchWithTimeout(zipUrl, { method: 'GET' }, timeoutMs)
     if (!response.ok) {
       const text = await response.text().catch(() => '')
@@ -742,6 +758,20 @@ export class OcrProviderRunner {
     const fullMd = zip.files[mdName]
     const markdown = await fullMd.async('string')
     const baseDir = dirnamePosix(mdName)
+    let pages
+    if (readPages) {
+      const list = entries.find(name => /(?:^|[_/])content_list\.json$/i.test(name))
+      const structured = entries.find(name => /(?:^|[_/])structured_content\.json$/i.test(name))
+      if (list) {
+        const blocks = JSON.parse(await zip.files[list].async('string'))
+        if (Array.isArray(blocks)) pages = mineruPages(blocks)
+      } else if (structured) {
+        const data = JSON.parse(await zip.files[structured].async('string'))
+        if (Array.isArray(data.pages)) {
+          pages = mineruPages(data.pages.flatMap(page => (page.blocks || []).map(block => ({ ...block, page_idx: page.page_idx }))))
+        }
+      }
+    }
     const images = {}
     for (const name of entries) {
       const file = zip.files[name]
@@ -753,6 +783,7 @@ export class OcrProviderRunner {
     return {
       markdown,
       images,
+      pages,
       meta: {
         full_zip_url: zipUrl,
         full_md_path: mdName,

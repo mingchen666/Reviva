@@ -1,0 +1,11 @@
+{
+  "ranges": {"today": "Today", "yesterday": "Yesterday", "week": "This week", "month": "This month", "year": "This year"},
+  "date": {"day": "Choose date", "month": "Choose month"},
+  "segments": {"input": "Input", "output": "Output", "cacheRead": "Cache read", "cacheWrite": "Cache write", "thinking": "Reasoning"},
+  "unknown": {"agent": "Unknown", "model": "Unknown model"},
+  "hotspots": {"day": "Peak day", "model": "Top model", "agent": "Top agent", "none": "None", "noCost": "No cost", "noCalls": "No calls", "dayTokens": "tokens that day", "callSingular": "call", "callPlural": "calls"},
+  "overview": {"totalTokens": "TOTAL TOKENS", "totalCost": "Total cost", "periodCost": "Cost this period", "callCount": "Calls", "periodRequests": "Requests this period", "avgResponse": "Avg. response", "avgLatency": "Average latency", "cacheHit": "Cache hit rate", "cacheRead": "Cache read {count}"},
+  "trend": {"title": "Daily trend", "peak": "Peak {count}"},
+  "distribution": {"byModel": "Usage by model", "byAgent": "Usage by agent", "tokens": "Tokens", "cost": "Cost", "agentCount": "{count} {unit}", "agentUnitSingular": "agent", "agentUnitPlural": "agents"},
+  "empty": {"title": "No usage data yet", "description": "Token usage is recorded automatically after AI conversations"}
+}

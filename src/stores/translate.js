@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { encodeModelRef, matchesModelRef, parseModelRef } from '@/utils/modelRef'
+import { t, resolvedLocale } from '@/i18n'
 
 const LANGUAGES = [
   { code: 'zh', label: '中文', flag: '🇨🇳' },
@@ -42,6 +43,7 @@ export const useTranslateStore = defineStore('translate', () => {
   const targetLang = ref('en')
   const sourceText = ref('')
   const translatedText = ref('')
+  const translationErrorState = ref(null)
   const systemPrompt = ref('')
   const temperature = ref(0.1)
   const isTranslating = ref(false)
@@ -53,6 +55,17 @@ export const useTranslateStore = defineStore('translate', () => {
   const pendingDeleteId = ref(null)
 
   const languages = LANGUAGES
+
+  const translationError = computed(() => {
+    if (!translationErrorState.value) return ''
+    const { key, params, prefix } = translationErrorState.value
+    const message = t(`translate.errors.${key}`, params)
+    if (prefix === 'none') return message
+    if (prefix === 'error') {
+      return `${t('translate.errorPrefix')}${resolvedLocale.value === 'zh-CN' ? '：' : ': '}${message}`
+    }
+    return `${t('translate.failedPrefix')}: ${message}`
+  })
 
   const customPromptText = computed(() => {
     const prompt = systemPrompt.value || DEFAULT_SYSTEM_PROMPT
@@ -174,12 +187,14 @@ export const useTranslateStore = defineStore('translate', () => {
 
   async function translate() {
     if (!sourceText.value.trim()) return
+    translationErrorState.value = null
     const modelRef = selectedModelId.value || settingsStore.defaultModels.translation || settingsStore.defaultModels.chat
     const resolvedModel = resolveProviderAndModel(modelRef)
     const provider = resolvedModel?.provider
     const modelId = resolvedModel?.modelId || parseModelRef(modelRef).modelId
     if (!provider || !settingsStore.providerConfigured(provider)) {
-      translatedText.value = '错误：请先在设置 > 模型服务中完成模型配置'
+      translatedText.value = ''
+      translationErrorState.value = { key: 'noModel', prefix: 'error' }
       return
     }
 
@@ -195,7 +210,8 @@ export const useTranslateStore = defineStore('translate', () => {
       const apiFormat = provider.apiFormat || (provider.id === 'anthropic' ? 'anthropic' : 'openai')
 
       if (!window.electronAPI?.translate?.run) {
-        translatedText.value = '翻译失败: 当前环境不支持翻译 IPC'
+        translatedText.value = ''
+        translationErrorState.value = { key: 'unsupported' }
         return
       }
 
@@ -219,15 +235,18 @@ export const useTranslateStore = defineStore('translate', () => {
       })
 
       if (!result?.success) {
-        translatedText.value = `翻译失败: ${result?.error || '未知错误'}`
+        translatedText.value = ''
+        translationErrorState.value = { key: 'requestFailed', params: { detail: result?.error || t('translate.errors.unknown') } }
         return
       }
 
       const finalText = normalizeTranslationOutput(result.text || translatedText.value)
-      translatedText.value = finalText || '翻译结果为空'
+      translatedText.value = finalText || ''
+      if (!finalText) translationErrorState.value = { key: 'empty', prefix: 'none' }
       addToHistory()
     } catch (e) {
-      translatedText.value = `翻译失败: ${e.message}`
+      translatedText.value = ''
+      translationErrorState.value = { key: 'requestFailed', params: { detail: e.message || t('translate.errors.unknown') } }
     } finally {
       window.electronAPI?.translate?.removeChunkListener?.(chunkHandler)
       isTranslating.value = false
@@ -238,7 +257,7 @@ export const useTranslateStore = defineStore('translate', () => {
     sourceLang, targetLang, sourceText, translatedText,
     systemPrompt, temperature, isTranslating, selectedModelId,
     history, showSettingsModal, showHistoryDrawer, mdPreview,
-    pendingDeleteId, languages,
+    pendingDeleteId, languages, translationError,
     customPromptText, modelSelectOptions, modelFlatList, currentModelInfo, defaultSystemPrompt,
     swapLanguages, resetSystemPrompt, translate,
     loadFromHistory, deleteHistoryItem, clearHistory, findProviderForModel,

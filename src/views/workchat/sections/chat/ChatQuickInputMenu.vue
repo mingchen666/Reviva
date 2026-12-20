@@ -3,7 +3,7 @@ defineProps({
   isDark: Boolean,
   items: { type: Array, default: () => [] },
   activeIndex: { type: Number, default: 0 },
-  emptyText: { type: String, default: '暂无可用快捷输入' },
+  emptyText: { type: String, default: '' },
   maxHeight: { type: Number, default: 280 },
 })
 
@@ -16,7 +16,7 @@ const emit = defineEmits(['select', 'hover'])
     :class="isDark ? 'theme-dark is-dark' : 'theme-light is-light'">
     <div class="quick-input-header h-8 px-2.5 flex items-center gap-1.5">
       <i class="ri-at-line quick-input-header-icon text-[12px]" />
-      <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-sub'">快捷输入</span>
+      <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-sub'">{{ $t('workchat.input.quickInput') }}</span>
     </div>
 
     <div class="overflow-y-auto thin-scroll p-1.5" :style="{ maxHeight: `${maxHeight}px` }">
@@ -59,7 +59,7 @@ const emit = defineEmits(['select', 'hover'])
       </button>
 
       <div v-if="!items.length" class="px-3 py-5 text-center text-[11px]" :class="isDark ? 'text-wt-sub' : 'text-lt-aux'">
-        {{ emptyText }}
+        {{ emptyText || $t('workchat.input.noAvailableOptions', { target: $t('workchat.input.quickInput') }) }}
       </div>
     </div>
   </div>

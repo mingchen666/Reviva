@@ -1,0 +1,79 @@
+{
+  "title": "任务中心",
+  "subtitle": "查看后台任务状态、进度和执行详情",
+  "refresh": "刷新",
+  "search": "搜索任务名称、ID...",
+  "all": "全部",
+  "total": "总任务数",
+  "active": "活动中",
+  "allTypes": "全部类型",
+  "taskName": "任务名称",
+  "type": "类型",
+  "status": "状态",
+  "progress": "进度",
+  "startTime": "开始时间",
+  "actions": "操作",
+  "noMatch": "暂无匹配任务",
+  "unnamed": "未命名任务",
+  "unknown": "未知",
+  "duration": "耗时 {value}",
+  "durationLabel": "耗时",
+  "cancel": "取消任务",
+  "delete": "删除记录",
+  "detail": "任务详情",
+  "startBeijing": "开始时间（北京时间）",
+  "endBeijing": "结束时间（北京时间）",
+  "output": "输出结果",
+  "params": "任务参数",
+  "logs": "执行日志",
+  "step": "执行步骤",
+  "statuses": {
+    "pending": "等待中",
+    "running": "进行中",
+    "completed": "已完成",
+    "failed": "失败",
+    "cancelled": "已取消"
+  },
+  "types": {
+    "upload": "上传",
+    "parse": "入库",
+    "skill": "Skill",
+    "agent": "Agent",
+    "generation": "生成任务"
+  },
+  "tools": {
+    "mindmap": "思维导图",
+    "graph": "知识图谱",
+    "flashcard": "闪卡",
+    "qa": "Q&A",
+    "glossary": "术语表",
+    "cheatsheet": "速查表",
+    "quiz": "测验",
+    "chart": "图表",
+    "podcast": "播客",
+    "research": "深度研究",
+    "ppt": "PPT"
+  },
+  "summary": {
+    "cloud": "云端",
+    "local": "本地"
+  },
+  "messages": {
+    "cancelled": "已取消任务",
+    "cancelFailed": "取消失败",
+    "deleteTitle": "删除任务记录",
+    "deleteSubtitle": "将移入回收站，可稍后还原",
+    "deleteMessage": "确定删除「{name}」吗？",
+    "moveToTrash": "移入回收站",
+    "cancel": "取消",
+    "deleted": "已删除记录",
+    "deleteFailed": "删除失败"
+  },
+  "units": {
+    "seconds": "{value}s",
+    "minutes": "{value}m",
+    "hours": "{value}h",
+    "minutesSeconds": "{minutes}m {seconds}s",
+    "hoursMinutes": "{hours}h {minutes}m"
+  }
+}

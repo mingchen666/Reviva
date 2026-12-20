@@ -1,11 +1,13 @@
+import { computed } from 'vue'
+import { resolvedLocale, t } from '@/i18n'
 const DOC_STATUS_META = {
-  UPLOADED: { label: '等待处理', tone: 'slate', icon: 'ri-time-line' },
-  PENDING: { label: '等待处理', tone: 'slate', icon: 'ri-time-line' },
-  RUNNING: { label: '处理中', tone: 'brand', icon: 'ri-loader-4-line' },
-  COMPLETE: { label: '已入库', tone: 'emerald', icon: 'ri-checkbox-circle-line' },
-  FAILED: { label: '失败', tone: 'red', icon: 'ri-error-warning-line' },
-  EXPIRED: { label: '已过期', tone: 'amber', icon: 'ri-alarm-warning-line' },
-  DELETED: { label: '已删除', tone: 'slate', icon: 'ri-delete-bin-line' },
+  UPLOADED: { labelKey: 'knowledge.spaces.sections.kb-format.awaiting-processing', tone: 'slate', icon: 'ri-time-line' },
+  PENDING: { labelKey: 'knowledge.spaces.sections.kb-format.awaiting-processing', tone: 'slate', icon: 'ri-time-line' },
+  RUNNING: { labelKey: 'knowledge.spaces.sections.kb-format.processing', tone: 'brand', icon: 'ri-loader-4-line' },
+  COMPLETE: { labelKey: 'knowledge.spaces.sections.kb-format.indexed', tone: 'emerald', icon: 'ri-checkbox-circle-line' },
+  FAILED: { labelKey: 'knowledge.spaces.sections.kb-format.failed', tone: 'red', icon: 'ri-error-warning-line' },
+  EXPIRED: { labelKey: 'knowledge.spaces.sections.kb-format.expired', tone: 'amber', icon: 'ri-alarm-warning-line' },
+  DELETED: { labelKey: 'knowledge.spaces.sections.kb-format.deleted', tone: 'slate', icon: 'ri-delete-bin-line' },
 }
 
 const STATUS_ALIASES = {
@@ -35,13 +37,13 @@ const FILE_ICON_MAP = {
   txt: { icon: 'ri-file-text-line', cls: 'text-brand-400' },
 }
 
-export const DOC_STATUS_FILTERS = [
-  { value: 'all', label: '全部' },
-  { value: 'COMPLETE', label: '已入库' },
-  { value: 'RUNNING', label: '处理中' },
-  { value: 'PENDING', label: '等待' },
-  { value: 'FAILED', label: '失败' },
-]
+export const DOC_STATUS_FILTERS = computed(() => [
+  { value: 'all', label: t('knowledge.spaces.sections.kb-format.all') },
+  { value: 'COMPLETE', label: t('knowledge.spaces.sections.kb-format.indexed') },
+  { value: 'RUNNING', label: t('knowledge.spaces.sections.kb-format.processing') },
+  { value: 'PENDING', label: t('knowledge.spaces.sections.kb-format.waiting') },
+  { value: 'FAILED', label: t('knowledge.spaces.sections.kb-format.failed') },
+])
 
 export function normalizeDocStatus(status) {
   if (!status) return 'PENDING'
@@ -52,7 +54,10 @@ export function normalizeDocStatus(status) {
 
 export function docStatusMeta(status) {
   const normalized = normalizeDocStatus(status)
-  return DOC_STATUS_META[normalized] || { label: normalized || '未知', tone: 'slate', icon: 'ri-question-line' }
+  const meta = DOC_STATUS_META[normalized]
+  return meta
+    ? { ...meta, label: t(meta.labelKey) }
+    : { label: normalized || t('knowledge.spaces.sections.kb-format.unknown'), tone: 'slate', icon: 'ri-question-line' }
 }
 
 export function docStatusClass(status, isDark) {
@@ -104,7 +109,7 @@ export function fmtDate(value) {
   if (!value) return '--'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return String(value)
-  return date.toLocaleString('zh-CN', {
+  return date.toLocaleString(resolvedLocale.value, {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',

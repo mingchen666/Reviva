@@ -1,6 +1,8 @@
-import PptxGenJS from 'pptxgenjs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import fs from 'node:fs'
+
+const require = createRequire(import.meta.url)
 
 export class PptxExportService {
   constructor() {}
@@ -76,6 +78,8 @@ export class PptxExportService {
     const htmlContent = fs.readFileSync(htmlPath, 'utf-8')
     const { slides, theme } = this.parseHtmlSlides(htmlContent)
 
+    // Use its CommonJS export for Electron 30, and load it only for an export.
+    const PptxGenJS = require('pptxgenjs')
     const pptx = new PptxGenJS()
     pptx.layout = 'LAYOUT_WIDE' // 13.33 x 7.5 inches
     pptx.author = 'Reviva'

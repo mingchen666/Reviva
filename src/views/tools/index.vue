@@ -1,18 +1,25 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, defineAsyncComponent } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useAgentsStore } from '@/stores/agents'
 import { useSettingsStore } from '@/stores/settings'
+import { useMessage } from '@/components/MsMessage/useMessage'
+import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
 import LeftPanel from '@/components/layout/LeftPanel.vue'
 import MainContent from '@/components/layout/MainContent.vue'
 import ToolList from './sections/ToolList.vue'
-import ToolDetail from './sections/ToolDetail.vue'
-import ToolEdit from './sections/ToolEdit.vue'
-import McpManager from './sections/McpManager.vue'
+
+const ToolDetail = defineAsyncComponent(() => import('./sections/ToolDetail.vue'))
+const ToolEdit = defineAsyncComponent(() => import('./sections/ToolEdit.vue'))
+const McpManager = defineAsyncComponent(() => import('./sections/McpManager.vue'))
 
 const appStore = useAppStore()
 const agentsStore = useAgentsStore()
 const settingsStore = useSettingsStore()
+const { t } = useI18n()
+const msg = useMessage()
+const mbox = useMessageBox()
 const isDark = computed(() => appStore.isDark)
 const accentHex = computed(() => settingsStore.currentAccentHex)
 const accentRgb = computed(() => settingsStore.currentAccentRgb)
@@ -25,10 +32,10 @@ const showToolModal = ref(false)
 const modalTool = ref(null)
 
 const catFilters = computed(() => [
-  { key: 'all', label: '全部', icon: 'ri-apps-line', count: agentsStore.toolList.length },
+  { key: 'all', label: t('capabilities.tools.page.all'), icon: 'ri-apps-line', count: agentsStore.toolList.length },
   ...agentsStore.TOOL_CATEGORIES.map(c => ({
     key: c.key,
-    label: c.label,
+    label: t(`capabilities.tools.page.categories.${c.key}`, c.label),
     icon: c.icon,
     count: agentsStore.toolList.filter(t => t.cat === c.key).length,
   })),
@@ -49,15 +56,16 @@ const filteredTools = computed(() => {
 })
 
 const activeCategoryLabel = computed(() => {
-  if (filterCat.value === 'all') return '全部工具'
-  return agentsStore.TOOL_CATEGORIES.find(c => c.key === filterCat.value)?.label || '工具'
+  if (filterCat.value === 'all') return t('capabilities.tools.page.allTools')
+  return t(`capabilities.tools.page.categories.${filterCat.value}`, agentsStore.TOOL_CATEGORIES.find(c => c.key === filterCat.value)?.label || t('capabilities.tools.page.categoryFallback'))
 })
 
 const builtinCount = computed(() => agentsStore.builtinTools.length)
 const customCount = computed(() => agentsStore.customTools.length)
 
 function getCatInfo(tool) {
-  return agentsStore.TOOL_CATEGORIES.find(c => c.key === tool.cat) || { key: 'custom', label: '自定义', icon: 'ri-tools-line', color: '#FACC15' }
+  const category = agentsStore.TOOL_CATEGORIES.find(c => c.key === tool.cat) || { key: 'custom', icon: 'ri-tools-line', color: '#FACC15' }
+  return { ...category, label: t(`capabilities.tools.page.categories.${category.key}`, category.label || t('capabilities.tools.page.custom')) }
 }
 
 function isToolConfigured(tool) {
@@ -65,9 +73,9 @@ function isToolConfigured(tool) {
 }
 
 function getStatus(tool) {
-  if (tool.runtimeDisabled) return { text: '暂未支持', tone: 'muted' }
-  if (tool.needsConfig && !isToolConfigured(tool)) return { text: '需配置', tone: 'warning' }
-  return { text: '可用', tone: 'ok' }
+  if (tool.runtimeDisabled) return { text: t('capabilities.tools.page.unsupported'), tone: 'muted' }
+  if (tool.needsConfig && !isToolConfigured(tool)) return { text: t('capabilities.tools.page.needsConfig'), tone: 'warning' }
+  return { text: t('capabilities.tools.page.available'), tone: 'ok' }
 }
 
 function selectTool(tool) {
@@ -132,10 +140,24 @@ function saveToolEdit() {
   modalTool.value = null
 }
 
-function deleteTool() {
+async function deleteTool() {
   if (!selectedTool.value || selectedTool.value.builtin) return
-  agentsStore.removeTool(selectedTool.value.id)
-  selectedTool.value = null
+  const tool = selectedTool.value
+  const confirmed = await mbox.confirm({
+    title: t('common.deleteTitle'),
+    message: t('common.deleteNamed', { name: tool.name }),
+    variant: 'danger',
+    confirmText: t('common.confirm'),
+    cancelText: t('common.cancel'),
+  })
+  if (!confirmed) return
+  try {
+    await agentsStore.removeTool(tool.id)
+    selectedTool.value = null
+    msg.success(t('common.deleted'))
+  } catch (error) {
+    msg.error(error.message || t('common.deleteFailed'))
+  }
 }
 </script>
 
@@ -144,11 +166,11 @@ function deleteTool() {
     <div class="h-9 flex items-center px-4 shrink-0 gap-4" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
       <button @click="activeTab = 'tools'" class="text-[14px] font-semibold transition-colors flex items-center gap-1.5"
         :class="activeTab === 'tools' ? (isDark ? 'text-wt-main' : 'text-lt-main') : (isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main')">
-        <i class="ri-tools-line text-[14px]" /> 工具
+        <i class="ri-tools-line text-[14px]" /> {{ t('capabilities.tools.page.tools') }}
       </button>
       <button @click="activeTab = 'mcp'" class="text-[14px] font-semibold transition-colors flex items-center gap-1.5"
         :class="activeTab === 'mcp' ? (isDark ? 'text-wt-main' : 'text-lt-main') : (isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main')">
-        <svg-icon icon-class="mcp" size="14"/> MCP 服务器
+        <svg-icon icon-class="mcp" size="14"/> {{ t('capabilities.tools.page.mcp') }}
       </button>
     </div>
 
@@ -157,14 +179,14 @@ function deleteTool() {
     <div v-else class="flex flex-1 overflow-hidden">
       <LeftPanel :width="272" :resizable="false">
         <div class="h-10 flex items-center px-4 shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
-          <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">工具</span>
-          <span class="ml-auto text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ agentsStore.toolList.length }} 个工具</span>
+          <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('capabilities.tools.page.tools') }}</span>
+          <span class="ml-auto text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.tools.page.toolCount', { count: agentsStore.toolList.length }) }}</span>
         </div>
 
         <div class="px-3 py-2">
           <div class="relative">
             <i class="ri-search-line absolute left-2.5 top-[8px] text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-            <input v-model="searchQuery" type="text" placeholder="搜索工具..." class="w-full h-8 rounded-lg py-0 pl-7 pr-2 text-[12px] outline-none transition-colors"
+            <input v-model="searchQuery" type="text" :placeholder="t('capabilities.tools.page.search')" class="w-full h-8 rounded-lg py-0 pl-7 pr-2 text-[12px] outline-none transition-colors"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-emerald-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-emerald-400'" />
           </div>
         </div>
@@ -177,7 +199,7 @@ function deleteTool() {
         </div>
 
         <div class="px-4 pt-2 pb-1.5">
-          <span class="section-title" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">工具列表 ({{ filteredTools.length }})</span>
+          <span class="section-title" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.tools.page.list', { count: filteredTools.length }) }}</span>
         </div>
 
         <div class="flex-1 overflow-y-auto px-2 pb-2 space-y-0.5">
@@ -189,7 +211,7 @@ function deleteTool() {
         <div class="px-3 py-2.5" :class="isDark ? 'border-t border-d4' : 'border-t border-bdrL'">
           <button @click="startCreate()" class="w-full h-8 rounded-lg text-[12px] font-medium flex items-center justify-center gap-1.5 transition-colors"
             :style="{ color: accentHex, background: isDark ? `rgba(${accentRgb},0.1)` : `rgba(${accentRgb},0.05)`, border: isDark ? `1px solid rgba(${accentRgb},0.2)` : `1px solid rgba(${accentRgb},0.15)` }">
-            <i class="ri-add-line text-[12px]" /> 新建自定义工具
+            <i class="ri-add-line text-[12px]" /> {{ t('capabilities.tools.page.createCustom') }}
           </button>
         </div>
       </LeftPanel>
@@ -209,12 +231,12 @@ function deleteTool() {
             <div class="flex items-center gap-2">
               <i class="ri-apps-2-line text-[14px]" :style="{ color: accentHex }" />
               <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ activeCategoryLabel }}</span>
-              <span class="ctx-pill text-[9px]" :class="isDark ? 'bg-d4 text-wt-dim border border-bdr' : 'bg-l4 text-lt-aux border border-bdrF'">{{ filteredTools.length }} 个工具</span>
+              <span class="ctx-pill text-[9px]" :class="isDark ? 'bg-d4 text-wt-dim border border-bdr' : 'bg-l4 text-lt-aux border border-bdrF'">{{ t('capabilities.tools.page.toolCount', { count: filteredTools.length }) }}</span>
             </div>
             <div class="flex items-center gap-2 text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              <span>{{ builtinCount }} 内置</span>
+              <span>{{ t('capabilities.tools.page.builtinCount', { count: builtinCount }) }}</span>
               <span>·</span>
-              <span>{{ customCount }} 自定义</span>
+              <span>{{ t('capabilities.tools.page.customCount', { count: customCount }) }}</span>
             </div>
           </div>
 
@@ -223,14 +245,14 @@ function deleteTool() {
               <div class="rounded-xl p-4 mb-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
                 <div class="flex items-start justify-between gap-4">
                   <div>
-                    <h1 class="text-[18px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-lt-main'">全部工具工作区</h1>
+            <h1 class="text-[18px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('capabilities.tools.page.workspace') }}</h1>
                     <p class="text-[12px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-                      在这里浏览当前筛选下的所有工具。点击卡片查看参数、安全限制、服务商配置和被哪些 Agent 使用。
+                      {{ t('capabilities.tools.page.intro') }}
                     </p>
                   </div>
                   <button @click="startCreate()" class="h-8 px-3 rounded-lg text-[12px] font-medium flex items-center gap-1.5 shrink-0"
                     :style="{ color: accentHex, background: isDark ? `rgba(${accentRgb},0.1)` : `rgba(${accentRgb},0.05)`, border: isDark ? `1px solid rgba(${accentRgb},0.2)` : `1px solid rgba(${accentRgb},0.15)` }">
-                    <i class="ri-add-line text-[12px]" /> 新建工具
+                    <i class="ri-add-line text-[12px]" /> {{ t('capabilities.tools.page.create') }}
                   </button>
                 </div>
               </div>
@@ -261,9 +283,9 @@ function deleteTool() {
                     <span class="ctx-pill text-[9px]" :class="isDark ? 'bg-d4 text-wt-sub border border-bdr' : 'bg-l4 text-lt-sub border border-bdrF'">
                       <i :class="getCatInfo(tool).icon + ' text-[9px]'" :style="'color:' + getCatInfo(tool).color" /> {{ getCatInfo(tool).label }}
                     </span>
-                    <span v-if="tool.builtin" class="ctx-pill text-[9px]" :class="isDark ? 'bg-blue-400/8 text-blue-400 border border-blue-400/20' : 'bg-blue-50 text-blue-600 border border-blue-100'">内置</span>
-                    <span v-else class="ctx-pill text-[9px]" :class="isDark ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-100'">自定义</span>
-                    <span v-if="tool.type === 'router'" class="ctx-pill text-[9px]" :class="isDark ? 'bg-cyan-400/8 text-cyan-400 border border-cyan-400/20' : 'bg-cyan-50 text-cyan-600 border border-cyan-100'">路由</span>
+                    <span v-if="tool.builtin" class="ctx-pill text-[9px]" :class="isDark ? 'bg-blue-400/8 text-blue-400 border border-blue-400/20' : 'bg-blue-50 text-blue-600 border border-blue-100'">{{ t('capabilities.tools.page.builtin') }}</span>
+                    <span v-else class="ctx-pill text-[9px]" :class="isDark ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-500 border border-brand-100'">{{ t('capabilities.tools.page.custom') }}</span>
+                    <span v-if="tool.type === 'router'" class="ctx-pill text-[9px]" :class="isDark ? 'bg-cyan-400/8 text-cyan-400 border border-cyan-400/20' : 'bg-cyan-50 text-cyan-600 border border-cyan-100'">{{ t('capabilities.tools.page.route') }}</span>
                     <span
                       class="ctx-pill text-[9px] ml-auto"
                       :class="getStatus(tool).tone === 'ok'
@@ -279,8 +301,8 @@ function deleteTool() {
               <div v-else class="min-h-[320px] flex flex-col items-center justify-center text-center rounded-xl"
                 :class="isDark ? 'bg-d3 border border-bdr text-wt-dim' : 'bg-l3 border border-bdrF text-lt-aux'">
                 <i class="ri-search-line text-[22px] mb-2" />
-                <div class="text-[13px] font-semibold mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">没有匹配的工具</div>
-                <div class="text-[11px]">换一个关键词或分类再试</div>
+                <div class="text-[13px] font-semibold mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.tools.page.noMatch') }}</div>
+                <div class="text-[11px]">{{ t('capabilities.tools.page.tryAgain') }}</div>
               </div>
             </div>
           </div>

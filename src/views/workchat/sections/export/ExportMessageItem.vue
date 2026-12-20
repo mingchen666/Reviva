@@ -1,4 +1,6 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed } from 'vue'
 import {
   formatExportMessageTime,
@@ -18,14 +20,14 @@ const props = defineProps({
 const emit = defineEmits(['toggle'])
 
 const isUser = computed(() => props.message?.role === 'user')
-const roleLabel = computed(() => isUser.value ? '用户' : props.agentName || 'AI')
+const roleLabel = computed(() => isUser.value ? t('workchat.export.user') : props.agentName || 'AI')
 const preview = computed(() => messagePreviewText(props.message, props.options))
 const time = computed(() => formatExportMessageTime(props.message?.createdAt))
 const attachments = computed(() => getMessageAttachments(props.message))
 const visibleAttachments = computed(() => attachments.value.slice(0, 2))
 
 function attachmentName(item) {
-  return String(item?.name || item?.title || item?.path || '未命名附件').split(/[\\/]/).pop()
+  return String(item?.name || item?.title || item?.path || t('workchat.extras.markdown.unnamedAttachment')).split(/[\\/]/).pop()
 }
 
 function attachmentIcon(item) {
@@ -80,7 +82,7 @@ function toggle() {
       <span class="flex items-center gap-2 min-w-0">
         <span class="text-[12px] font-semibold truncate" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ roleLabel }}</span>
         <span v-if="time" class="text-[10px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ time }}</span>
-        <span v-if="!selectable" class="ml-auto text-[10px] shrink-0" :class="isDark ? 'text-amber-400' : 'text-amber-600'">暂不可导出</span>
+        <span v-if="!selectable" class="ml-auto text-[10px] shrink-0" :class="isDark ? 'text-amber-400' : 'text-amber-600'">{{ $t('workchat.export.notExportable') }}</span>
       </span>
       <span class="export-message-preview block mt-1 text-[12px] leading-[1.55]"
         :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ preview }}</span>

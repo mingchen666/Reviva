@@ -24,7 +24,7 @@ const disabled = computed(() => props.isCompressing || props.isStreaming)
     <i :class="isCompressing ? 'ri-loader-4-line' : 'ri-compress-line'"
       class="text-[12px]"
       :style="isCompressing ? 'animation:spin 1s linear infinite' : ''" />
-    {{ isCompressing ? '压缩中...' : '压缩上下文' }}
+    {{ $t(isCompressing ? 'workchat.context.compressing' : 'workchat.context.compress') }}
   </button>
 </template>
 

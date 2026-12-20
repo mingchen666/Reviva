@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAgentsStore } from '@/stores/agents'
 import { useAppStore } from '@/stores/app'
 import HealthBadge from './HealthBadge.vue'
@@ -13,6 +14,7 @@ const emit = defineEmits(['close', 'runCheck'])
 const appStore = useAppStore()
 const agentsStore = useAgentsStore()
 const isDark = computed(() => appStore.isDark)
+const { t } = useI18n()
 
 const selectedIds = ref([])
 
@@ -61,7 +63,7 @@ function runCheck() {
             <div class="w-7 h-7 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-emerald-400/15' : 'bg-emerald-50'">
               <i class="ri-heart-pulse-line text-[14px] text-emerald-400" />
             </div>
-            <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">健康检查</span>
+            <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('capabilities.agents.health.title') }}</span>
           </div>
           <button @click="emit('close')" class="w-7 h-7 rounded-md flex items-center justify-center transition-colors"
             :class="isDark ? 'text-wt-dim hover:bg-d4' : 'text-lt-aux hover:bg-l4'">
@@ -71,7 +73,7 @@ function runCheck() {
 
         <!-- Info -->
         <div class="px-5 py-2.5 shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrF'">
-          <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">选择要检查的智能体，将测试模型连接、工具配置、技能安装和子代理状态。</p>
+          <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.health.instructions') }}</p>
         </div>
 
         <!-- Select all -->
@@ -81,7 +83,7 @@ function runCheck() {
               ? (isDark ? 'text-emerald-400' : 'text-emerald-600')
               : (isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main')">
             <i :class="selectedIds.length === agents.length ? 'ri-checkbox-circle-fill text-emerald-400' : 'ri-checkbox-blank-circle-line'" class="text-[14px]" />
-            全选 ({{ selectedIds.length }}/{{ agents.length }})
+            {{ t('capabilities.agents.health.selectAll', { selected: selectedIds.length, total: agents.length }) }}
           </button>
         </div>
 
@@ -94,13 +96,13 @@ function runCheck() {
               ? (isDark ? 'bg-emerald-400/8 border border-emerald-400/20' : 'bg-emerald-50 border border-emerald-100')
               : (isDark ? 'hover:bg-d3' : 'hover:bg-l3')">
             <i :class="selectedIds.includes(agent.id) ? 'ri-checkbox-circle-fill text-emerald-400' : 'ri-checkbox-blank-circle-line'"
-              class="text-[14px] shrink-0" :style="selectedIds.includes(agent.id) ? '' : (isDark ? 'color: var(--wt-dim)' : 'color: var(--lt-aux)')" />
+              class="text-[14px] shrink-0" :style="selectedIds.includes(agent.id) ? '' : (isDark ? 'color: var(--ui-text-dim)' : 'color: var(--ui-text-aux)')" />
             <div class="w-6 h-6 rounded flex items-center justify-center shrink-0" :class="isDark ? 'bg-d3' : 'bg-l3'">
               <i :class="agent.icon + ' text-[12px]'" :style="'color:' + agent.color" />
             </div>
             <div class="flex-1 min-w-0">
               <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ agent.name }}</span>
-              <span v-if="agent.builtin" class="text-[9px] ml-1 px-1 py-[1px] rounded" :class="isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux'">内置</span>
+              <span v-if="agent.builtin" class="text-[9px] ml-1 px-1 py-[1px] rounded" :class="isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux'">{{ t('capabilities.agents.detail.builtin') }}</span>
             </div>
             <!-- Last check status -->
             <div class="flex items-center gap-1.5 shrink-0">
@@ -112,18 +114,18 @@ function runCheck() {
 
         <!-- Footer -->
         <div class="flex items-center justify-between px-5 py-3 shrink-0" :class="isDark ? 'border-t border-d4' : 'border-t border-bdrF'">
-          <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">已选 {{ selectedIds.length }} 个智能体</span>
+          <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.health.selected', { count: selectedIds.length }) }}</span>
           <div class="flex items-center gap-2">
             <button @click="emit('close')" class="h-8 px-4 rounded-lg text-[12px] font-medium transition-colors"
               :class="isDark ? 'bg-d3 text-wt-aux hover:bg-d4' : 'bg-l3 text-lt-aux hover:bg-l4'">
-              取消
+              {{ t('capabilities.agents.messages.cancel') }}
             </button>
             <button @click="runCheck" :disabled="selectedIds.length === 0"
               class="h-8 px-4 rounded-lg text-[12px] font-semibold flex items-center gap-1.5 transition-all"
               :class="selectedIds.length > 0
                 ? 'text-white bg-emerald-500 hover:bg-emerald-600'
                 : (isDark ? 'bg-d4 text-wt-dim cursor-not-allowed' : 'bg-l4 text-lt-aux cursor-not-allowed')">
-              <i class="ri-heart-pulse-line text-[11px]" /> 开始检查
+              <i class="ri-heart-pulse-line text-[11px]" /> {{ t('capabilities.agents.health.start') }}
             </button>
           </div>
         </div>

@@ -1,0 +1,13 @@
+{
+  "title": "Choose a model for each task",
+  "intro": "The vision model is a fallback for vision_analyze. To send images in chat, your chat model must support vision.",
+  "unselected": "No model selected", "search": "Search models…", "noMatch": "No matching models", "empty": "No models available. Enable a compatible model in Model Providers.",
+  "tips": "Model tips",
+  "failed": "Couldn’t save the default model. Try again.",
+  "chat": { "label": "Agent model", "desc": "For agent chats and everyday questions.", "tip": "For chat, balance quality and cost." },
+  "skill": { "label": "Skill creation", "desc": "Generates custom skills.", "tip": "For skills, choose a model that follows instructions and produces structured output." },
+  "vision": { "label": "Vision", "desc": "Reads images, screenshots and charts. Supports OCR.", "tip": "Use a vision model to analyze charts and read text in images." },
+  "titleModel": { "label": "Chat titles", "desc": "Names chats automatically.", "tip": "A fast, low-cost model like DeepSeek Chat works well for titles." },
+  "translation": { "label": "Translation", "desc": "Translates text between languages.", "tip": "For translation, try a low-cost multilingual model like DeepSeek Chat." },
+  "capabilities": { "tool_calling": "Tools", "vision": "Vision", "search": "Search", "vector": "Embeddings", "reranking": "Reranking" }
+}

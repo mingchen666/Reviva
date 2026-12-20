@@ -1,4 +1,5 @@
 ﻿<script setup>
+import { t } from '@/i18n'
 import { toFileUrl } from '@/utils/fileUrl'
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import TextPreview from './preview/TextPreview.vue'
@@ -146,12 +147,12 @@ const typeLabel = computed(() => {
 const pdfStatusLabel = computed(() => {
   const mode = props.file?.pdfStatus?.pdfTextMode || ''
   const map = {
-    text: '可读取',
-    text_with_partial_gaps: '部分页面需要 OCR',
-    mixed_needs_ocr: '混合型，需要 OCR 补齐',
-    scanned_or_image: '扫描件，需要 OCR',
+    text: t('knowledge.docs.sections.doc-preview.readable'),
+    text_with_partial_gaps: t('knowledge.docs.sections.doc-preview.some-pages-need-ocr'),
+    mixed_needs_ocr: t('knowledge.docs.sections.doc-preview.mixed-ocr-is-needed-for-the-remaining-content'),
+    scanned_or_image: t('knowledge.docs.sections.doc-preview.scanned-ocr-is-required'),
   }
-  return map[mode] || '已预检'
+  return map[mode] || t('knowledge.docs.sections.doc-preview.preflight-complete')
 })
 
 const pdfRecommendationText = computed(() => {
@@ -193,37 +194,37 @@ function showInFolder() {
         <button v-if="file.mediaType === 'audio' || file.mediaType === 'video'" @click="emit('media-details', file)"
           class="h-7 px-2.5 rounded-lg text-[11px] font-medium flex items-center gap-1 transition-colors"
           :class="isDark ? 'bg-violet-400/10 text-violet-300 hover:bg-violet-400/16' : 'bg-violet-50 text-violet-600 hover:bg-violet-100'">
-          <i class="ri-file-list-3-line text-[13px]" />解析详情
+          <i class="ri-file-list-3-line text-[13px]" />{{ $t('knowledge.docs.sections.doc-preview.processing-details') }}
         </button>
         <button @click="emit('chat', file)"
           class="h-7 px-2.5 rounded-lg text-[14px] font-medium flex items-center gap-1 transition-colors"
           :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-          <i class="ri-chat-ai-4-line text-[14px]" />对话
+          <i class="ri-chat-ai-4-line text-[14px]" />{{ $t('knowledge.docs.sections.doc-preview.conversation') }}
         </button>
         <div class="w-px h-4 mx-1" :class="isDark ? 'bg-d4' : 'bg-bdrL'" />
         <button @click="openExternally"
           class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors"
           :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-          title="用系统应用打开">
+          :title="$t('knowledge.docs.sections.doc-preview.open-in-system-app')">
           <i class="ri-external-link-line text-[16px]" />
         </button>
         <button @click="copyPath"
           class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors"
           :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-          title="复制路径">
+          :title="$t('knowledge.docs.sections.doc-preview.copy-path')">
           <i class="ri-clipboard-line text-[16px]" />
         </button>
         <button @click="showInFolder"
           class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors"
           :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-          title="在资源管理器中显示">
+          :title="$t('knowledge.docs.sections.doc-preview.show-in-file-explorer')">
           <i class="ri-folder-open-line text-[16px]" />
         </button>
         <div class="w-px h-4 mx-1" :class="isDark ? 'bg-d4' : 'bg-bdrL'" />
         <button @click="emit('close')"
           class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors"
           :class="isDark ? 'text-wt-aux hover:text-red-400 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'"
-          title="关闭预览">
+          :title="$t('knowledge.docs.sections.doc-preview.close-preview')">
           <i class="ri-close-line text-[20px]" />
         </button>
       </div>
@@ -250,9 +251,9 @@ function showInFolder() {
                 </div>
               </div>
               <p class="text-[12px] font-medium mt-3" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-                正在加载「{{ file.name }}」
+                {{ $t('knowledge.docs.sections.doc-preview.loading') }}{{ file.name }}」
               </p>
-              <p class="text-[10.5px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">正在准备文档预览</p>
+              <p class="text-[10.5px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.doc-preview.preparing-document-preview') }}</p>
             </div>
           </div>
 
@@ -261,12 +262,12 @@ function showInFolder() {
             <div class="rounded-xl p-6 text-center max-w-md mx-auto"
               :class="isDark ? 'bg-red-400/6 border border-red-400/20' : 'bg-red-50 border border-red-200'">
               <i class="ri-error-warning-line text-[28px]" :class="isDark ? 'text-red-400' : 'text-red-500'" />
-              <p class="text-[13px] font-medium mt-2" :class="isDark ? 'text-red-400' : 'text-red-500'">文件读取失败</p>
+              <p class="text-[13px] font-medium mt-2" :class="isDark ? 'text-red-400' : 'text-red-500'">{{ $t('knowledge.docs.sections.doc-preview.could-not-read-file') }}</p>
               <p class="text-[11px] mt-1 break-all" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ file.error }}</p>
               <button @click="openExternally"
                 class="mt-4 h-8 px-4 rounded-lg text-[11px] font-medium transition-colors"
                 :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-                <i class="ri-external-link-line text-[11px] mr-1" />用系统应用打开
+                <i class="ri-external-link-line text-[11px] mr-1" />{{ $t('knowledge.docs.sections.doc-preview.open-in-system-app') }}
               </button>
             </div>
           </div>

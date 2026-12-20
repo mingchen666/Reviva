@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -50,16 +51,16 @@ function handleKeydown(event) {
 
 <template>
   <details ref="picker" class="source-picker" @keydown="handleKeydown" @toggle="handleToggle">
-    <summary aria-label="选择摘录来源" title="切换来源文档"><i class="ri-file-text-line" /><span>{{ selectedTitle || selected?.title || selected?.id || selectedId || '选择来源文档' }}</span><i class="ri-arrow-down-s-line picker-chevron" /></summary>
+    <summary :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-picker.select-excerpt-source')" :title="$t('knowledge.wiki.sections.wiki-source-extract-picker.switch-source-document')"><i class="ri-file-text-line" /><span>{{ selectedTitle || selected?.title || selected?.id || selectedId || t('knowledge.wiki.sections.wiki-source-extract-picker.select-a-source-document') }}</span><i class="ri-arrow-down-s-line picker-chevron" /></summary>
     <div class="source-picker__menu" @click.stop>
-      <div class="source-picker__caption"><b>切换来源</b><span>{{ sources.length }} 个文档</span></div>
-      <input ref="searchInput" v-model="query" type="search" aria-label="搜索摘录来源" placeholder="搜索标题、来源 ID 或原文 URI" />
-      <div class="source-picker__list" aria-label="来源选择结果">
-        <button v-for="source in filtered" :key="source.id" type="button" :aria-pressed="source.id === selectedId" :aria-label="`选择来源 ${source.title || source.id}`" @click="select(source.id)">
+      <div class="source-picker__caption"><b>{{ $t('knowledge.wiki.sections.wiki-source-extract-picker.switch-source') }}</b><span>{{ sources.length }} {{ $t('knowledge.wiki.sections.wiki-source-extract-picker.documents') }}</span></div>
+      <input ref="searchInput" v-model="query" type="search" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-picker.search-source-excerpts')" :placeholder="$t('knowledge.wiki.sections.wiki-source-extract-picker.search-titles-source-ids-or-source-uris')" />
+      <div class="source-picker__list" :aria-label="$t('knowledge.wiki.sections.wiki-source-extract-picker.source-selection-results')">
+        <button v-for="source in filtered" :key="source.id" type="button" :aria-pressed="source.id === selectedId" :aria-label="t('knowledge.wiki.sections.wiki-source-extract-picker.select-source-value', { value1: (source.title || source.id) })" @click="select(source.id)">
           <i :class="source.id === selectedId ? 'ri-checkbox-circle-line' : 'ri-file-text-line'" /><span><b>{{ source.title || source.id }}</b><small>{{ source.original_uri || source.id }}</small></span>
         </button>
-        <p v-if="!sources.length">当前 Wiki 暂无来源，请先添加文档或笔记。</p>
-        <p v-else-if="!filtered.length">没有匹配的来源</p>
+        <p v-if="!sources.length">{{ $t('knowledge.wiki.sections.wiki-source-extract-picker.this-wiki-has-no-sources-yet-add-a-document-or-note-fi') }}</p>
+        <p v-else-if="!filtered.length">{{ $t('knowledge.wiki.sections.wiki-source-extract-picker.no-matching-sources') }}</p>
       </div>
     </div>
   </details>

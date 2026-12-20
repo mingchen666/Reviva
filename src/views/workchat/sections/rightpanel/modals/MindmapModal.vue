@@ -29,7 +29,7 @@ const usableCtxItems = computed(() => readableGenerationContexts(props.ctxItems)
 const hasWikiSource = computed(() => (props.wikiItems || []).some(item => item?.id || item?.wikiId))
 const canSubmit = computed(() => topic.value.trim().length > 0 || usableCtxItems.value.length > 0 || hasWikiSource.value)
 const hint = computed(() => {
-  if (!canSubmit.value) return '请输入主题，或勾选具体文件、知识库或 Wiki'
+  if (!canSubmit.value) return t('workchat.extras.generation.forms.noTitleHint')
   return ''
 })
 
@@ -65,8 +65,8 @@ function handleSubmit() {
           <i class="ri-mind-map text-[14px] text-emerald-500" />
         </div>
         <div>
-          <div class="fs-body font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">生成思维导图</div>
-          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">将主题或资料结构化为可交互导图</div>
+          <div class="fs-body font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('workchat.generation.modal.mindmapTitle') }}</div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.generation.modal.mindmapIntro') }}</div>
         </div>
       </div>
     </template>
@@ -76,7 +76,7 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2">
           <i class="ri-cloud-line text-[12px] text-emerald-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">生成方式</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.form.mode') }}</span>
         </div>
         <div class="grid grid-cols-2 gap-1.5">
           <button @click="pickMode('local')"
@@ -88,11 +88,11 @@ function handleSubmit() {
               <i class="ri-computer-line text-[11px]"
                 :class="mode === 'local' ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : (isDark ? 'text-wt-dim' : 'text-lt-aux')" />
               <span class="text-[11px] font-bold"
-                :class="mode === 'local' ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : (isDark ? 'text-wt-sub' : 'text-lt-sub')">本地生成</span>
+                :class="mode === 'local' ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : (isDark ? 'text-wt-sub' : 'text-lt-sub')">{{ $t('workchat.generation.modal.graphLocal') }}</span>
               <span class="ctx-pill text-[8px] ml-auto"
-                :class="isDark ? 'bg-emerald-400/8 text-emerald-400 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'">免费</span>
+                :class="isDark ? 'bg-emerald-400/8 text-emerald-400 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'">{{ $t('workchat.generation.form.free') }}</span>
             </div>
-            <p class="text-[9px] leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">本机模型直出 JSON，快速</p>
+            <p class="text-[9px] leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.generation.modal.mindmapLocalHint') }}</p>
           </button>
           <button @click="pickMode('cloud')"
             class="rounded-lg p-2 text-left transition-all"
@@ -103,11 +103,11 @@ function handleSubmit() {
               <i class="ri-cloud-line text-[11px]"
                 :class="mode === 'cloud' ? (isDark ? 'text-amber-400' : 'text-amber-600') : (isDark ? 'text-wt-dim' : 'text-lt-aux')" />
               <span class="text-[11px] font-bold"
-                :class="mode === 'cloud' ? (isDark ? 'text-amber-400' : 'text-amber-600') : (isDark ? 'text-wt-sub' : 'text-lt-sub')">云端生成</span>
+                :class="mode === 'cloud' ? (isDark ? 'text-amber-400' : 'text-amber-600') : (isDark ? 'text-wt-sub' : 'text-lt-sub')">{{ $t('workchat.generation.modal.graphCloud') }}</span>
               <span class="ctx-pill text-[8px] ml-auto"
-                :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/20' : 'bg-amber-50 text-amber-500 border border-amber-100'">即将开放</span>
+                :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/20' : 'bg-amber-50 text-amber-500 border border-amber-100'">{{ $t('workchat.generation.form.comingSoon') }}</span>
             </div>
-            <p class="text-[9px] leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">深度抽取，结构更细致</p>
+            <p class="text-[9px] leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.generation.modal.mindmapCloudHint') }}</p>
           </button>
         </div>
       </div>
@@ -116,13 +116,13 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2">
           <i class="ri-edit-line text-[12px] text-emerald-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">导图主题</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.mindmapTopic') }}</span>
           <div class="flex-1" />
-          <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ topic.length }} 字</span>
+          <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ topic.length }} {{ $t('workchat.input.characters') }}</span>
         </div>
         <textarea
           v-model="topic"
-          placeholder="例如：React Hooks 全景 / 输入主题，可选择留空让 AI 从资料中推断"
+          :placeholder="$t('workchat.generation.modal.mindmapPlaceholder')"
           rows="3"
           class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none leading-relaxed transition-colors"
           :class="isDark
@@ -148,18 +148,14 @@ function handleSubmit() {
         </span>
         <button @click="close()"
           class="h-8 px-4 rounded-lg text-[11px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">
-          取消
-        </button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'"> {{ $t('workchat.common.cancel') }} </button>
         <button
           :disabled="!canSubmit"
           @click="handleSubmit"
           class="h-8 px-5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all"
           :class="canSubmit
             ? 'text-white bg-emerald-500 hover:bg-emerald-600 shadow-[0_4px_14px_rgba(16,185,129,0.3)]'
-            : (isDark ? 'bg-d4 text-wt-dim cursor-not-allowed' : 'bg-l4 text-lt-aux cursor-not-allowed')">
-          开始生成
-          <i class="ri-arrow-right-line text-[12px]" />
+            : (isDark ? 'bg-d4 text-wt-dim cursor-not-allowed' : 'bg-l4 text-lt-aux cursor-not-allowed')"> {{ $t('workchat.generation.form.start') }} <i class="ri-arrow-right-line text-[12px]" />
         </button>
       </div>
     </template>

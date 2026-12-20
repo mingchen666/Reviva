@@ -1,4 +1,5 @@
 <script setup>
+import { t, resolvedLocale } from '@/i18n'
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useNotesStore } from '@/stores/notes'
 import { useAppStore } from '@/stores/app'
@@ -132,6 +133,11 @@ const aiResultIcon = ref('')
 const aiResultColor = ref('')
 const aiAbortController = ref(null)
 const aiFloatingStyle = ref({})
+
+watch(resolvedLocale, () => {
+  const meta = AI_ACTION_META[aiResultKey.value]
+  if (meta) aiResultLabel.value = meta.label
+})
 const aiUseFixed = ref(false)
 let aiResultInsertStart = 0
 let aiResultInsertEnd = 0
@@ -215,8 +221,8 @@ function applyAiResult() {
 
 function copyAiResult() {
   navigator.clipboard.writeText(aiResultText.value)
-    .then(() => message.success('已复制'))
-    .catch(() => message.error('复制失败'))
+    .then(() => message.success(t('knowledge.notes.sections.note-editor.copied')))
+    .catch(() => message.error(t('knowledge.notes.sections.note-editor.could-not-copy')))
 }
 
 // ─── Sync note ───
@@ -315,14 +321,14 @@ function insertMd(type) {
   const headingLevel = /^h([1-6])$/.exec(type)?.[1]
   if (headingLevel) {
     const prefix = `${'#'.repeat(Number(headingLevel))} `
-    const text = sel || '标题'
+    const text = sel || t('knowledge.notes.sections.note-editor.heading')
     const repl = text.includes('\n') ? text.split('\n').map(line => prefix + line).join('\n') : prefix + text
     replaceSelection(repl, sel ? 0 : prefix.length, sel ? repl.length : prefix.length + text.length)
     return
   }
 
   if (type === 'list' || type === 'ordered-list' || type === 'task-list' || type === 'quote') {
-    const text = sel || (type === 'task-list' ? '待办事项' : type === 'quote' ? '引用' : '列表项')
+    const text = sel || (type === 'task-list' ? t('knowledge.notes.sections.note-editor.task') : type === 'quote' ? t('knowledge.notes.sections.note-editor.citations') : t('knowledge.notes.sections.note-editor.list-item'))
     const lines = text.split('\n')
     const repl = lines.map((line, idx) => {
       if (type === 'ordered-list') return `${idx + 1}. ${line}`
@@ -336,7 +342,7 @@ function insertMd(type) {
   }
 
   if (type === 'table') {
-    const table = '\n\n| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n\n'
+    const table = t('knowledge.notes.sections.note-editor.column-1-column-2-column-3-content-content-content')
     replaceSelection(table, 4, 7)
     return
   }
@@ -350,13 +356,13 @@ function insertMd(type) {
 
   let prefix = '', suffix = '', ph = ''
   switch (type) {
-    case 'bold':      prefix = '**';      suffix = '**'; ph = '粗体'; break
-    case 'italic':    prefix = '*';       suffix = '*';  ph = '斜体'; break
-    case 'strike':    prefix = '~~';      suffix = '~~'; ph = '删除线'; break
-    case 'code':      prefix = '`';       suffix = '`';  ph = '代码'; break
-    case 'codeblock': prefix = '\n```\n'; suffix = '\n```\n'; ph = '代码块'; break
-    case 'link':      prefix = '[';       suffix = '](url)'; ph = '链接'; break
-    case 'image':     prefix = '![';      suffix = '](url)'; ph = '图片描述'; break
+    case 'bold':      prefix = '**';      suffix = '**'; ph = t('knowledge.notes.sections.note-editor.bold'); break
+    case 'italic':    prefix = '*';       suffix = '*';  ph = t('knowledge.notes.sections.note-editor.italic'); break
+    case 'strike':    prefix = '~~';      suffix = '~~'; ph = t('knowledge.notes.sections.note-editor.strikethrough'); break
+    case 'code':      prefix = '`';       suffix = '`';  ph = t('knowledge.notes.sections.note-editor.code'); break
+    case 'codeblock': prefix = '\n```\n'; suffix = '\n```\n'; ph = t('knowledge.notes.sections.note-editor.code-block'); break
+    case 'link':      prefix = '[';       suffix = '](url)'; ph = t('knowledge.notes.sections.note-editor.link'); break
+    case 'image':     prefix = '![';      suffix = '](url)'; ph = t('knowledge.notes.sections.note-editor.image-description'); break
     case 'formula':   prefix = '\n$$\n';  suffix = '\n$$\n'; ph = 'a^2 + b^2 = c^2'; break
     default: return
   }
@@ -538,7 +544,7 @@ async function runAiCommand(key, scope) {
             scope: effectiveScope,
             text: target,
             fullDocument: '',
-            target: '英文',
+            target: t('knowledge.notes.sections.note-editor.english'),
           })
           : key === 'translate-zh'
             ? NOTE_AI_PROMPTS.translate({
@@ -546,7 +552,7 @@ async function runAiCommand(key, scope) {
               scope: effectiveScope,
               text: target,
               fullDocument: '',
-              target: '中文',
+              target: t('knowledge.notes.sections.note-editor.chinese'),
             })
             : NOTE_AI_PROMPTS[key]?.({
               title: localTitle.value,
@@ -580,7 +586,7 @@ async function runAiCommand(key, scope) {
           scope: 'selection',
           text: target,
           fullDocument: '',
-          target: '英文',
+          target: t('knowledge.notes.sections.note-editor.english'),
         })
         break
       case 'translate-zh':
@@ -589,7 +595,7 @@ async function runAiCommand(key, scope) {
           scope: 'selection',
           text: target,
           fullDocument: '',
-          target: '中文',
+          target: t('knowledge.notes.sections.note-editor.chinese'),
         })
         break
       default:
@@ -598,14 +604,14 @@ async function runAiCommand(key, scope) {
   }
 
   if (!target.trim()) {
-    message.warning('没有可处理的内容')
+    message.warning(t('knowledge.notes.sections.note-editor.no-content-to-process'))
     return
   }
 
   const ai = notesStore.aiSettings
   const hasDefaultSkillModel = !!(settingsStore.defaultModels?.skill || settingsStore.defaultModels?.chat)
   if ((!ai.noteProviderId || !ai.noteModelId) && !hasDefaultSkillModel) {
-    message.warning('请先在 AI 配置中选择模型')
+    message.warning(t('knowledge.notes.sections.note-editor.select-a-model-in-ai-settings-first'))
     showAiConfig.value = true
     return
   }
@@ -810,7 +816,7 @@ onBeforeUnmount(() => {
 
       <!-- Title + folder -->
       <div class="flex items-center gap-2 min-w-0 flex-1">
-        <input v-model="localTitle" type="text" placeholder="无标题"
+        <input v-model="localTitle" type="text" :placeholder="$t('knowledge.notes.sections.note-editor.untitled')"
           class="h-8 px-1 border-0 border-b-1 text-[16px] font-semibold tracking-tight outline-none flex-1 min-w-0 bg-transparent"
           :class="isDark ? 'text-wt-main placeholder:text-wt-dim caret-brand-400' : 'text-lt-main placeholder:text-lt-aux caret-brand-500'" />
         <span v-if="currentFolderName"
@@ -824,17 +830,17 @@ onBeforeUnmount(() => {
       <!-- Status: count · time -->
       <div class="flex items-center gap-1.5 text-[11px] font-medium tabular-nums shrink-0"
         :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-        <span>{{ charCount.toLocaleString() }} 字</span>
+        <span>{{ charCount.toLocaleString() }} {{ $t('knowledge.notes.sections.note-editor.characters') }}</span>
         <span class="opacity-40">·</span>
         <span v-if="saveStatus === 'saving'" class="flex items-center gap-1"
           :class="isDark ? 'text-brand-400' : 'text-brand-500'">
-          <i class="ri-loader-2-line text-[11px] animate-spin" />保存中
+          <i class="ri-loader-2-line text-[11px] animate-spin" />{{ $t('knowledge.notes.sections.note-editor.saving') }}
         </span>
         <span v-else-if="saveStatus === 'saved' && formattedSavedTime" class="flex items-center gap-1"
           :class="isDark ? 'text-emerald-400/90' : 'text-emerald-500'">
           <i class="ri-cloud-line text-[11px]" />{{ formattedSavedTime }}
         </span>
-        <span v-else>未保存</span>
+        <span v-else>{{ $t('knowledge.notes.sections.note-editor.unsaved') }}</span>
       </div>
 
       <!-- Divider -->
@@ -843,7 +849,7 @@ onBeforeUnmount(() => {
       <!-- View toggle (segmented) -->
       <div class="flex items-center rounded-md p-0.5 shrink-0"
         :class="isDark ? 'bg-d3' : 'bg-l4'">
-        <button v-for="m in [{k:'edit', i:'ri-edit-line', t:'编辑'}, {k:'split', i:'ri-layout-column-line', t:'分屏'}, {k:'preview', i:'ri-eye-line', t:'预览'}]" :key="m.k"
+        <button v-for="m in [{k:'edit', i:'ri-edit-line', t:t('knowledge.notes.sections.note-editor.edit')}, {k:'split', i:'ri-layout-column-line', t:t('knowledge.notes.sections.note-editor.split-view')}, {k:'preview', i:'ri-eye-line', t:t('knowledge.notes.sections.note-editor.preview')}]" :key="m.k"
           @click="editMode = m.k" :title="m.t"
           class="h-6 px-2 border-0 flex items-center justify-center rounded transition-all duration-150 cursor-pointer"
           :class="editMode === m.k
@@ -854,7 +860,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Delete (icon-only) -->
-      <button @click="showDeleteModal = true" title="删除笔记"
+      <button @click="showDeleteModal = true" :title="$t('knowledge.notes.sections.note-editor.delete-note')"
         class="w-7 h-7 rounded-md text-red-400 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
         :class="isDark ? 'text-wt-dim hover:text-red-400 hover:bg-red-400/10' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'">
         <i class="ri-delete-bin-line text-[16px]" />
@@ -878,7 +884,7 @@ onBeforeUnmount(() => {
               class="note-editor-textarea absolute inset-0 p-5 text-[14px] leading-relaxed resize-none border-0 outline-none thin-scroll whitespace-pre-wrap break-words"
               :class="isDark ? 'bg-transparent text-wt-sub placeholder:text-wt-dim' : 'bg-transparent text-lt-sub placeholder:text-lt-aux'"
               style="font-family: 'Menlo','Consolas','Monaco',monospace"
-              placeholder="开始记录你的笔记... 输入 / 唤起 AI 助手"
+              :placeholder="$t('knowledge.notes.sections.note-editor.start-taking-notes-type-for-the-ai-assistant')"
               @input="onInput" @keydown="onKeyDown" @select="onSelect" @blur="onBlur" @click="onSelect" @keyup="onSelect" />
           </div>
         </div>
@@ -886,7 +892,7 @@ onBeforeUnmount(() => {
         <!-- PREVIEW only -->
         <NotePreview v-if="editMode === 'preview'"
           :content="localContent" :is-dark="isDark" :show-header="true"
-          header-label="预览" header-icon="ri-eye-line" />
+          :header-label="$t('knowledge.notes.sections.note-editor.preview')" header-icon="ri-eye-line" />
 
         <!-- SPLIT -->
         <div v-if="editMode === 'split'" ref="splitContainerRef" class="h-full w-full flex overflow-hidden min-w-0 relative">
@@ -902,7 +908,7 @@ onBeforeUnmount(() => {
                 class="note-editor-textarea absolute border-0 inset-0 p-4 text-[13px] leading-relaxed resize-none outline-none thin-scroll whitespace-pre-wrap break-words"
                 :class="isDark ? 'bg-transparent text-wt-sub placeholder:text-wt-dim' : 'bg-transparent text-lt-sub placeholder:text-lt-aux'"
                 style="font-family: 'Menlo','Consolas','Monaco',monospace"
-                placeholder="开始书写... 输入 / 唤起 AI 助手"
+                :placeholder="$t('knowledge.notes.sections.note-editor.start-writing-type-for-the-ai-assistant')"
                 @input="onInput" @keydown="onKeyDown" @select="onSelect" @blur="onBlur" @click="onSelect" @keyup="onSelect" />
             </div>
           </div>
@@ -916,7 +922,7 @@ onBeforeUnmount(() => {
             ]"
             @mousedown="onSplitResizeStart"
             @dblclick="onSplitResizeReset"
-            :title="`左 ${Math.round(splitRatio * 100)}% / 右 ${100 - Math.round(splitRatio * 100)}% · 拖动调整 · 双击重置`">
+            :title="t('knowledge.notes.sections.note-editor.left-value-right-value-drag-to-resize-double-click-to', { value1: (Math.round(splitRatio * 100)), value2: (100 - Math.round(splitRatio * 100)) })">
             <div class="split-handle__bar" />
             <div class="split-handle__grip" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
               <span /><span /><span />
@@ -926,7 +932,7 @@ onBeforeUnmount(() => {
           <div class="h-full flex flex-col overflow-hidden min-w-0"
             :style="{ width: `calc(${(1 - splitRatio) * 100}% - 3px)` }">
             <NotePreview :content="localContent" :is-dark="isDark" :show-header="true"
-              header-label="预览" header-icon="ri-eye-line" :compact="true" />
+              :header-label="$t('knowledge.notes.sections.note-editor.preview')" header-icon="ri-eye-line" :compact="true" />
           </div>
 
           <!-- Overlay to keep iframe/select clean while resizing -->
@@ -974,18 +980,18 @@ onBeforeUnmount(() => {
         <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-red-400/8' : 'bg-red-50'">
           <i class="ri-delete-bin-line text-[16px] text-red-400" />
         </div>
-        <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">删除笔记</span>
+        <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.notes.sections.note-editor.delete-note') }}</span>
       </div>
     </template>
     <div>
       <p class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-        确定要删除「{{ currentNote?.title }}」吗？此操作不可恢复。
+        {{ $t('knowledge.notes.sections.note-editor.delete') }}{{ currentNote?.title }}{{ $t('knowledge.notes.sections.note-editor.this-cannot-be-undone') }}
       </p>
     </div>
     <template #footer="{ close }">
       <button @click="close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-        :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
-      <button @click="deleteCurrentNote(); close()" class="px-4 py-2 rounded-lg text-[11px] font-medium bg-red-500 text-white hover:bg-red-600">确认删除</button>
+        :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ $t('knowledge.notes.sections.note-editor.cancel') }}</button>
+      <button @click="deleteCurrentNote(); close()" class="px-4 py-2 rounded-lg text-[11px] font-medium bg-red-500 text-white hover:bg-red-600">{{ $t('knowledge.notes.sections.note-editor.confirm-deletion') }}</button>
     </template>
   </MsModal>
 </template>

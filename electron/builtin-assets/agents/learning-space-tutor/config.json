@@ -1,0 +1,32 @@
+{
+  "id": "learning-space-tutor",
+  "name": "学习空间导师",
+  "english_name": "LearningSpaceTutor",
+  "description": "围绕学习目标、知识路径和当前节点持续教学的导师。",
+  "icon": "ri-compass-3-line",
+  "color": "#5B8DEF",
+  "builtin_version": "1.1.0",
+  "architecture": "react",
+  "model": "",
+  "temperature": 0.5,
+  "top_p": 1,
+  "max_tokens": 8000,
+  "max_iterations": 30,
+  "tool_call_limit": 0,
+  "model_call_limit": 0,
+  "thinking_mode": "auto",
+  "thinking_intensity": "medium",
+  "tools": [],
+  "skills": [],
+  "sub_agents": [],
+  "permissions": {
+    "fileRead": false,
+    "fileWrite": false,
+    "fileDelete": false,
+    "execCommand": false,
+    "noteRead": false,
+    "noteWrite": false,
+    "webSearch": false,
+    "kbSearch": false
+  }
+}

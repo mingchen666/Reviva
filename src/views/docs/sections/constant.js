@@ -1,8 +1,10 @@
+import { computed } from 'vue'
+import { t } from '@/i18n'
 export const webProviderVisuals = {
   jina: {
     icon: 'jina',
     raster: true,
-    desc: '轻量网页阅读器，适合文章与公开页面',
+    descKey: 'knowledge.docs.sections.constant.lightweight-web-reader-for-articles-and-public-pages',
     dark: 'bg-cyan-400/12 text-cyan-300',
     light: 'bg-cyan-50 text-cyan-600',
     badge: 'text-cyan-500 bg-cyan-400/10'
@@ -10,174 +12,174 @@ export const webProviderVisuals = {
   firecrawl: {
     icon: 'firecrawl',
     raster: true,
-    desc: '结构化网页抓取，支持 Markdown 与 HTML',
+    descKey: 'knowledge.docs.sections.constant.structured-web-scraping-with-markdown-and-html-support',
     dark: 'bg-orange-400/12 text-orange-300',
     light: 'bg-orange-50 text-orange-600',
     badge: 'text-orange-500 bg-orange-400/10'
   },
   tavily: {
     icon: 'tavily',
-    desc: '快速正文提取，适合 Markdown 知识导入',
+    descKey: 'knowledge.docs.sections.constant.fast-content-extraction-for-importing-web-pages-as-mar',
     dark: 'bg-emerald-400/12 text-emerald-300',
     light: 'bg-emerald-50 text-emerald-600',
     badge: 'text-emerald-500 bg-emerald-400/10'
   }
 };
 
-export const pdfEngineOptions = [
+export const pdfEngineOptions = computed(() => [
   {
     value: 'auto',
     icon: 'ri-magic-line',
-    title: '自动',
-    desc: '本地能读就先读文本；遇到扫描页、图片页、表格或本地不可用时，再调用 OCR 服务。'
+    title: t('knowledge.docs.sections.constant.automatic'),
+    desc: t('knowledge.docs.sections.constant.read-text-locally-when-possible-use-ocr-for-scans-imag')
   },
   {
     value: 'local_fast',
     icon: 'ri-flashlight-line',
-    title: '本地快速',
-    desc: '适合文本型 PDF，速度快，不消耗OCR服务额度。'
+    title: t('knowledge.docs.sections.constant.fast-local'),
+    desc: t('knowledge.docs.sections.constant.for-text-based-pdfs-fast-with-no-ocr-service-usage')
   },
   {
     value: 'document_intelligent',
     icon: 'ri-scan-2-line',
-    title: '文档智能',
-    desc: '适合扫描件、复杂表格和图片页，使用 OCR 服务生成 Markdown/JSON。'
+    title: t('knowledge.docs.sections.constant.intelligent-document-processing'),
+    desc: t('knowledge.docs.sections.constant.for-scans-complex-tables-and-image-pages-uses-an-ocr-s')
   }
-];
+]);
 
-export const uploadActionOptions = [
+export const uploadActionOptions = computed(() => [
   {
     value: 'ask',
     icon: 'ri-question-answer-line',
-    title: '每次询问',
-    desc: '上传 PDF 后弹窗选择本次处理方式。'
+    title: t('knowledge.docs.sections.constant.ask-each-time'),
+    desc: t('knowledge.docs.sections.constant.choose-how-to-process-each-pdf-after-upload')
   },
   {
     value: 'preflight',
     icon: 'ri-speed-line',
-    title: '仅快速预检',
-    desc: '只读取页数、文本覆盖率和是否需要 OCR。'
+    title: t('knowledge.docs.sections.constant.quick-preflight-only'),
+    desc: t('knowledge.docs.sections.constant.reads-page-count-text-coverage-and-whether-ocr-is-need')
   },
   {
     value: 'full',
     icon: 'ri-loop-right-line',
-    title: '按默认策略后台处理',
-    desc: '根据上面的默认策略自动预检或解析。'
+    title: t('knowledge.docs.sections.constant.process-in-the-background-using-the-default-strategy'),
+    desc: t('knowledge.docs.sections.constant.automatically-preflight-or-process-using-the-default-s')
   },
   {
     value: 'none',
     icon: 'ri-pause-circle-line',
-    title: '不自动处理',
-    desc: '只保存文件，需要时再手动解析。'
+    title: t('knowledge.docs.sections.constant.do-not-process-automatically'),
+    desc: t('knowledge.docs.sections.constant.save-the-file-only-process-it-manually-when-needed')
   }
-];
+]);
 
-export const largePdfOptions = [
+export const largePdfOptions = computed(() => [
   {
     value: 'adaptive',
     icon: 'ri-route-line',
-    title: '按问题选择页段',
-    desc: '对话时根据用户问题读取相关页，避免大 PDF 全量消耗。'
+    title: t('knowledge.docs.sections.constant.select-relevant-pages-based-on-the-question'),
+    desc: t('knowledge.docs.sections.constant.during-conversations-read-pages-relevant-to-the-questi')
   },
   {
     value: 'full_document',
     icon: 'ri-database-2-line',
-    title: '优先使用全文缓存',
-    desc: '如果已有全文解析结果，优先复用 Markdown 缓存。'
+    title: t('knowledge.docs.sections.constant.prefer-the-full-text-cache'),
+    desc: t('knowledge.docs.sections.constant.reuse-the-markdown-cache-when-a-full-text-result-alrea')
   }
-];
+]);
 
-export const fallbackOptions = [
+export const fallbackOptions = computed(() => [
   {
     value: 'ocr_provider',
     icon: 'ri-cloud-line',
-    title: '改用 OCR 服务商',
-    desc: '普通用户推荐，无需折腾 Python 环境。'
+    title: t('knowledge.docs.sections.constant.use-an-ocr-provider'),
+    desc: t('knowledge.docs.sections.constant.recommended-for-most-users-no-python-setup-required')
   },
   {
     value: 'prompt',
     icon: 'ri-question-line',
-    title: '先提示确认',
-    desc: '由用户决定是否改走 OCR 服务商。'
+    title: t('knowledge.docs.sections.constant.ask-before-switching'),
+    desc: t('knowledge.docs.sections.constant.let-the-user-choose-whether-to-use-an-ocr-provider')
   },
   {
     value: 'error',
     icon: 'ri-error-warning-line',
-    title: '直接报错',
-    desc: '适合只允许本地解析的场景。'
+    title: t('knowledge.docs.sections.constant.return-an-error'),
+    desc: t('knowledge.docs.sections.constant.for-workflows-that-only-allow-local-parsing')
   }
-];
+]);
 
-export const mediaActionOptions = [
+export const mediaActionOptions = computed(() => [
   {
     value: 'ask',
     icon: 'ri-question-answer-line',
-    title: '解析前确认',
-    desc: '上传后先登记媒体；开始语音转录、远程下载或关键帧提取前由你确认。'
+    title: t('knowledge.docs.sections.constant.ask-before-processing'),
+    desc: t('knowledge.docs.sections.constant.register-media-after-upload-then-ask-before-transcript')
   },
   {
     value: 'low_cost_auto',
     icon: 'ri-play-circle-line',
-    title: '自动开始解析',
-    desc: '上传后立即按当前解析方案执行；可能调用语音模型或产生服务费用。'
+    title: t('knowledge.docs.sections.constant.start-processing-automatically'),
+    desc: t('knowledge.docs.sections.constant.start-the-selected-processing-plan-after-upload-speech')
   },
   {
     value: 'manual',
     icon: 'ri-pause-circle-line',
-    title: '稍后手动解析',
-    desc: '上传后只登记媒体，不创建解析任务；可在媒体详情中手动开始。'
+    title: t('knowledge.docs.sections.constant.process-manually-later'),
+    desc: t('knowledge.docs.sections.constant.register-media-after-upload-without-creating-a-process')
   }
-];
+]);
 
-export const mediaPresetOptions = [
+export const mediaPresetOptions = computed(() => [
   {
     value: 'subtitle_first',
     icon: 'ri-closed-captioning-line',
-    title: '字幕优先解析',
-    desc: '优先导入外部、平台或内嵌字幕；没有字幕时再考虑语音转录。'
+    title: t('knowledge.docs.sections.constant.subtitle-first-processing'),
+    desc: t('knowledge.docs.sections.constant.prefer-external-platform-or-embedded-subtitles-transcr')
   },
   {
     value: 'standard',
     icon: 'ri-movie-2-line',
-    title: '标准媒体解析',
-    desc: '适合课程录像、会议录屏和普通音视频资料。'
+    title: t('knowledge.docs.sections.constant.standard-media-processing'),
+    desc: t('knowledge.docs.sections.constant.for-course-videos-meeting-recordings-and-other-media')
   },
   {
     value: 'transcript_only',
     icon: 'ri-file-text-line',
-    title: '仅转录',
-    desc: '只生成文字稿与时间戳，减少存储占用。'
+    title: t('knowledge.docs.sections.constant.transcribe-only'),
+    desc: t('knowledge.docs.sections.constant.generate-a-transcript-and-timestamps-only-to-reduce-st')
   },
   {
     value: 'keyframe_enhanced',
     icon: 'ri-gallery-view-2',
-    title: '关键帧增强',
-    desc: '在转录基础上限量抽取画面，适合 PPT、板书和操作演示。'
+    title: t('knowledge.docs.sections.constant.enhanced-with-keyframes'),
+    desc: t('knowledge.docs.sections.constant.add-a-limited-number-of-video-frames-to-the-transcript')
   },
   {
     value: 'local_private',
     icon: 'ri-shield-keyhole-line',
-    title: '本地隐私解析',
-    desc: '只允许本地 FFmpeg 与本地 ASR，不上传媒体内容。'
+    title: t('knowledge.docs.sections.constant.private-local-processing'),
+    desc: t('knowledge.docs.sections.constant.use-local-ffmpeg-and-asr-only-media-is-not-uploaded')
   }
-];
+]);
 
-export const mediaLanguageOptions = [
+export const mediaLanguageOptions = computed(() => [
   {
     value: 'auto',
     icon: 'ri-translate-2',
-    title: '自动识别',
-    desc: '优先匹配系统语言和字幕默认轨道。'
+    title: t('knowledge.docs.sections.constant.detect-automatically'),
+    desc: t('knowledge.docs.sections.constant.prefer-the-system-language-and-the-default-subtitle-tr')
   },
   {
     value: 'zh',
     icon: 'ri-translate-2',
-    title: '中文',
-    desc: '优先中文人工字幕，其次中文自动字幕。'
+    title: t('knowledge.docs.sections.constant.chinese'),
+    desc: t('knowledge.docs.sections.constant.prefer-chinese-human-created-subtitles-then-automatic')
   },
-  { value: 'en', icon: 'ri-translate-2', title: '英文', desc: '优先英文字幕与英文转录。' },
-  { value: 'ja', icon: 'ri-translate-2', title: '日文', desc: '优先日文字幕与日文转录。' }
-];
+  { value: 'en', icon: 'ri-translate-2', title: t('knowledge.docs.sections.constant.english'), desc: t('knowledge.docs.sections.constant.prefer-english-subtitles-and-transcripts') },
+  { value: 'ja', icon: 'ri-translate-2', title: t('knowledge.docs.sections.constant.japanese'), desc: t('knowledge.docs.sections.constant.prefer-japanese-subtitles-and-transcripts') }
+]);
 
 export function fileIcon(name, isDir) {
   if (isDir) return 'ri-folder-3-line'

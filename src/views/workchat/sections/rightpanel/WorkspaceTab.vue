@@ -1,5 +1,6 @@
 <script setup>
 import { ref, watch, computed, onMounted, onBeforeUnmount, defineAsyncComponent } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
 import { useRecycleBinStore } from '@/stores/recycleBin'
@@ -18,6 +19,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['view-artifact', 'delete-artifact', 'tool-action', 'select-skill'])
+const { t: translate } = useI18n()
 
 const artifacts = ref([])
 const tasks = ref([])
@@ -129,14 +131,14 @@ async function cancelTask(t) {
 
 async function dismissTask(t) {
   if (!window.electronAPI?.db?.tasks?.delete) return
-  const confirmed = await mbox.confirm({
-    title: '删除任务记录',
-    subtitle: '只会移除这条生成记录',
-    message: `确定删除「${t.name || '生成任务'}」吗？`,
+  const confirmed = await mbox.confirm(() => ({
+    title: translate('workchat.workspace.deleteTask'),
+    subtitle: translate('workchat.workspace.deleteTaskSubtitle'),
+    message: translate('workchat.workspace.deleteResultMessage', { name: t.name || translate('workchat.workspace.taskName') }),
     variant: 'danger',
-    confirmText: '删除',
-    cancelText: '取消',
-  })
+    confirmText: translate('workchat.common.delete'),
+    cancelText: translate('workchat.common.cancel'),
+  }))
   if (!confirmed) return
   await window.electronAPI.db.tasks.delete(t.id)
   refreshResults()
@@ -144,31 +146,31 @@ async function dismissTask(t) {
 
 async function renameArtifact(a) {
   if (!a?.id || !window.electronAPI?.db?.artifacts?.update) return
-  const title = await mbox.prompt({
-    title: '重命名成果',
-    message: '输入新的成果名称',
+  const title = await mbox.prompt(() => ({
+    title: translate('workchat.workspace.renameArtifact'),
+    message: translate('workchat.workspace.newArtifactName'),
     value: a.title || '',
-    placeholder: '成果名称',
-    confirmText: '确认',
-    cancelText: '取消',
-  })
+    placeholder: translate('workchat.workspace.artifactName'),
+    confirmText: translate('workchat.common.confirm'),
+    cancelText: translate('workchat.common.cancel'),
+  }))
   const nextTitle = title?.trim()
   if (!nextTitle || nextTitle === a.title) return
   await window.electronAPI.db.artifacts.update(a.id, { title: nextTitle })
   window.dispatchEvent(new CustomEvent('reviva:artifacts-updated', { detail: { artifactId: a.id } }))
-  msg.success('已重命名')
+  msg.success(translate('workchat.workspace.renamed'))
 }
 
 async function renameTask(t) {
   if (!t?.id || !window.electronAPI?.db?.tasks?.update) return
-  const name = await mbox.prompt({
-    title: '重命名成果',
-    message: '输入新的成果名称',
+  const name = await mbox.prompt(() => ({
+    title: translate('workchat.workspace.renameArtifact'),
+    message: translate('workchat.workspace.newArtifactName'),
     value: t.name || '',
-    placeholder: '成果名称',
-    confirmText: '确认',
-    cancelText: '取消',
-  })
+    placeholder: translate('workchat.workspace.artifactName'),
+    confirmText: translate('workchat.common.confirm'),
+    cancelText: translate('workchat.common.cancel'),
+  }))
   const nextName = name?.trim()
   if (!nextName || nextName === t.name) return
   await window.electronAPI.db.tasks.update(t.id, { name: nextName })
@@ -177,7 +179,7 @@ async function renameTask(t) {
     await window.electronAPI.db.artifacts.update(linked[0].id, { title: nextName })
   }
   refreshResults()
-  msg.success('已重命名')
+  msg.success(translate('workchat.workspace.renamed'))
 }
 
 async function deleteTaskResults(t) {
@@ -186,14 +188,14 @@ async function deleteTaskResults(t) {
     await dismissTask(t)
     return
   }
-  const confirmed = await mbox.confirm({
-    title: '删除生成结果',
-    subtitle: '将移入回收站，可稍后还原',
-    message: `确定删除「${t.name || '生成结果'}」及其 ${linked.length} 个产物吗？`,
+  const confirmed = await mbox.confirm(() => ({
+    title: translate('workchat.workspace.deleteResult'),
+    subtitle: translate('workchat.workspace.moveToTrash'),
+    message: translate('workchat.workspace.deleteResultWithArtifacts', { name: t.name || translate('workchat.artifacts.results'), count: linked.length }),
     variant: 'danger',
-    confirmText: '移入回收站',
-    cancelText: '取消',
-  })
+    confirmText: translate('workchat.workspace.moveToRecycleBin'),
+    cancelText: translate('workchat.common.cancel'),
+  }))
   if (!confirmed) return
   let fullTask = t
   try {
@@ -206,14 +208,14 @@ async function deleteTaskResults(t) {
   const failed = results.filter((r) => !r.success)
   if (failed.length) {
     refreshResults()
-    msg.error(failed[0].error || '删除失败')
+    msg.error(failed[0].error || translate('workchat.workspace.deleteFailed'))
     return
   }
   if (window.electronAPI?.db?.tasks?.delete) {
     await window.electronAPI.db.tasks.delete(t.id)
   }
   refreshResults()
-  msg.success('已移入回收站')
+  msg.success(translate('workchat.workspace.movedToRecycleBin'))
 }
 
 async function viewArtifactDetail(payload) {
@@ -221,13 +223,16 @@ async function viewArtifactDetail(payload) {
   if (!summary?.id) return
   try {
     const fullArtifact = await window.electronAPI?.db?.artifacts?.get?.(summary.id)
-    if (!fullArtifact) throw new Error('生成结果不存在或已被删除')
+    if (!fullArtifact) {
+      msg.error(translate('workchat.workspace.notFound'))
+      return
+    }
     emit('view-artifact', payload?.artifact
       ? { ...payload, artifact: fullArtifact }
       : fullArtifact)
   } catch (error) {
     console.error('[WorkspaceTab] load artifact detail error:', error)
-    msg.error(error.message || '加载生成结果失败')
+    msg.error(error.message || translate('workchat.workspace.loadFailed'))
   }
 }
 </script>

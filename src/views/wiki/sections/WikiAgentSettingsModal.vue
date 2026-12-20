@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, reactive, watch } from 'vue'
 import OptionSelector from '@/components/OptionSelector.vue'
 
@@ -6,7 +7,7 @@ const props = defineProps({
   show: { type: Boolean, default: false },
   agent: { type: Object, default: null },
   modelOptions: { type: Array, default: () => [] },
-  defaultModelLabel: { type: String, default: '全局默认对话模型' },
+  defaultModelLabel: { type: String, default: '' },
   globalWebResearchEnabled: { type: Boolean, default: false },
   isDark: { type: Boolean, default: false },
 })
@@ -30,13 +31,13 @@ const hasModels = computed(() =>
   props.modelOptions.some(group => Array.isArray(group.children) && group.children.length > 0)
 )
 
-const modeOptions = [
-  { value: 'supervised', label: '启用：监督模式', icon: 'ri-shield-check-line', accent: 'emerald' },
-  { value: 'disabled', label: '停用', icon: 'ri-pause-circle-line' },
-]
+const modeOptions = computed(() => [
+  { value: 'supervised', label: t('knowledge.wiki.sections.wiki-agent-settings-modal.enabled-supervised-mode'), icon: 'ri-shield-check-line', accent: 'emerald' },
+  { value: 'disabled', label: t('knowledge.wiki.sections.wiki-agent-settings-modal.disabled'), icon: 'ri-pause-circle-line' },
+])
 
 const modelSelectOptions = computed(() => {
-  const opts = [{ value: '', label: '跟随全局默认对话模型', description: props.defaultModelLabel, icon: 'ri-sparkling-2-line' }]
+  const opts = [{ value: '', label: t('knowledge.wiki.sections.wiki-agent-settings-modal.follow-the-global-default-chat-model'), description: props.defaultModelLabel || t('knowledge.wiki.sections.wiki-agent-settings-modal.global-default-chat-model'), icon: 'ri-sparkling-2-line' }]
   for (const group of props.modelOptions) {
     for (const child of group.children || []) {
       opts.push({ value: child.value, label: child.label, badge: group.label })
@@ -45,29 +46,29 @@ const modelSelectOptions = computed(() => {
   return opts
 })
 
-const semanticAuditTriggerOptions = [
+const semanticAuditTriggerOptions = computed(() => [
   {
     value: 'manual',
-    label: '仅手动',
+    label: t('knowledge.wiki.sections.wiki-agent-settings-modal.manual-only'),
     accent: 'sky',
   },
   {
     value: 'after_maintenance',
-    label: '维护完成后',
+    label: t('knowledge.wiki.sections.wiki-agent-settings-modal.after-maintenance'),
     accent: 'emerald',
   },
-]
+])
 
-const webResearchOptions = [
-  { value: 'inherit', label: '继承全局', accent: 'brand' },
-  { value: 'enabled', label: '强制开启', accent: 'emerald' },
-  { value: 'disabled', label: '强制关闭', accent: 'amber' },
-]
+const webResearchOptions = computed(() => [
+  { value: 'inherit', label: t('knowledge.wiki.sections.wiki-agent-settings-modal.inherit-global-setting'), accent: 'brand' },
+  { value: 'enabled', label: t('knowledge.wiki.sections.wiki-agent-settings-modal.always-on'), accent: 'emerald' },
+  { value: 'disabled', label: t('knowledge.wiki.sections.wiki-agent-settings-modal.always-off'), accent: 'amber' },
+])
 
 const semanticAuditModelOptions = computed(() => {
   const options = [{
     value: '',
-    label: '继承 WikiAgent 模型',
+    label: t('knowledge.wiki.sections.wiki-agent-settings-modal.inherit-wikiagent-model'),
     accent: 'brand',
   }]
   for (const group of props.modelOptions) {
@@ -127,8 +128,8 @@ function save() {
               <i class="ri-robot-2-line text-[17px]" />
             </div>
             <div class="min-w-0">
-              <h2 class="text-[14px] font-semibold">配置 WikiAgent</h2>
-              <p class="mt-0.5 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">维护当前 Wiki 的内置 Agent，写入会自动生成历史快照</p>
+              <h2 class="text-[14px] font-semibold">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.configure-wikiagent') }}</h2>
+              <p class="mt-0.5 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.configure-the-built-in-agent-for-this-wiki-changes-cre') }}</p>
             </div>
           </div>
           <button class="h-8 w-8 rounded-lg flex items-center justify-center transition-colors shrink-0" :class="isDark ? 'text-wt-dim hover:text-wt-main hover:bg-white/5' : 'text-lt-aux hover:text-lt-main hover:bg-l4'" @click="emit('close')">
@@ -139,52 +140,52 @@ function save() {
         <div class="p-5 space-y-4 overflow-y-auto max-h-[calc(100vh-160px)] thin-scroll">
           <div class="grid grid-cols-2 gap-3 items-start">
             <label class="block">
-              <span class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">状态</span>
+              <span class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.status') }}</span>
               <OptionSelector v-model="form.mode" :options="modeOptions" :is-dark="isDark" default-accent="emerald" />
             </label>
 
             <label class="block">
-              <span class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">写入策略</span>
+              <span class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.write-policy') }}</span>
               <div class="min-h-[42px] px-3 rounded-lg border flex items-center justify-between text-[12px]" :class="isDark ? 'bg-d0 border-d4 text-wt-sub' : 'bg-white border-bdrF text-lt-sub'">
-                <span>维护正式页</span>
+                <span>{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.maintain-canonical-pages') }}</span>
                 <i class="ri-lock-line text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
               </div>
             </label>
           </div>
 
           <label class="block">
-            <span class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">模型</span>
+            <span class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.model') }}</span>
             <OptionSelector
               v-model="form.model_ref"
               :options="modelSelectOptions"
               :is-dark="isDark"
-              placeholder="选择模型"
+              :placeholder="$t('knowledge.wiki.sections.wiki-agent-settings-modal.select-a-model')"
               menu-class="max-h-[240px] overflow-y-auto" />
-            <p v-if="!hasModels" class="mt-1.5 text-[11px] flex items-center gap-1 text-amber-500"><i class="ri-error-warning-line text-[12px]" />当前没有启用的聊天模型，请先到设置里配置模型。</p>
+            <p v-if="!hasModels" class="mt-1.5 text-[11px] flex items-center gap-1 text-amber-500"><i class="ri-error-warning-line text-[12px]" />{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.no-chat-models-are-enabled-configure-a-model-in-settin') }}</p>
           </label>
 
           <div class="grid grid-cols-2 gap-3">
             <div class="rounded-xl p-3 border" :class="isDark ? 'bg-d0 border-bdr' : 'bg-l1 border-bdrF'">
               <div class="flex items-center justify-between gap-3">
                 <div>
-                  <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">来源变化后自动维护</div>
-                  <div class="mt-1 text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">关闭后仍会解析来源和执行本地结构检查。</div>
+                  <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.run-maintenance-when-sources-change') }}</div>
+                  <div class="mt-1 text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.when-off-sources-are-still-parsed-and-local-structure') }}</div>
                 </div>
                 <div class="toggle shrink-0 cursor-pointer" :class="form.auto_maintain ? 'on' : (isDark ? 'off' : 'light-off')" @click="form.auto_maintain = !form.auto_maintain" />
               </div>
             </div>
             <div class="rounded-xl p-3 border" :class="isDark ? 'bg-d0 border-bdr' : 'bg-l1 border-bdrF'">
-              <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">确定性结构检查</div>
-              <div class="mt-1 flex items-center gap-1 text-[10px] text-emerald-500"><i class="ri-checkbox-circle-line" />始终开启 · 不使用模型</div>
+              <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.deterministic-structure-checks') }}</div>
+              <div class="mt-1 flex items-center gap-1 text-[10px] text-emerald-500"><i class="ri-checkbox-circle-line" />{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.always-on-no-model-required') }}</div>
             </div>
           </div>
 
           <div class="rounded-xl p-3 border" :class="isDark ? 'bg-d0 border-bdr' : 'bg-l1 border-bdrF'">
             <div class="flex items-center justify-between gap-4">
               <div>
-                <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">低/中风险提案自动应用</div>
+                <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.auto-apply-low-and-medium-risk-proposals') }}</div>
                 <div class="mt-1 text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                  开启后，Agent 提交的低风险和中风险修改会自动写入；高风险修改始终保留在 Review Queue，等待人工确认。
+                  {{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.automatically-write-low-and-medium-risk-changes-from-t') }}
                 </div>
               </div>
               <div class="toggle shrink-0 cursor-pointer" :class="form.proposal_auto_apply ? 'on' : (isDark ? 'off' : 'light-off')" @click="form.proposal_auto_apply = !form.proposal_auto_apply" />
@@ -194,8 +195,8 @@ function save() {
           <div class="rounded-xl p-3 border space-y-2.5" :class="isDark ? 'bg-d0 border-bdr' : 'bg-l1 border-bdrF'">
             <div class="flex items-center justify-between gap-4">
               <div>
-                <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">联网求证</div>
-                <div class="mt-0.5 text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">全局当前{{ globalWebResearchEnabled ? '已开启' : '已关闭' }}，当前 Wiki 可覆盖全局默认。</div>
+                <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.web-research') }}</div>
+                <div class="mt-0.5 text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.global-setting') }}{{ globalWebResearchEnabled ? t('knowledge.wiki.sections.wiki-agent-settings-modal.on') : t('knowledge.wiki.sections.wiki-agent-settings-modal.off') }}{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.this-wiki-can-override-the-global-default') }}</div>
               </div>
               <div class="w-[148px] shrink-0">
                 <OptionSelector
@@ -208,7 +209,7 @@ function save() {
                   option-class="!py-2" />
               </div>
             </div>
-            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">自动顺序：Exa → Bing → SearXNG → Tavily；网页登记为来源后才能进入正式引用。</div>
+            <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.automatic-order-exa-bing-searxng-tavily-web-pages-must') }}</div>
           </div>
 
           <div
@@ -218,14 +219,14 @@ function save() {
               : (isDark ? 'bg-d0 border-bdr' : 'bg-l1 border-bdrF')">
             <div class="flex items-center justify-between gap-4">
               <div>
-                <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">AI 语义巡检</div>
-                <div class="mt-0.5 text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">可选模型检查矛盾、陈旧结论和重复页面，默认只报告；会产生模型调用与相应成本。</div>
+                <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.ai-semantic-review') }}</div>
+                <div class="mt-0.5 text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.an-optional-model-can-check-for-contradictions-outdate') }}</div>
               </div>
               <div class="toggle shrink-0 cursor-pointer" :class="form.semantic_audit_enabled ? 'on' : (isDark ? 'off' : 'light-off')" @click="form.semantic_audit_enabled = !form.semantic_audit_enabled" />
             </div>
             <div v-if="form.semantic_audit_enabled" class="semantic-audit-fields grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label class="block min-w-0">
-                <span class="mb-1.5 block text-[10.5px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">触发方式</span>
+                <span class="mb-1.5 block text-[10.5px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.trigger') }}</span>
                 <OptionSelector
                   v-model="form.semantic_audit_trigger"
                   :options="semanticAuditTriggerOptions"
@@ -236,13 +237,13 @@ function save() {
                   option-class="!py-2" />
               </label>
               <label class="block min-w-0">
-                <span class="mb-1.5 block text-[10.5px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">巡检模型</span>
+                <span class="mb-1.5 block text-[10.5px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.review-model') }}</span>
                 <OptionSelector
                   v-model="form.semantic_audit_model_ref"
                   :options="semanticAuditModelOptions"
                   :is-dark="isDark"
                   default-accent="brand"
-                  placeholder="选择巡检模型"
+                  :placeholder="$t('knowledge.wiki.sections.wiki-agent-settings-modal.select-a-review-model')"
                   trigger-class="!min-h-[36px] !py-1.5"
                   menu-class="max-h-[200px] overflow-y-auto thin-scroll"
                   option-class="!py-2" />
@@ -251,39 +252,39 @@ function save() {
           </div>
 
           <label class="block">
-            <span class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">默认任务指令</span>
+            <span class="block text-[11px] mb-1.5 font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.default-task-instructions') }}</span>
             <textarea
               v-model="form.instruction"
               class="w-full h-24 px-3 py-2 rounded-lg text-[12px] leading-5 outline-none border resize-none transition-colors"
               :class="isDark ? 'bg-d0 border-d4 text-wt-main placeholder-wt-dim focus:border-brand-400/50' : 'bg-l2 border-bdrL text-lt-main placeholder-lt-aux focus:border-brand-400'"
-              placeholder="留空则默认检查当前 Wiki，根据已解析来源维护正式 Markdown 页面，建议默认留空。" />
+              :placeholder="$t('knowledge.wiki.sections.wiki-agent-settings-modal.leave-blank-to-check-this-wiki-and-maintain-canonical')" />
           </label>
 
           <div class="grid grid-cols-2 gap-3">
             <div class="rounded-xl p-3 border" :class="isDark ? 'bg-d0 border-bdr' : 'bg-l1 border-bdrF'">
               <div class="flex items-center gap-1.5 mb-1.5">
                 <i class="ri-eye-line text-[13px] text-emerald-400" />
-                <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">可读取</span>
+                <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.readable') }}</span>
               </div>
-              <p class="text-[10.5px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">当前 Wiki 页面、来源注册表、解析产物。</p>
+              <p class="text-[10.5px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.current-wiki-pages-source-registry-and-parsed-material') }}</p>
             </div>
             <div class="rounded-xl p-3 border" :class="isDark ? 'bg-d0 border-bdr' : 'bg-l1 border-bdrF'">
               <div class="flex items-center gap-1.5 mb-1.5">
                 <i class="ri-quill-pen-line text-[13px] text-brand-400" />
-                <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">可写入</span>
+                <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.write-access') }}</span>
               </div>
-              <p class="text-[10.5px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">通过 wiki_tool 写 pages、index.md、overview.md；自动记录 history 与 log.md。</p>
+              <p class="text-[10.5px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.uses-wiki-tool-to-write-pages-index-md-and-overview-md') }}</p>
             </div>
           </div>
         </div>
 
         <div class="px-5 py-3 flex items-center justify-end gap-2 border-t" :class="isDark ? 'border-d4' : 'border-bdrL'">
-          <button class="px-3 h-8 rounded-lg text-[12px] transition-colors" :class="isDark ? 'text-wt-aux hover:bg-white/5' : 'text-lt-aux hover:bg-l4'" @click="emit('close')">取消</button>
+          <button class="px-3 h-8 rounded-lg text-[12px] transition-colors" :class="isDark ? 'text-wt-aux hover:bg-white/5' : 'text-lt-aux hover:bg-l4'" @click="emit('close')">{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.cancel') }}</button>
           <button
             class="wbtn px-4 h-8 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1 border"
             :class="isDark ? 'bg-brand-400/10 text-brand-400 border-brand-400/30 hover:bg-brand-400/18 hover:border-brand-400/55' : 'bg-brand-50 text-brand-600 border-brand-400/25 hover:bg-brand-100 hover:border-brand-400/45'"
             @click="save">
-            <i class="ri-check-line text-[14px]" />保存
+            <i class="ri-check-line text-[14px]" />{{ $t('knowledge.wiki.sections.wiki-agent-settings-modal.save') }}
           </button>
         </div>
       </div>

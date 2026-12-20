@@ -9,12 +9,13 @@ import { BaseRepository } from './BaseRepository.js'
 
 export class ConversationRepository extends BaseRepository {
   listConvs(spaceId, groupId) {
+    const publicOnly = "COALESCE(architecture, '') != 'learning-space'"
     if (groupId) {
-      if (spaceId) return this.db.prepare(`SELECT ${CONVERSATION_SELECT_COLUMNS} FROM conversations WHERE space_id = ? AND group_id = ? ORDER BY updated_at DESC`).all(spaceId, groupId).map(row => this._parseConv(row))
-      return this.db.prepare(`SELECT ${CONVERSATION_SELECT_COLUMNS} FROM conversations WHERE group_id = ? ORDER BY updated_at DESC`).all(groupId).map(row => this._parseConv(row))
+      if (spaceId) return this.db.prepare(`SELECT ${CONVERSATION_SELECT_COLUMNS} FROM conversations WHERE ${publicOnly} AND space_id = ? AND group_id = ? ORDER BY updated_at DESC`).all(spaceId, groupId).map(row => this._parseConv(row))
+      return this.db.prepare(`SELECT ${CONVERSATION_SELECT_COLUMNS} FROM conversations WHERE ${publicOnly} AND group_id = ? ORDER BY updated_at DESC`).all(groupId).map(row => this._parseConv(row))
     }
-    if (spaceId) return this.db.prepare(`SELECT ${CONVERSATION_SELECT_COLUMNS} FROM conversations WHERE space_id = ? ORDER BY updated_at DESC`).all(spaceId).map(row => this._parseConv(row))
-    return this.db.prepare(`SELECT ${CONVERSATION_SELECT_COLUMNS} FROM conversations ORDER BY updated_at DESC`).all().map(row => this._parseConv(row))
+    if (spaceId) return this.db.prepare(`SELECT ${CONVERSATION_SELECT_COLUMNS} FROM conversations WHERE ${publicOnly} AND space_id = ? ORDER BY updated_at DESC`).all(spaceId).map(row => this._parseConv(row))
+    return this.db.prepare(`SELECT ${CONVERSATION_SELECT_COLUMNS} FROM conversations WHERE ${publicOnly} ORDER BY updated_at DESC`).all().map(row => this._parseConv(row))
   }
 
   getConv(id) {
@@ -186,6 +187,28 @@ export class ConversationRepository extends BaseRepository {
     return this.db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, rowid ASC LIMIT ? OFFSET ?').all(conversationId, limit, offset).map(row => this._parseMsg(row))
   }
 
+  // Keyset pagination stays stable when new replies arrive while reading old
+  // messages. The cursor is resolved inside the same conversation, never trusted
+  // as a timestamp or an unscoped row id supplied by the renderer.
+  listMsgsBefore(conversationId, { beforeId = '', limit = 30 } = {}) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('消息分页大小必须在 1 到 100 之间')
+    if (typeof beforeId !== 'string' || beforeId.length > 160) throw new Error('消息游标无效')
+    let cursor
+    if (beforeId) {
+      cursor = this.db.prepare('SELECT rowid, created_at FROM messages WHERE conversation_id = ? AND id = ?').get(conversationId, beforeId)
+      if (!cursor) throw new Error('历史消息位置已失效，请重新加载对话')
+    }
+    const rows = cursor
+      ? this.db.prepare(`SELECT * FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')
+          AND (COALESCE(created_at, ''), rowid) < (?, ?) ORDER BY COALESCE(created_at, '') DESC, rowid DESC LIMIT ?`)
+        .all(conversationId, cursor.created_at || '', cursor.rowid, limit + 1)
+      : this.db.prepare(`SELECT * FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')
+          ORDER BY COALESCE(created_at, '') DESC, rowid DESC LIMIT ?`).all(conversationId, limit + 1)
+    const hasMore = rows.length > limit
+    const messages = rows.slice(0, limit).reverse().map(row => this._parseMsg(row))
+    return { messages, hasMore, beforeId: messages[0]?.id || '' }
+  }
+
   countMsgs(conversationId) {
     return this.db.prepare('SELECT COUNT(*) as count FROM messages WHERE conversation_id = ?').get(conversationId).count
   }
@@ -199,8 +222,9 @@ export class ConversationRepository extends BaseRepository {
     const status = data.status ?? 'completed'
     const modelId = data.model_id ?? data.modelId ?? ''
     const providerId = data.provider_id ?? data.providerId ?? ''
-    this.db.prepare(`INSERT INTO messages (id, conversation_id, role, content, meta, status, model_id, provider_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, conversationId, role, content, meta, status, modelId, providerId)
+    const agentId = data.agent_id ?? data.agentId ?? ''
+    this.db.prepare(`INSERT INTO messages (id, conversation_id, role, content, meta, status, model_id, provider_id, agent_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, conversationId, role, content, meta, status, modelId, providerId, agentId)
     const supplementalData = {
       input_tokens: data.input_tokens ?? data.inputTokens,
       output_tokens: data.output_tokens ?? data.outputTokens,
@@ -251,6 +275,7 @@ export class ConversationRepository extends BaseRepository {
       role: row.role, content: row.content,
       meta: parseJSON(row.meta), createdAt: row.created_at,
       status: row.status || 'completed',
+      agentId: row.agent_id || '',
       modelId: row.model_id || '', providerId: row.provider_id || '',
       inputTokens: row.input_tokens || 0, outputTokens: row.output_tokens || 0,
       cacheReadTokens: row.cache_read_tokens || 0, cacheWriteTokens: row.cache_write_tokens || 0,

@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAgentsStore } from '@/stores/agents'
 import HealthBadge from './HealthBadge.vue'
 
@@ -9,6 +10,7 @@ const props = defineProps({
 })
 
 const agentsStore = useAgentsStore()
+const { t, locale } = useI18n()
 
 function getAgent(id) {
   return agentsStore.agents.find(a => a.id === id)
@@ -21,8 +23,7 @@ function getResult(id) {
 function formatTime(ts) {
   if (!ts) return ''
   const d = new Date(ts)
-  const pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'medium' }).format(d)
 }
 
 const lastCheckedAt = computed(() => {
@@ -40,9 +41,9 @@ const lastCheckedAt = computed(() => {
     <div class="flex items-center justify-between mb-3">
       <div class="flex items-center gap-2">
         <i class="ri-heart-pulse-line text-emerald-400 text-[14px]" />
-        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">健康检查结果</span>
-        <span v-if="agentsStore.healthChecking" class="text-[10px] text-brand-400 animate-pulse">检查中...</span>
-        <span v-if="lastCheckedAt && !agentsStore.healthChecking" class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">上次检查: {{ lastCheckedAt }}</span>
+        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('capabilities.agents.health.results') }}</span>
+        <span v-if="agentsStore.healthChecking" class="text-[10px] text-brand-400 animate-pulse">{{ t('capabilities.agents.health.running') }}</span>
+        <span v-if="lastCheckedAt && !agentsStore.healthChecking" class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('capabilities.agents.health.lastCheck', { time: lastCheckedAt }) }}</span>
       </div>
     </div>
     <div class="space-y-2">
@@ -57,7 +58,7 @@ const lastCheckedAt = computed(() => {
         </div>
         <!-- Per-agent check time -->
         <div v-if="getResult(id)?.checkedAt && !agentsStore.healthChecking" class="ml-7 text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          检查时间: {{ formatTime(getResult(id).checkedAt) }}
+          {{ t('capabilities.agents.health.checkedAt', { time: formatTime(getResult(id).checkedAt) }) }}
         </div>
         <!-- Check details -->
         <div v-if="getResult(id)?.results" class="ml-7 space-y-0.5">

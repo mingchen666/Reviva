@@ -41,12 +41,7 @@ export default defineConfig({
       'index.html',
     ],
   },
-  preflights: [
-    {
-      layer: 'components',
-      getCSS: () => '@import "markstream-vue/index.css";',
-    },
-  ],
+  // markstream-vue/index.css is imported once in src/main.js.
   presets: [
     presetUno(),
     presetAttributify(),
@@ -95,6 +90,19 @@ export default defineConfig({
     'bg-white', 'text-white',
   ],
   rules: [
+    // accent pairs: fill with its label, readable accent text, selected surface and focus ring
+    ['bg-accent', { 'background-color': 'var(--ui-accent)' }],
+    ['bg-accent-hover', { 'background-color': 'var(--ui-accent-hover)' }],
+    ['bg-accent-pressed', { 'background-color': 'var(--ui-accent-pressed)' }],
+    ['text-on-accent', { 'color': 'var(--ui-on-accent)' }],
+    ['text-accent', { 'color': 'var(--ui-accent-text)' }],
+    ['bg-accent-soft', { 'background-color': 'var(--ui-accent-soft)' }],
+    ['bg-accent-soft-strong', { 'background-color': 'var(--ui-accent-soft-strong)' }],
+    ['text-accent-soft', { 'color': 'var(--ui-accent-soft-text)' }],
+    ['border-accent', { 'border-color': 'var(--ui-accent)' }],
+    ['border-accent-soft', { 'border-color': 'var(--ui-accent-soft-border)' }],
+    ['ring-focus', { '--un-ring-color': 'var(--ui-focus-ring)' }],
+    ['outline-focus', { 'outline-color': 'var(--ui-focus-ring)' }],
     // brand opacity variants
     [/^bg-brand-(\d+)\/(\d+)$/, ([, s, o]) => ({ 'background-color': themeRgba(`--ui-brand-${s}-rgb`, +o / 100) })],
     [/^text-brand-(\d+)\/(\d+)$/, ([, s, o]) => ({ 'color': themeRgba(`--ui-brand-${s}-rgb`, +o / 100) })],

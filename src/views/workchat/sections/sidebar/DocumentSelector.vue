@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '@/stores/settings'
 import { fileIcon, fileIconColor } from './icon'
 const props = defineProps({
@@ -10,6 +11,7 @@ const props = defineProps({
 const emit = defineEmits(['toggle-doc', 'toggle-folder'])
 
 const settingsStore = useSettingsStore()
+const { t } = useI18n()
 const fileTree = ref([])
 const expandedFolders = ref({})
 const loading = ref(false)
@@ -108,12 +110,12 @@ watch(() => settingsStore.workDirRoot, (newVal) => {
            :class="isDark ? 'bg-wt-dim/10' : 'bg-lt-aux/10'">
         <i class="ri-folder-warning-line text-[24px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
       </div>
-      <p class="text-[13px] font-medium mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">未设置工作目录</p>
-      <p class="text-[12px] mb-4" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">请先在设置中配置以继续</p>
+      <p class="text-[13px] font-medium mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.sidebar.documents.workspaceNotSet') }}</p>
+      <p class="text-[12px] mb-4" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.sidebar.documents.configureWorkspace') }}</p>
       <router-link to="/settings"
         class="ctx-pill cursor-pointer"
         :class="isDark ? 'text-brand-400 bg-brand-400/10 hover:bg-brand-400/20' : 'text-brand-600 bg-brand-50 hover:bg-brand-100'">
-        <i class="ri-settings-3-line text-[12px]" />前往设置
+        <i class="ri-settings-3-line text-[12px]" />{{ $t('workchat.common.openSettings') }}
       </router-link>
     </div>
 
@@ -123,14 +125,14 @@ watch(() => settingsStore.workDirRoot, (newVal) => {
            :class="isDark ? 'bg-wt-dim/10' : 'bg-lt-aux/10'">
         <i class="ri-folder-open-line text-[24px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
       </div>
-      <p class="text-[13px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">目录为空</p>
-      <p class="text-[12px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">当前 docs 文件夹中没有可用文件</p>
+      <p class="text-[13px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.sidebar.documents.emptyDirectory') }}</p>
+      <p class="text-[12px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.sidebar.documents.noFiles') }}</p>
     </div>
 
     <!-- Loading -->
     <div v-else-if="loading" class="px-4 py-12 text-center flex flex-col items-center">
       <i class="ri-loader-4-line text-[24px] mb-2" :class="isDark ? 'text-brand-400' : 'text-brand-500'" style="animation: spin 1s linear infinite" />
-      <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">正在加载文件...</p>
+      <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.sidebar.documents.loading') }}</p>
     </div>
 
     <!-- File tree content -->
@@ -139,7 +141,7 @@ watch(() => settingsStore.workDirRoot, (newVal) => {
       <div class="px-4 py-2 sticky top-0 z-10 backdrop-blur-sm" :class="isDark ? 'bg-wt-bg/80 border-b border-d4' : 'bg-lt-bg/80 border-b border-bdrL'">
         <div class="flex items-center gap-1.5 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
           <i class="ri-checkbox-circle-line text-[12px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-          <span>点击文件或文件夹将其加入对话上下文</span>
+          <span>{{ $t('workchat.sidebar.documents.addContext') }}</span>
         </div>
       </div>
 

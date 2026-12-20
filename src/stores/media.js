@@ -1,6 +1,9 @@
 import { computed, ref } from 'vue'
+import { t } from '../i18n/index.js'
 import { defineStore } from 'pinia'
 import { encodeModelRef, parseModelRef } from '@/utils/modelRef'
+import { getSpeechInputMode, normalizeSpeechTransportCapabilities } from '../utils/speechInputMode.js'
+import { SPEECH_MODEL_PRESETS, SPEECH_PRESETS_VERSION, getSpeechModelPreset } from '../constants/speechModelPresets.js'
 import {
   ALIYUN_ASR_PRESET_MODELS,
   formatAliyunAsrLimit,
@@ -10,7 +13,7 @@ import {
 // ────────── ASR API Formats ──────────
 export const ASR_API_FORMATS = Object.freeze([
   { value: 'openai_transcriptions', label: 'OpenAI Transcriptions', desc: '标准 /audio/transcriptions 文件上传接口' },
-  { value: 'dashscope', label: 'DashScope (阿里百炼)', desc: '百炼 ASR 异步转录服务' },
+  { value: 'dashscope', label: 'DashScope (阿里百炼)', desc: '百炼文件识别与实时语音接口' },
 ])
 
 // ────────── Provider Definitions ──────────
@@ -26,11 +29,11 @@ export const SPEECH_PROVIDER_DEFINITIONS = Object.freeze([
   },
   {
     id: 'openai_whisper_compatible',
-    name: 'OpenAI Whisper',
+    name: 'OpenAI ASR',
     shortName: 'OpenAI 兼容接口',
     icon: 'ri-cloud-line',
     accent: '#6C8AFF',
-    description: '使用兼容 openai 请求 /audio/transcriptions 文件上传接口。',
+    description: 'OpenAI 或兼容的 /audio/transcriptions 接口，支持 GPT Transcribe 与 Whisper。',
     apiFormat: 'openai_transcriptions',
   },
   {
@@ -39,7 +42,7 @@ export const SPEECH_PROVIDER_DEFINITIONS = Object.freeze([
     shortName: 'SiliconFlow',
     icon: 'ri-cloud-line',
     accent: '#FF6B35',
-    description: '硅基流动 OpenAI 兼容 ASR 接口，支持 SenseVoice 等模型。',
+    description: '硅基流动 OpenAI 兼容 ASR 接口，精选星辰 XingChenASR 系列模型。',
     apiFormat: 'openai_transcriptions',
   },
   {
@@ -48,7 +51,7 @@ export const SPEECH_PROVIDER_DEFINITIONS = Object.freeze([
     shortName: '百炼 ASR',
     icon: 'ri-mic-ai-line',
     accent: '#F59E0B',
-    description: '阿里百炼服务，用于长音频异步转录。',
+    description: '阿里百炼短音频识别、录后流式出字、实时转写与长文件转录。',
     apiFormat: 'dashscope',
   },
 ])
@@ -89,31 +92,26 @@ function asrModel(id, name, options = {}) {
 export function createDefaultSpeechSettings() {
   return {
     version: 4,
+    presetsVersion: SPEECH_PRESETS_VERSION,
     defaultModelRef: '',
     providers: {
       local_asr: {
         enabled: false,
         baseUrl: '',
         apiKey: '',
-        models: [
-          asrModel('whisper-1', 'Whisper-1', { timestamps: 'segment' }),
-        ],
+        models: SPEECH_MODEL_PRESETS.local_asr.map(model => asrModel(model.id, model.name, model)),
       },
      openai_whisper_compatible: {
        enabled: false,
-       baseUrl: '',
+       baseUrl: 'https://api.openai.com/v1',
        apiKey: '',
-       models: [
-         asrModel('whisper-1', 'Whisper-1', { timestamps: 'segment' }),
-       ],
+       models: SPEECH_MODEL_PRESETS.openai_whisper_compatible.map(model => asrModel(model.id, model.name, model)),
      },
       siliconflow_asr: {
         enabled: false,
         baseUrl: 'https://api.siliconflow.cn/v1',
         apiKey: '',
-        models: [
-          asrModel('FunAudioLLM/SenseVoiceSmall', 'SenseVoiceSmall', { timestamps: 'segment' }),
-        ],
+        models: SPEECH_MODEL_PRESETS.siliconflow_asr.map(model => asrModel(model.id, model.name, model)),
       },
      aliyun_bailian_asr: {
        enabled: false,
@@ -121,30 +119,7 @@ export function createDefaultSpeechSettings() {
         apiKey: '',
         workspaceId: '',
         region: 'cn-beijing',
-        models: [
-          ...ALIYUN_ASR_PRESET_MODELS.map(m =>
-            asrModel(m.id, m.name, {
-              enabled: m.preset,
-              timestamps: m.supportsDiarization ? 'segment' : 'none',
-              diarization: false,
-              language: 'auto',
-            })
-          ),
-          asrModel('paraformer-realtime-v2', 'Paraformer-Realtime-V2', {
-            enabled: false,
-            realtime: true,
-            timestamps: 'none',
-            language: 'auto',
-            addedBy: 'default',
-          }),
-         asrModel('qwen-audio-3.0-asr-flash-streaming', 'Qwen-Audio-3.0-ASR-Flash-Streaming', {
-           enabled: false,
-           realtime: true,
-           timestamps: 'none',
-           language: 'auto',
-           addedBy: 'default',
-         }),
-        ],
+        models: SPEECH_MODEL_PRESETS.aliyun_bailian_asr.map(model => asrModel(model.id, model.name, model)),
       },
     },
   }
@@ -191,8 +166,8 @@ function migrateV3Provider(source, providerId, defaults) {
     for (const preset of defaults.models) {
       const isSelected = preset.id === oldModel
       models.push(asrModel(preset.id, preset.name, {
-        enabled: isSelected || preset.enabled,
-        streaming: isSelected ? Boolean(s.streaming?.enabled) : false,
+        enabled: isSelected || (!oldModel && preset.enabled),
+        streaming: isSelected ? Boolean(s.streaming?.enabled) : preset.capabilities.streaming,
         timestamps: isSelected
           ? normalizeTimestampLevel(s.enableTimestamps === false ? 'none' : 'segment', 'segment')
           : preset.capabilities.timestamps,
@@ -213,11 +188,13 @@ function migrateV3Provider(source, providerId, defaults) {
       }))
     }
   } else {
-    const modelId = oldModel || 'whisper-1'
+    const modelId = oldModel || defaults.models[0]?.id || 'whisper-1'
+    const preset = defaults.models.find(model => model.id === modelId)
     models.push(asrModel(modelId, modelId, {
       enabled: true,
-      streaming: Boolean(s.streaming?.enabled),
-      timestamps: normalizeTimestampLevel(s.timestampLevel, 'segment'),
+      streaming: oldModel ? Boolean(s.streaming?.enabled) : (s.streaming?.enabled ?? preset?.capabilities.streaming ?? false),
+      timestamps: normalizeTimestampLevel(s.timestampLevel, preset?.capabilities.timestamps || 'segment'),
+      language: s.language || 'auto',
       customParams: s.customParams || {},
     }))
   }
@@ -246,6 +223,7 @@ export function normalizeSpeechSettings(value = {}) {
   const normalizeProvider = (providerId) => {
     const source = providers[providerId]
     const providerDefaults = defaults.providers[providerId]
+    if (!source || typeof source !== 'object') return JSON.parse(JSON.stringify(providerDefaults))
 
     // v4: already has models array
     if (source && Array.isArray(source.models)) {
@@ -256,7 +234,7 @@ export function normalizeSpeechSettings(value = {}) {
         apiKey: String(source.apiKey ?? providerDefaults.apiKey),
         models: source.models
           .filter(m => !(providerId === 'aliyun_bailian_asr'
-            && !m.enabled
+            && m.enabled === false && m.addedBy !== 'user'
             && RETIRED_ALIYUN_ASR_PRESET_IDS.has(String(m.id || '').trim().toLowerCase())))
           .map(m => normalizeModelCard(m, m.id || 'model')),
       }
@@ -276,6 +254,23 @@ export function normalizeSpeechSettings(value = {}) {
     openai_whisper_compatible: normalizeProvider('openai_whisper_compatible'),
     siliconflow_asr: normalizeProvider('siliconflow_asr'),
     aliyun_bailian_asr: normalizeProvider('aliyun_bailian_asr'),
+  }
+  // Offer new presets once, disabled for existing configurations. Persist the
+  // revision so deleting a preset later does not resurrect it on every load.
+  if ((Number(input.presetsVersion) || 0) < SPEECH_PRESETS_VERSION) {
+    for (const [providerId, provider] of Object.entries(normalizedProviders)) {
+      if (!providers[providerId]) continue
+      const ids = new Set(provider.models.map(model => model.id))
+      for (const preset of defaults.providers[providerId].models) {
+        if (!ids.has(preset.id)) provider.models.push({ ...JSON.parse(JSON.stringify(preset)), enabled: false })
+      }
+    }
+  }
+  // 音频输入协议由适配器决定；streaming 单独表示文件上传后的流式文字返回。
+  for (const [providerId, provider] of Object.entries(normalizedProviders)) {
+    for (const model of provider.models) {
+      model.capabilities = normalizeSpeechTransportCapabilities(providerId, model.id, model.capabilities)
+    }
   }
 
   // Default model ref
@@ -309,6 +304,7 @@ export function normalizeSpeechSettings(value = {}) {
 
   return {
     version: 4,
+    presetsVersion: Math.max(Number(input.presetsVersion) || 0, SPEECH_PRESETS_VERSION),
     defaultModelRef,
     providers: normalizedProviders,
   }
@@ -349,9 +345,13 @@ export const useMediaStore = defineStore('media', () => {
             providerName: def.name,
             modelId: m.id,
             modelName: modelCapability?.name || m.name,
+            description: (() => {
+              const preset = getSpeechModelPreset(def.id, m.id)
+              return preset?.descriptionKey ? t(preset.descriptionKey) : preset?.description || ''
+            })(),
             ref: encodeModelRef(def.id, m.id),
             streaming: m.capabilities?.streaming === true,
-            realtime: m.capabilities?.realtime === true,
+            realtime: getSpeechInputMode(def.id, m.id) === 'realtime',
             active: speechSettings.value.defaultModelRef === encodeModelRef(def.id, m.id),
           })
         }
@@ -380,7 +380,7 @@ export const useMediaStore = defineStore('media', () => {
         model: model?.id || '',
         modelName: modelCapability?.name || model?.name || '',
         modelCapability,
-        modelLimitText: definition.id === 'aliyun_bailian_asr' ? formatAliyunAsrLimit(modelCapability) : '',
+        modelLimitText: definition.id === 'aliyun_bailian_asr' ? formatAliyunAsrLimit(modelCapability, t) : '',
         enableDiarization: model?.capabilities?.diarization === true,
         active: parseModelRef(speechSettings.value.defaultModelRef).providerId === definition.id,
       }

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed } from 'vue'
 import DocumentProcessingBadge from './DocumentProcessingBadge.vue'
 
@@ -14,7 +15,7 @@ const isDir = computed(() => props.item.isDirectory)
 const ext = computed(() => (props.item.name || '').split('.').pop().toLowerCase())
 
 const typeLabel = computed(() => {
-  if (isDir.value) return '文件夹'
+  if (isDir.value) return t('knowledge.docs.sections.doc-grid-card.folder')
   const map = {
     pdf: 'PDF', md: 'Markdown', markdown: 'Markdown',
     docx: 'Word', doc: 'Word', txt: 'Text',
@@ -110,7 +111,7 @@ function formatSize(bytes) {
       <!-- Folder badge top-right -->
       <span class="absolute top-2 right-2 ctx-pill !text-[9px] !py-0.5 !px-1.5"
         :class="isDark ? 'text-amber-400 bg-amber-400/12 border border-amber-400/20' : 'text-amber-600 bg-amber-100/80 border border-amber-200'">
-        <i class="ri-folder-line text-[9px]" />文件夹
+        <i class="ri-folder-line text-[9px]" />{{ $t('knowledge.docs.sections.doc-grid-card.folder') }}
       </span>
       <!-- Icon -->
       <div class="w-14 h-14 rounded-2xl flex items-center justify-center mb-2 transition-transform group-hover:scale-105"
@@ -122,7 +123,7 @@ function formatSize(bytes) {
         :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ item.name }}</span>
       <!-- Meta: child count -->
       <span class="text-[14px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-        {{ (item.childCount != null) ? `${item.childCount} 项` : '文件夹' }}
+        {{ (item.childCount != null) ? t('knowledge.docs.sections.doc-grid-card.value-items', { value1: (item.childCount) }) : t('knowledge.docs.sections.doc-grid-card.folder') }}
       </span>
     </div>
 
@@ -131,7 +132,7 @@ function formatSize(bytes) {
       <button @click.stop="emit('open', item)"
         class="flex-1 h-6 rounded-md text-[14px] font-medium flex items-center justify-center gap-1 transition-colors"
         :class="isDark ? 'bg-amber-400/12 text-amber-400 hover:bg-amber-400/20' : 'bg-amber-50 text-amber-600 hover:bg-amber-100'">
-        <i class="ri-folder-open-line text-[14px]" />进入
+        <i class="ri-folder-open-line text-[14px]" />{{ $t('knowledge.docs.sections.doc-grid-card.open') }}
       </button>
       <button @click.stop="emit('chat', item)"
         class="h-6 px-2 rounded-md text-[14px] font-medium flex items-center gap-1 transition-colors"
@@ -181,7 +182,7 @@ function formatSize(bytes) {
       <button @click.stop="emit('preview', item)"
         class="flex-1 h-6 rounded-md text-[14px] font-medium flex items-center justify-center gap-1 transition-colors"
         :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-        <i class="ri-eye-line text-[14px]" />预览
+        <i class="ri-eye-line text-[14px]" />{{ $t('knowledge.docs.sections.doc-grid-card.preview') }}
       </button>
       <button @click.stop="emit('chat', item)"
         class="h-6 px-2 rounded-md text-[14px] font-medium flex items-center gap-1 transition-colors"

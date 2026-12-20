@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { ref, computed } from 'vue'
 
 const defaultProcessingSettings = {
@@ -69,18 +70,18 @@ export function useProcessingSettings({ router, msg, mediaStore }) {
     try {
       const next = normalizeProcessingSettings(processingSettings.value)
       const result = await api()?.pdf?.setSettings?.(next)
-      if (!result?.success) throw new Error(result?.error || result?.message || '解析配置保存失败')
+      if (!result?.success) throw new Error(result?.error || result?.message || t('knowledge.docs.composables.use-processing-settings.could-not-save-processing-settings'))
       if (String(result.data?.mediaProviderId || 'auto') !== String(next.mediaProviderId || 'auto')) {
-        throw new Error('语音转文字服务选择未能保存，请重试。')
+        throw new Error(t('knowledge.docs.composables.use-processing-settings.could-not-save-the-speech-to-text-service-selection-tr'))
       }
       if (String(result.data?.defaultOcrProvider || 'auto') !== String(next.defaultOcrProvider || 'auto')) {
-        throw new Error('OCR 服务商选择未能保存，请重试。')
+        throw new Error(t('knowledge.docs.composables.use-processing-settings.could-not-save-the-ocr-provider-selection-try-again'))
       }
       processingSettings.value = normalizeProcessingSettings(result.data)
       close?.()
-      msg.success('解析配置已保存')
+      msg.success(t('knowledge.docs.composables.use-processing-settings.processing-settings-saved'))
     } catch (error) {
-      msg.error(error?.message || '解析配置保存失败')
+      msg.error(error?.message || t('knowledge.docs.composables.use-processing-settings.could-not-save-processing-settings'))
     }
   }
 
@@ -90,10 +91,10 @@ export function useProcessingSettings({ router, msg, mediaStore }) {
     pdfLocalParserInstallResult.value = null
     try {
       const result = await api()?.pdf?.installLocalParser?.()
-      pdfLocalParserInstallResult.value = result || { success: false, error: '安装接口无返回。' }
+      pdfLocalParserInstallResult.value = result || { success: false, error: t('knowledge.docs.composables.use-processing-settings.the-installer-returned-no-response') }
       await loadPdfEnvironment()
     } catch (e) {
-      pdfLocalParserInstallResult.value = { success: false, error: e.message || '安装失败。' }
+      pdfLocalParserInstallResult.value = { success: false, error: e.message || t('knowledge.docs.composables.use-processing-settings.installation-failed') }
     } finally {
       installingPdfLocalParser.value = false
     }
@@ -143,29 +144,29 @@ export function useProcessingSettings({ router, msg, mediaStore }) {
   const ocrProviderStatusText = computed(() => {
     const provider = effectiveOcrProvider.value
     if (!enabledOcrProviders.value.length) {
-      if (configuredOcrProviders.value.length) return '已保存 OCR 服务商，但当前未启用'
-      if (supportedOcrProviders.value.length) return 'OCR 服务商配置不完整，请补全 URL 和 API Key'
-      return '未配置 MinerU 或 PaddleOCR 文档智能解析服务'
+      if (configuredOcrProviders.value.length) return t('knowledge.docs.composables.use-processing-settings.ocr-provider-saved-but-not-enabled')
+      if (supportedOcrProviders.value.length) return t('knowledge.docs.composables.use-processing-settings.ocr-provider-is-not-fully-configured-complete-the-url')
+      return t('knowledge.docs.composables.use-processing-settings.no-mineru-or-paddleocr-intelligent-document-processing')
     }
     const selected = processingSettings.value.defaultOcrProvider
     if (selected && selected !== 'auto' && !selectedEnabledOcrProvider()) {
-      return provider ? `当前选择不可用，已自动使用：${provider.name || provider.type}` : '当前选择的服务商不可用'
+      return provider ? t('knowledge.docs.composables.use-processing-settings.the-selected-option-is-unavailable-using-value-instead', { value1: (provider.name || provider.type) }) : t('knowledge.docs.composables.use-processing-settings.the-selected-provider-is-unavailable')
     }
-    return `当前使用：${provider.name || provider.type}`
+    return t('knowledge.docs.composables.use-processing-settings.current-value', { value1: (provider.name || provider.type) })
   })
 
   const pdfEnvironmentStatusText = computed(() => {
-    if (!pdfEnvironment.value) return '本地文本层环境未检测'
+    if (!pdfEnvironment.value) return t('knowledge.docs.composables.use-processing-settings.local-text-layer-environment-not-checked')
     if (pdfEnvironment.value.success) {
       const version = pdfEnvironment.value.pymupdfVersion ? `PyMuPDF ${pdfEnvironment.value.pymupdfVersion}` : (pdfEnvironment.value.parser || 'PyMuPDF')
-      return `本地快速解析可用：${version} · ${pdfEnvironment.value.via || 'python'}`
+      return t('knowledge.docs.composables.use-processing-settings.fast-local-parsing-is-available-value-value', { value1: (version), value2: (pdfEnvironment.value.via || 'python') })
     }
-    if (pdfEnvironment.value.code === 'PYTHON_NOT_FOUND') return '未找到 Python，可改用 OCR 服务商解析 PDF'
+    if (pdfEnvironment.value.code === 'PYTHON_NOT_FOUND') return t('knowledge.docs.composables.use-processing-settings.python-not-found-you-can-use-an-ocr-provider-to-proces')
     if (pdfEnvironment.value.code === 'PYMUPDF_NOT_INSTALLED' || pdfEnvironment.value.code === 'PYPDF_NOT_INSTALLED') {
       const version = pdfEnvironment.value.pythonVersion ? `Python ${pdfEnvironment.value.pythonVersion}` : 'Python'
-      return `已找到 ${version}，但缺少 PyMuPDF；可自动安装或改用 OCR 服务商解析 PDF`
+      return t('knowledge.docs.composables.use-processing-settings.found-value-but-pymupdf-is-missing-install-it-automati', { value1: (version) })
     }
-    return pdfEnvironment.value.message || '本地快速解析不可用，可改用 OCR 服务商'
+    return pdfEnvironment.value.message || t('knowledge.docs.composables.use-processing-settings.fast-local-parsing-is-unavailable-you-can-use-an-ocr-p')
   })
 
   const selectedMediaSpeechProvider = computed(() => {
@@ -173,7 +174,7 @@ export function useProcessingSettings({ router, msg, mediaStore }) {
     if (requestedId !== 'auto') {
       return mediaStore.configuredSpeechProviders.find(provider => provider.id === requestedId) || {
         id: requestedId,
-        name: '所选语音服务',
+        name: t('knowledge.docs.composables.use-processing-settings.selected-speech-service'),
         model: '',
         modelName: '',
         unavailable: true,

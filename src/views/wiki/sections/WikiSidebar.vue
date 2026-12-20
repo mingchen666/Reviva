@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 defineProps({
   wikis: { type: Array, default: () => [] },
   currentWikiId: { type: String, default: '' },
@@ -11,22 +12,22 @@ const emit = defineEmits(['create', 'open', 'delete'])
 function statusMeta(status) {
   const key = String(status || '').toLowerCase().trim()
   const map = {
-    ready: ['就绪', 'bg-emerald-400'],
-    active: ['就绪', 'bg-emerald-400'],
-    ingested: ['就绪', 'bg-emerald-400'],
-    ok: ['就绪', 'bg-emerald-400'],
-    indexing: ['处理中', 'bg-amber-400'],
-    processing: ['处理中', 'bg-amber-400'],
-    running: ['处理中', 'bg-amber-400'],
-    extracting: ['处理中', 'bg-amber-400'],
-    pending: ['等待中', 'bg-amber-400'],
-    queued: ['等待中', 'bg-amber-400'],
-    error: ['异常', 'bg-red-400'],
-    failed: ['异常', 'bg-red-400'],
-    empty: ['空', 'bg-slate-400'],
-    idle: ['空闲', 'bg-slate-400'],
+    ready: [t('knowledge.wiki.sections.wiki-sidebar.ready'), 'bg-emerald-400'],
+    active: [t('knowledge.wiki.sections.wiki-sidebar.ready'), 'bg-emerald-400'],
+    ingested: [t('knowledge.wiki.sections.wiki-sidebar.ready'), 'bg-emerald-400'],
+    ok: [t('knowledge.wiki.sections.wiki-sidebar.ready'), 'bg-emerald-400'],
+    indexing: [t('knowledge.wiki.sections.wiki-sidebar.processing'), 'bg-amber-400'],
+    processing: [t('knowledge.wiki.sections.wiki-sidebar.processing'), 'bg-amber-400'],
+    running: [t('knowledge.wiki.sections.wiki-sidebar.processing'), 'bg-amber-400'],
+    extracting: [t('knowledge.wiki.sections.wiki-sidebar.processing'), 'bg-amber-400'],
+    pending: [t('knowledge.wiki.sections.wiki-sidebar.waiting'), 'bg-amber-400'],
+    queued: [t('knowledge.wiki.sections.wiki-sidebar.waiting'), 'bg-amber-400'],
+    error: [t('knowledge.wiki.sections.wiki-sidebar.error'), 'bg-red-400'],
+    failed: [t('knowledge.wiki.sections.wiki-sidebar.error'), 'bg-red-400'],
+    empty: [t('knowledge.wiki.sections.wiki-sidebar.empty'), 'bg-slate-400'],
+    idle: [t('knowledge.wiki.sections.wiki-sidebar.idle'), 'bg-slate-400'],
   }
-  const [label, dot] = map[key] || [status || '未知', 'bg-slate-400']
+  const [label, dot] = map[key] || [status || t('knowledge.wiki.sections.wiki-sidebar.unknown'), 'bg-slate-400']
   return { label, dot }
 }
 </script>
@@ -37,24 +38,24 @@ function statusMeta(status) {
       <div class="min-w-0">
         <div class="flex items-center gap-2">
           <i class="ri-book-3-line text-[16px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-          <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">Wiki知识库</span>
+          <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.wiki.sections.wiki-sidebar.wiki-knowledge-base') }}</span>
           <span v-if="isReady && wikis.length" class="ctx-pill !text-[9.5px] !px-1.5 !py-0" :class="isDark ? 'bg-d3 text-wt-dim border border-bdr' : 'bg-l3 text-lt-aux border border-bdrF'">{{ wikis.length }}</span>
         </div>
-        <p class="mt-0.5 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">Agent 维护的本地知识空间</p>
+        <p class="mt-0.5 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-sidebar.a-local-knowledge-space-maintained-by-an-agent') }}</p>
       </div>
       <button
         class="wbtn h-8 px-3 rounded-lg shrink-0 inline-flex items-center justify-center gap-1 text-[12px] border"
         :class="isDark ? 'bg-transparent text-wt-sub border-bdr hover:bg-brand-400/10 hover:text-brand-400 hover:border-brand-400/40' : 'bg-transparent text-lt-sub border-bdrF hover:bg-brand-50 hover:text-brand-600 hover:border-brand-400/30'"
-        title="新建 Wiki知识库"
+        :title="$t('knowledge.wiki.sections.wiki-sidebar.create-a-wiki-knowledge-base')"
         @click="emit('create')">
         <i class="ri-add-line text-[15px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-        <span :class="isDark ? 'text-brand-400' : 'text-brand-500'">新建</span>
+        <span :class="isDark ? 'text-brand-400' : 'text-brand-500'">{{ $t('knowledge.wiki.sections.wiki-sidebar.create') }}</span>
       </button>
     </div>
 
     <div v-if="!isReady" class="flex-1 flex flex-col items-center justify-center px-5 text-center gap-2">
       <i class="ri-folder-unlock-line text-[24px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-      <p class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">请先设置工作目录</p>
+      <p class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.wiki.sections.wiki-sidebar.set-a-workspace-directory-first') }}</p>
     </div>
 
     <div v-else class="flex-1 overflow-y-auto px-2 py-3">
@@ -83,16 +84,16 @@ function statusMeta(status) {
                   <span class="w-1.5 h-1.5 rounded-full" :class="statusMeta(wiki.status).dot" />
                   {{ statusMeta(wiki.status).label }}
                 </span>
-                <span class="meta-chip" title="页面"><i class="ri-file-text-line" />{{ wiki.page_count || 0 }}</span>
-                <span class="meta-chip" title="来源"><i class="ri-links-line" />{{ wiki.source_count || 0 }}</span>
-                <span class="meta-chip" title="图片资产"><i class="ri-image-line" />{{ wiki.asset_count || 0 }}</span>
+                <span class="meta-chip" :title="$t('knowledge.wiki.sections.wiki-sidebar.pages')"><i class="ri-file-text-line" />{{ wiki.page_count || 0 }}</span>
+                <span class="meta-chip" :title="$t('knowledge.wiki.sections.wiki-sidebar.sources')"><i class="ri-links-line" />{{ wiki.source_count || 0 }}</span>
+                <span class="meta-chip" :title="$t('knowledge.wiki.sections.wiki-sidebar.image-assets')"><i class="ri-image-line" />{{ wiki.asset_count || 0 }}</span>
               </div>
             </div>
           </button>
           <button
             class="delete-btn h-7 w-7 rounded-md shrink-0 flex items-center justify-center transition-colors"
             :class="isDark ? 'text-wt-dim hover:text-red-300 hover:bg-red-400/10' : 'text-lt-aux hover:text-red-600 hover:bg-red-50'"
-            title="删除 Wiki"
+            :title="$t('knowledge.wiki.sections.wiki-sidebar.delete-wiki')"
             @click.stop="emit('delete', wiki)">
             <i class="ri-delete-bin-6-line text-[13px]" />
           </button>
@@ -101,12 +102,12 @@ function statusMeta(status) {
 
       <div v-if="wikis.length === 0" class="py-10 text-center">
         <i class="ri-book-open-line text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <p class="mt-2 text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">还没有 Wiki</p>
+        <p class="mt-2 text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.wiki.sections.wiki-sidebar.no-wikis-yet') }}</p>
         <button
           class="wbtn mt-3 px-4 h-9 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1.5 border"
           :class="isDark ? 'bg-brand-400/12 text-brand-400 border-brand-400/35 hover:bg-brand-400/20 hover:border-brand-400/55' : 'bg-brand-50 text-brand-600 border-brand-400/30 hover:bg-brand-100 hover:border-brand-400/45'"
           @click="emit('create')">
-          <i class="ri-add-line text-[14px]" />新建 Wiki
+          <i class="ri-add-line text-[14px]" />{{ $t('knowledge.wiki.sections.wiki-sidebar.new-wiki') }}
         </button>
       </div>
     </div>

@@ -584,8 +584,8 @@ export class BackupService {
 
   _workspaceRootsForMode(mode) {
     if (mode === 'database') return []
-    if (mode === 'compact') return ['.reviva/config.json', 'notes', 'skills']
-    return ['.reviva/config.json', 'docs', 'notes', 'wikis', 'agents', 'skills', 'context']
+    if (mode === 'compact') return ['.reviva/config.json', 'docs/learning-space', 'learning-space', 'notes', 'skills']
+    return ['.reviva/config.json', 'docs', 'learning-space', 'notes', 'wikis', 'agents', 'skills', 'context']
   }
 
   _excludesForMode(mode) {
@@ -594,7 +594,7 @@ export class BackupService {
     if (mode === 'compact') {
       return [
         ...common,
-        'docs except remote media references',
+        'docs except learning-space and remote media references',
         'wikis',
         'agents outputs',
         'context attachments',

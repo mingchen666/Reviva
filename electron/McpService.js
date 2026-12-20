@@ -5,7 +5,6 @@
 // Runtime lifecycle: Agent runs use lazy proxy tools from cached capabilities.
 // A proxy opens a short-lived MCP client only when that specific tool is called.
 
-import { MultiServerMCPClient } from '@langchain/mcp-adapters'
 import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
 import fs from 'node:fs'
@@ -136,6 +135,7 @@ export class McpService {
     }
 
     const clientId = id || 'mcp_test'
+    const { MultiServerMCPClient } = await import('@langchain/mcp-adapters')
     const client = new MultiServerMCPClient({
       throwOnLoadError: false,
       prefixToolNameWithServerName: false,
@@ -224,7 +224,7 @@ export class McpService {
     if (!row.enabled) return { success: false, error: 'Server is disabled' }
     if (!uri) return { success: false, error: 'Resource uri is required' }
 
-    const client = this._createSingleServerClient(row)
+    const client = await this._createSingleServerClient(row)
     try {
       const rawClient = await client.getClient(row.id)
       if (!rawClient) return { success: false, error: 'MCP server did not initialize' }
@@ -253,7 +253,7 @@ export class McpService {
     if (!row.enabled) return { success: false, error: 'Server is disabled' }
     if (!name) return { success: false, error: 'Prompt name is required' }
 
-    const client = this._createSingleServerClient(row)
+    const client = await this._createSingleServerClient(row)
     try {
       const rawClient = await client.getClient(row.id)
       if (!rawClient) return { success: false, error: 'MCP server did not initialize' }
@@ -281,7 +281,7 @@ export class McpService {
       return { success: false, error: 'Tool is disabled', serverId: row.id, toolName }
     }
 
-    const client = this._createSingleServerClient(row)
+    const client = await this._createSingleServerClient(row)
     try {
       const rawClient = await client.getClient(row.id)
       if (!rawClient) return { success: false, error: 'MCP server did not initialize', serverId: row.id, toolName }
@@ -310,7 +310,7 @@ export class McpService {
 
   // Build LangChain-compatible proxy tools from cached tools_cache only.
   // No network connection is opened here; each proxy calls MCP lazily on invoke.
-  async getLazyToolsForRun(toolIds = []) {
+  async getLazyToolsForRun(toolIds = [], options = {}) {
     const requested = this._parseRequestedMcpTools(toolIds)
     if (!requested.hasRequests) return { tools: [], clients: [] }
 
@@ -324,7 +324,7 @@ export class McpService {
       for (const meta of cachedTools) {
         const name = String(meta?.name || '').trim()
         if (!name || disabled.has(name) || !requested.toolWanted(row.id, name)) continue
-        tools.push(this._createLazyTool(row, meta))
+        tools.push(this._createLazyTool(row, meta, options))
       }
     }
     return { tools, clients: [] }
@@ -344,6 +344,7 @@ export class McpService {
       const transport = (row.transport || 'http').toLowerCase()
       if (transport !== 'http' && transport !== 'sse') continue
 
+      const { MultiServerMCPClient } = await import('@langchain/mcp-adapters')
       const client = new MultiServerMCPClient({
         throwOnLoadError: false,
         onConnectionError: 'ignore',
@@ -420,7 +421,7 @@ export class McpService {
     }
   }
 
-  _createLazyTool(row, meta) {
+  _createLazyTool(row, meta, { preserveSchema = false, preserveEnvelope = false } = {}) {
     const toolName = meta.name
     const schemaText = this._formatToolSchema(meta.inputSchema || meta.schema)
     const description = [
@@ -431,14 +432,18 @@ export class McpService {
     ].filter(Boolean).join('\n')
 
     const lazyTool = tool(
-      async (input = {}) => {
+      async (input = {}, config) => {
+        config?.signal?.throwIfAborted()
         const result = await this.callTool(row.id, toolName, input)
-        return this._formatToolResult(result)
+        config?.signal?.throwIfAborted()
+        return this._formatToolResult(result, { preserveEnvelope })
       },
       {
         name: toolName,
         description,
-        schema: z.record(z.string(), z.any()),
+        schema: preserveSchema && (meta.inputSchema || meta.schema)?.type === 'object'
+          ? (meta.inputSchema || meta.schema)
+          : z.record(z.string(), z.any()),
       },
     )
     lazyTool._mcp_server_id = row.id
@@ -456,19 +461,19 @@ export class McpService {
     }
   }
 
-  _formatToolResult(result) {
-    if (!result?.success) {
+  _formatToolResult(result, { preserveEnvelope = false } = {}) {
+    if (!result?.success || (preserveEnvelope && result.result?.isError)) {
       return JSON.stringify({
         success: false,
         code: 'MCP_TOOL_CALL_FAILED',
         serverId: result?.serverId,
         toolName: result?.toolName,
-        message: result?.error || 'MCP tool call failed.',
+        message: result?.error || (result?.result?.isError ? result.result.content?.filter(item => item?.type === 'text').map(item => item.text).join('\n') : '') || 'MCP tool call failed.',
       })
     }
 
     const content = result.result?.content
-    if (Array.isArray(content)) {
+    if (!preserveEnvelope && Array.isArray(content)) {
       const text = content
         .filter(item => item?.type === 'text' && typeof item.text === 'string')
         .map(item => item.text)
@@ -506,8 +511,9 @@ export class McpService {
     }
   }
 
-  _createSingleServerClient(row) {
+  async _createSingleServerClient(row) {
     const transport = (row.transport || 'http').toLowerCase()
+    const { MultiServerMCPClient } = await import('@langchain/mcp-adapters')
     return new MultiServerMCPClient({
       throwOnLoadError: false,
       prefixToolNameWithServerName: false,

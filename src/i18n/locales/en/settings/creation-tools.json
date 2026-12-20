@@ -1,0 +1,41 @@
+{
+  "title": "Creation Tools",
+  "description": "Choose which panels appear on the right side of the workspace. These settings do not change an Agent’s tool permissions.",
+  "tools": {
+    "heading": "Creation tools",
+    "visibleCount": "{visible} of {total} shown",
+    "reset": "Restore defaults",
+    "collapse": "Collapse tool list",
+    "expand": "Expand tool list",
+    "drag": "Drag to reorder",
+    "show": "Show tool",
+    "hide": "Hide tool",
+    "reorderHint": "Drag the handle to reorder tools. Use the switch to show or hide a tool immediately.",
+    "items": {
+      "quiz": { "name": "Quiz", "description": "Create practice quizzes" },
+      "flashcard": { "name": "Flashcards", "description": "Create study flashcards" },
+      "studycard": { "name": "Study cards", "description": "Create four interactive card types for key concepts" },
+      "qa": { "name": "Q&A", "description": "Create FAQs and reasoning prompts" },
+      "glossary": { "name": "Glossary", "description": "Organize terms and definitions" },
+      "cheatsheet": { "name": "Cheat sheet", "description": "Condense formulas, steps and common pitfalls" },
+      "mindmap": { "name": "Mind map", "description": "Create a mind map" },
+      "graph": { "name": "Knowledge graph", "description": "Create a knowledge graph" },
+      "chart": { "name": "Chart", "description": "Create SVG charts" },
+      "podcast": { "name": "Podcast", "description": "Create podcast audio" },
+      "research": { "name": "Deep research", "description": "Run in-depth research and analysis" },
+      "studyguide": { "name": "Study guide", "description": "Create structured learning material and summaries" },
+      "ppt": { "name": "PPT", "description": "Create presentations" }
+    }
+  },
+  "agentSkills": {
+    "heading": "Agent skills",
+    "title": "Agent skills panel",
+    "description": "Show the selected Agent’s skills in the workspace side panel.",
+    "show": "Show panel",
+    "hide": "Hide panel"
+  },
+  "errors": {
+    "save": "Couldn’t save settings.",
+    "saveRetry": "Couldn’t save settings. Try again."
+  }
+}

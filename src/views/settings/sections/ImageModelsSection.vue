@@ -9,11 +9,13 @@ import ImageProviderRail from './image-components/ImageProviderRail.vue'
 import ImageProviderPanel from './image-components/ImageProviderPanel.vue'
 import ImageAddProviderModal from './image-components/ImageAddProviderModal.vue'
 import ImageAddModelModal from './image-components/ImageAddModelModal.vue'
+import { imageCopy, imageErrorMessage, imageProviderName } from './image-components/imageI18n.js'
 
 const appStore = useAppStore()
 const settingsStore = useSettingsStore()
 const store = useImageModelsStore()
 const msg = useMessage()
+const copy = imageCopy
 const isDark = computed(() => appStore.isDark)
 const accentHex = computed(() => settingsStore.currentAccentHex)
 
@@ -47,7 +49,7 @@ onMounted(async () => {
   if (first) selectedId.value = first.id
 })
 
-const selectedProviderName = computed(() => store.getProvider(selectedId.value)?.name || '')
+const selectedProviderName = computed(() => imageProviderName(store.getProvider(selectedId.value)))
 
 function selectProvider(id) {
   selectedId.value = id
@@ -68,10 +70,10 @@ async function saveAll() {
       store.saveDefaultModels(),
       minDelay,
     ])
-    msg.success('已保存')
+    msg.success(copy('messages.saved'))
   } catch (e) {
     await minDelay
-    msg.error('保存失败：' + (e?.message || e))
+    msg.error(copy('messages.saveFailed', { error: e?.message || e }))
   } finally {
     saving.value = false
   }
@@ -85,17 +87,17 @@ async function fetchModels() {
   try {
     const result = await window.electronAPI?.models?.fetchList(p.id, p.apiKey, p.baseUrl, 'openai')
     if (!result) {
-      fetchError.value = 'API 不可用'
+      fetchError.value = copy('messages.apiUnavailable')
     } else if (result.success) {
       fetchedModels.value = result.models || []
       fetchSelectedIds.value = []
       fetchSearchQuery.value = ''
       showFetchModal.value = true
     } else {
-      fetchError.value = result.error || '获取失败'
+      fetchError.value = imageErrorMessage(result.error, 'messages.fetchFailed')
     }
   } catch (e) {
-    fetchError.value = e?.message || String(e)
+    fetchError.value = imageErrorMessage(e?.message || String(e), 'messages.fetchFailed')
   } finally {
     fetching.value = false
   }
@@ -125,7 +127,7 @@ function confirmFetchAdd() {
     if (!r?.error) added++
   }
   showFetchModal.value = false
-  if (added) msg.success(`已添加 ${added} 个模型`)
+  if (added) msg.success(copy('messages.modelsAdded', { count: added }))
 }
 
 function confirmAddProvider(form) {
@@ -135,9 +137,9 @@ function confirmAddProvider(form) {
     apiFormat: form.apiFormat,
     enabled: true,
   })
-  if (r?.error) { msg.error(r.error); return }
+  if (r?.error) { msg.error(imageErrorMessage(r.error)); return }
   selectedId.value = r.id
-  msg.success('已添加')
+  msg.success(copy('messages.providerAdded'))
 }
 
 function confirmAddModel(form) {
@@ -149,8 +151,8 @@ function confirmAddModel(form) {
     sizes: form.sizes,
     maxImages: form.maxImages,
   })
-  if (r?.error) { msg.error(r.error); return }
-  msg.success('已添加模型')
+  if (r?.error) { msg.error(imageErrorMessage(r.error)); return }
+  msg.success(copy('messages.modelAdded'))
 }
 
 function removeProvider() {
@@ -158,12 +160,12 @@ function removeProvider() {
   store.removeProvider(selectedId.value)
   const next = store.providers.find(p => p.enabled) || store.providers[0]
   selectedId.value = next ? next.id : null
-  msg.success('已删除')
+  msg.success(copy('messages.providerDeleted'))
 }
 </script>
 
 <template>
-  <div class="flex flex-col h-full" :class="isDark ? 'bg-d0' : 'bg-l0'">
+  <div class="image-models-page flex flex-col h-full" :class="isDark ? 'bg-d0' : 'bg-l0'">
     <div class="px-4 pt-4 shrink-0">
       <ImageDefaultBar :is-dark="isDark" :accent-hex="accentHex" />
     </div>
@@ -194,7 +196,7 @@ function removeProvider() {
         <div class="text-center">
           <i class="ri-image-line text-[40px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <p class="mt-2 text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            选左侧服务商，或添加一个自定义服务商
+            {{ copy('empty.selectProvider') }}
           </p>
         </div>
       </div>
@@ -204,7 +206,7 @@ function removeProvider() {
       <div class="flex items-center gap-2 px-3 py-2 rounded-lg border border-red-400/20 bg-red-400/8 text-red-400 text-[12px]">
         <i class="ri-error-warning-line text-[14px]" />
         <span class="truncate">{{ fetchError }}</span>
-        <button class="ml-auto text-[11px] underline" @click="fetchError = null">关闭</button>
+        <button class="ml-auto text-[11px] underline" @click="fetchError = null">{{ copy('messages.fetchErrorClose') }}</button>
       </div>
     </div>
 
@@ -227,17 +229,17 @@ function removeProvider() {
       <div v-if="showFetchModal" class="modal-overlay" @click.self="showFetchModal = false">
         <div class="modal-dialog" :class="isDark ? 'modal-dialog--dark' : 'modal-dialog--light'">
           <div class="modal-head">
-            <h3 :class="isDark ? 'text-wt-main' : 'text-lt-main'">获取模型列表</h3>
+            <h3 :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('modal.fetch.title') }}</h3>
             <button class="modal-close" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'" @click="showFetchModal = false"><i class="ri-close-line" /></button>
           </div>
           <div class="modal-body">
             <div class="space-y-3">
               <p class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-                从 {{ selectedProviderName }} 获取到 {{ fetchedModels.length }} 个模型，选择要添加的模型：
+                {{ copy('modal.fetch.description', { provider: selectedProviderName, count: fetchedModels.length }) }}
               </p>
               <div class="relative">
                 <i class="ri-search-line absolute left-2.5 top-[8px] text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                <input v-model="fetchSearchQuery" type="text" placeholder="搜索模型..."
+                <input v-model="fetchSearchQuery" type="text" :placeholder="copy('modal.fetch.search')"
                   class="w-full h-8 rounded-lg py-0 pl-7 pr-2 text-[12px] outline-none transition-colors"
                   :class="isDark ? 'bg-d2 border border-d4 text-wt-sub placeholder-wt-dim focus:border-sky-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-sky-400'" />
               </div>
@@ -262,26 +264,26 @@ function removeProvider() {
                   </div>
                   <span class="flex-1 min-w-0 truncate text-[12px] font-mono" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ model.id }}</span>
                   <span v-if="existingModelIds.includes(model.id)" class="text-[10px] px-1.5 py-0.5 rounded shrink-0"
-                    :class="isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux'">已添加</span>
+                    :class="isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux'">{{ copy('modal.fetch.existing') }}</span>
                 </div>
                 <div v-if="filteredFetchedModels.length === 0" class="text-center py-6">
-                  <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">无匹配模型</span>
+                  <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('modal.fetch.noMatch') }}</span>
                 </div>
               </div>
             </div>
           </div>
           <div class="modal-footer">
             <div class="flex-1 text-[11px]" :style="{ color: accentHex }">
-              <span v-if="fetchSelectedIds.length > 0">已选择 {{ fetchSelectedIds.length }} 个模型</span>
+              <span v-if="fetchSelectedIds.length > 0">{{ copy('modal.fetch.selected', { count: fetchSelectedIds.length }) }}</span>
             </div>
             <button class="h-9 px-4 rounded-lg text-[12px] font-medium border transition-colors"
               :class="isDark ? 'border-d4 text-wt-sub hover:bg-d2' : 'border-bdrL text-lt-sub hover:bg-l2'"
-              @click="showFetchModal = false">取消</button>
+              @click="showFetchModal = false">{{ copy('modal.fetch.cancel') }}</button>
             <button class="h-9 px-4 rounded-lg text-[12px] font-medium text-white transition-opacity"
               :style="{ background: accentHex }"
               :disabled="fetchSelectedIds.length === 0"
               :class="{ 'opacity-50 cursor-not-allowed': fetchSelectedIds.length === 0 }"
-              @click="confirmFetchAdd">添加选中 ({{ fetchSelectedIds.length }})</button>
+              @click="confirmFetchAdd">{{ copy('modal.fetch.addSelected', { count: fetchSelectedIds.length }) }}</button>
           </div>
         </div>
       </div>

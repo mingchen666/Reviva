@@ -202,6 +202,7 @@
 .markdown-content .hljs-attr,
 .markdown-content .hljs-attribute,
 .markdown-content .hljs-name,
+.markdown-content .hljs-property,
 .markdown-content .hljs-built_in { color: var(--mdc-code-attr); }
 
 .markdown-content table {
@@ -211,6 +212,30 @@
   overflow-x: auto;
   border-collapse: collapse;
   font-size: .94em;
+}
+
+.markdown-content.learning-document-preview table {
+  display: table;
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+  table-layout: auto;
+}
+
+.markdown-content.learning-document-preview {
+  --mdc-fg: var(--ui-text-main, #1a1a2e);
+  --mdc-muted: var(--ui-text-sub, #5a5a6e);
+  --mdc-faint: var(--ui-text-dim, #8a8a9e);
+  --mdc-border: var(--ui-border-card, #e2e1de);
+  --mdc-soft: var(--ui-bg-1, #f7f8fb);
+  --mdc-softer: var(--ui-bg-0, #f1f0ef);
+  --mdc-link: var(--ui-accent-text, #4a6cff);
+  --mdc-inline-bg: var(--ui-accent-soft, rgba(74, 108, 255, .08));
+  --mdc-inline-fg: var(--ui-accent-soft-text, #1f2a44);
+  --mdc-inline-border: var(--ui-accent-soft-border, rgba(74, 108, 255, .18));
+  --mdc-quote-bg: var(--ui-accent-soft, rgba(74, 108, 255, .05));
+  --mdc-table-head: var(--ui-bg-1, #f0efee);
+  --mdc-table-alt: var(--ui-bg-0, #faf9f7);
 }
 
 .markdown-content th,
@@ -228,6 +253,279 @@
 
 .markdown-content tbody tr:nth-child(even) td {
   background: var(--mdc-table-alt);
+}
+
+.markdown-content .learning-mindmap {
+  container-type: inline-size;
+  margin: 1.5rem 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-border-card, var(--mdc-border));
+  border-radius: var(--ui-radius-card, 12px);
+  background: var(--learning-paper, var(--ui-bg-2, var(--mdc-soft)));
+}
+
+.markdown-content .learning-mermaid {
+  container-type: inline-size;
+  border-color: var(--ui-border-card, var(--mdc-border));
+  border-radius: var(--ui-radius-card, 12px);
+  background: var(--learning-paper, var(--ui-bg-2, var(--mdc-soft)));
+}
+
+.markdown-content .learning-diagram-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+  min-height: 38px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-bottom: 1px solid var(--ui-border-card, var(--mdc-border));
+  background: var(--ui-bg-1, var(--mdc-soft));
+}
+
+.markdown-content .learning-diagram-title {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ui-text-main, var(--mdc-fg));
+  font-size: 12px;
+  font-weight: 600;
+  justify-self: center;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  justify-self: center;
+}
+
+.markdown-content .learning-diagram-toolbar > [data-learning-diagram-action="toggle-collapse"] { justify-self: start; }
+
+.markdown-content .learning-diagram-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: end;
+}
+
+@container (max-width: 420px) {
+  .markdown-content .learning-diagram-toolbar {
+    grid-template-columns: 28px minmax(0, 1fr) max-content;
+    gap: 4px;
+    padding-inline: 6px;
+  }
+
+  .markdown-content .learning-diagram-toolbar-actions { gap: 3px; }
+
+  .markdown-content .learning-diagram-toolbar button {
+    width: 26px;
+    height: 26px;
+  }
+
+  .markdown-content .learning-diagram-zoom { min-width: 32px; }
+}
+
+.markdown-content .learning-diagram-toolbar [data-learning-diagram-action="close"] {
+  display: none;
+}
+
+.markdown-content .learning-diagram-toolbar button {
+  display: inline-flex;
+  width: 30px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ui-border-card, var(--mdc-border));
+  border-radius: 6px;
+  background: var(--learning-paper, var(--ui-bg-2, var(--mdc-soft)));
+  color: var(--ui-text-sub, var(--mdc-muted));
+  cursor: pointer;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.markdown-content .learning-diagram-toolbar button:hover,
+.markdown-content .learning-diagram-toolbar button:focus-visible {
+  border-color: var(--ui-accent, var(--mdc-link));
+  color: var(--ui-accent-text, var(--mdc-link));
+}
+
+.markdown-content .learning-diagram-toolbar button:focus-visible {
+  outline: 2px solid var(--ui-focus-ring, var(--mdc-link));
+  outline-offset: 1px;
+}
+
+.markdown-content .learning-diagram-zoom {
+  min-width: 42px;
+  color: var(--ui-text-sub, var(--mdc-muted));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.markdown-content .learning-mindmap-stage {
+  width: 100%;
+  height: min(360px, 42vh);
+  min-height: 240px;
+  overflow: hidden;
+  background: var(--learning-paper, var(--ui-bg-2, var(--mdc-soft)));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.markdown-content .learning-mermaid-stage {
+  width: 100%;
+  height: min(360px, 42vh);
+  min-height: 240px;
+  background: var(--learning-paper, var(--ui-bg-2, var(--mdc-soft)));
+}
+
+.markdown-content .learning-mindmap-stage svg { background: var(--learning-paper, var(--ui-bg-2, var(--mdc-soft))); }
+.markdown-content .learning-mindmap-edge { stroke: var(--ui-accent-secondary, var(--mdc-link)); }
+.markdown-content .learning-mindmap-node { stroke-width: 1; }
+.markdown-content .learning-mindmap-node--root { fill: var(--ui-accent, var(--mdc-link)); stroke: var(--ui-accent, var(--mdc-link)); }
+.markdown-content .learning-mindmap-node--branch { fill: var(--ui-accent-soft, var(--mdc-inline-bg)); stroke: var(--ui-accent-soft-border, var(--mdc-inline-border)); }
+.markdown-content .learning-mindmap-node--leaf { fill: var(--learning-paper, var(--ui-bg-2, #fff)); stroke: var(--ui-border-card, var(--mdc-border)); }
+.markdown-content .learning-mindmap-label { font-family: var(--ui-content-font-family, inherit); }
+.markdown-content .learning-mindmap-label--root { fill: var(--ui-on-accent, #fff); }
+.markdown-content .learning-mindmap-label--branch { fill: var(--ui-accent-soft-text, var(--mdc-inline-fg)); }
+.markdown-content .learning-mindmap-label--leaf { fill: var(--ui-text-main, var(--mdc-fg)); }
+
+.markdown-content .learning-mermaid-stage svg .node rect,
+.markdown-content .learning-mermaid-stage svg .node circle,
+.markdown-content .learning-mermaid-stage svg .node polygon,
+.markdown-content .learning-mermaid-stage svg .node path {
+  fill: var(--ui-accent-soft, var(--mdc-inline-bg)) !important;
+  stroke: var(--ui-accent, var(--mdc-link)) !important;
+}
+
+.markdown-content .learning-mermaid-stage svg .node .label,
+.markdown-content .learning-mermaid-stage svg .nodeLabel,
+.markdown-content .learning-mermaid-stage svg .edgeLabel text {
+  color: var(--ui-text-main, var(--mdc-fg)) !important;
+  fill: var(--ui-text-main, var(--mdc-fg)) !important;
+}
+
+.markdown-content .learning-mermaid-stage svg .edgePath .path,
+.markdown-content .learning-mermaid-stage svg .flowchart-link {
+  stroke: var(--ui-accent-secondary, var(--mdc-link)) !important;
+}
+
+.markdown-content .learning-mermaid-stage svg .arrowheadPath {
+  fill: var(--ui-accent-secondary, var(--mdc-link)) !important;
+  stroke: var(--ui-accent-secondary, var(--mdc-link)) !important;
+}
+
+.markdown-content .learning-mindmap-stage.is-panning,
+.markdown-content .learning-mermaid-stage.is-panning {
+  cursor: grabbing;
+}
+
+.markdown-content .learning-diagram-stage {
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.markdown-content :is(.learning-mermaid, .learning-mindmap).is-collapsed .learning-diagram-stage,
+.markdown-content :is(.learning-mermaid, .learning-mindmap).is-collapsed .learning-diagram-status {
+  display: none;
+}
+
+.markdown-content .learning-mindmap.is-collapsed .learning-mindmap-status,
+.markdown-content .learning-mermaid.is-collapsed .learning-mermaid-status,
+.markdown-content .learning-mindmap.is-collapsed .learning-mindmap-source,
+.markdown-content .learning-mermaid.is-collapsed .learning-mermaid-source {
+  display: none;
+}
+
+.markdown-content .learning-diagram-canvas,
+.markdown-content .learning-diagram-stage > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.markdown-content .learning-diagram-stage svg {
+  display: block;
+  max-width: none;
+  margin: 0;
+}
+
+.markdown-content .learning-mindmap-status {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--mdc-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.markdown-content .learning-mindmap-error .learning-mindmap-status {
+  color: #b42318;
+}
+
+.markdown-content .learning-mindmap-source {
+  display: none;
+  margin: 0;
+  border-top: 1px solid var(--mdc-border);
+  border-radius: 0;
+}
+
+.markdown-content .learning-mindmap-error .learning-mindmap-source {
+  display: block;
+}
+
+.markdown-content.learning-diagram-overlay {
+  position: fixed !important;
+  z-index: 10000 !important;
+  inset: 0 !important;
+  display: grid !important;
+  align-items: center !important;
+  justify-items: center !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 24px !important;
+  box-sizing: border-box !important;
+  background: rgba(var(--ui-text-main-rgb, 26, 26, 46), .42) !important;
+  backdrop-filter: blur(3px);
+}
+
+.markdown-content.learning-diagram-overlay > :is(.learning-mermaid, .learning-mindmap) {
+  display: flex !important;
+  width: min(1120px, 92vw) !important;
+  height: min(760px, 88vh) !important;
+  max-width: none !important;
+  flex-direction: column !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  border: 1px solid var(--ui-border-card, var(--mdc-border)) !important;
+  border-radius: var(--ui-radius-card, 12px) !important;
+  background: var(--learning-paper, var(--ui-bg-2, #fff)) !important;
+  box-shadow: var(--ui-shadow-dialog, 0 24px 60px rgba(0, 0, 0, .32));
+}
+
+.markdown-content.learning-diagram-overlay > :is(.learning-mermaid, .learning-mindmap) .learning-diagram-toolbar [data-learning-diagram-action="enlarge"] {
+  display: none;
+}
+
+.markdown-content.learning-diagram-overlay > :is(.learning-mermaid, .learning-mindmap) .learning-diagram-toolbar [data-learning-diagram-action="close"] {
+  display: inline-flex;
+}
+
+.markdown-content.learning-diagram-overlay > :is(.learning-mermaid, .learning-mindmap) .learning-diagram-stage {
+  min-height: 0;
+  height: auto;
+  flex: 1;
+}
+
+.markdown-content.learning-diagram-overlay > :is(.learning-mermaid, .learning-mindmap) .learning-diagram-canvas,
+.markdown-content.learning-diagram-overlay > :is(.learning-mermaid, .learning-mindmap) .learning-diagram-stage > svg {
+  height: 100%;
+}
+
+.markdown-content .learning-mindmap-status[hidden] {
+  display: none;
 }
 
 .markdown-content img,

@@ -4,6 +4,9 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useConversationsStore } from '@/stores/conversations'
 import { useSettingsStore } from '@/stores/settings'
+import { ensureResourceLoaded } from '@/services/routeResources'
+import { t, resolvedLocale } from '@/i18n'
+import { navGroups, sectionIcons, sectionName } from '@/views/settings/navigation'
 
 const props = defineProps({ visible: Boolean })
 const emit = defineEmits(['close'])
@@ -38,34 +41,12 @@ const NAV_ITEMS = [
   { id: 'nav-recycle', label: '回收站', icon: 'ri-delete-bin-line', path: '/recycle-bin', group: '导航' },
 ]
 
-const SETTINGS_ITEMS = [
-  { id: 'set-models-default', label: '默认模型', icon: 'ri-cpu-line', path: '/settings/default-models', group: '设置' },
-  { id: 'set-models', label: '模型服务', icon: 'ri-server-line', path: '/settings/models', group: '设置' },
-  {
-    id: 'set-directory',
-    label: '目录与权限',
-    icon: 'ri-folder-shield-line',
-    path: '/settings/directory',
-    group: '设置',
-  },
-  { id: 'set-ocr', label: 'OCR 服务商配置', icon: 'ri-scan-2-line', path: '/settings/ocr', group: '设置' },
-  { id: 'set-sandbox', label: '沙箱与限流', icon: 'ri-shield-keyhole-line', path: '/settings/sandbox', group: '设置' },
-  { id: 'set-memory', label: '记忆管理', icon: 'ri-brain-line', path: '/settings/memory', group: '设置' },
-  { id: 'set-usage', label: '用量统计', icon: 'ri-bar-chart-line', path: '/settings/usage', group: '设置' },
-  { id: 'set-theme', label: '主题', icon: 'ri-palette-line', path: '/settings/theme', group: '设置' },
-  { id: 'set-preference', label: '偏好配置', icon: 'ri-user-settings-line', path: '/settings/preference', group: '设置' },
-  { id: 'set-shortcuts', label: '快捷键', icon: 'ri-keyboard-line', path: '/settings/shortcuts', group: '设置' },
-  {
-    id: 'set-notifications',
-    label: '通知与启动',
-    icon: 'ri-notification-3-line',
-    path: '/settings/notifications',
-    group: '设置',
-  },
-  { id: 'set-data', label: '数据与备份', icon: 'ri-database-line', path: '/settings/data', group: '设置' },
-  { id: 'set-about', label: '系统版本', icon: 'ri-information-line', path: '/settings/about', group: '设置' },
-  { id: 'set-author', label: '关于作者', icon: 'ri-user-heart-line', path: '/settings/author', group: '设置' },
-]
+const languageAliases = ['language', 'english', '语言', '中文']
+const settingsItems = computed(() => navGroups.flatMap(group => group.keys.map(key => ({
+  id: key === 'default-models' ? 'set-models-default' : `set-${key}`,
+  label: sectionName(key), icon: sectionIcons[key], path: `/settings/${key}`,
+  group: t('navigation.settings'), aliases: key === 'preference' ? languageAliases : [],
+}))))
 
 const ACTION_ITEMS = [
   { id: 'act-new-conv', label: '新建对话', icon: 'ri-add-line', group: '操作', action: 'newConv' },
@@ -91,7 +72,7 @@ const recentConvs = computed(() => {
 // ── All items flattened ────────────────────────────────────────
 
 const allItems = computed(() => {
-  return [...ACTION_ITEMS, ...recentConvs.value, ...NAV_ITEMS, ...SETTINGS_ITEMS]
+  return [...ACTION_ITEMS, ...recentConvs.value, ...NAV_ITEMS, ...settingsItems.value]
 })
 
 // ── Filtered results ───────────────────────────────────────────
@@ -99,9 +80,10 @@ const allItems = computed(() => {
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return allItems.value
-  return allItems.value.filter((item) => {
-    return item.label.toLowerCase().includes(q) || (item.group || '').toLowerCase().includes(q)
-  })
+  const matches = allItems.value.filter(item => item.label.toLowerCase().includes(q) ||
+    (item.group || '').toLowerCase().includes(q) || item.aliases?.some(alias => alias.includes(q)))
+  if (languageAliases.includes(q)) matches.sort((left, right) => Number(right.id === 'set-preference') - Number(left.id === 'set-preference'))
+  return matches
 })
 
 // Group filtered items for display
@@ -121,12 +103,16 @@ const grouped = computed(() => {
 
 // ── Navigation & execution ─────────────────────────────────────
 
-function execute(item) {
+async function execute(item) {
   if (item.path) {
-    router.push(item.path)
+    await router.push(item.path)
+    if (item.id === 'set-preference') {
+      await nextTick()
+      document.getElementById('ui-language')?.focus()
+    }
   } else if (item.action === 'newConv') {
-    router.push('/workchat')
-    convStore.createConv({ title: '新对话' })
+    await router.push('/workchat')
+    await convStore.createConv({ title: '新对话' })
   } else if (item.action === 'createAgent') {
     router.push('/agents/create')
   } else if (item.action === 'toggleTheme') {
@@ -135,7 +121,7 @@ function execute(item) {
   } else if (item.action === 'toggleSidebar') {
     appStore.toggleRightPanel()
   } else if (item.action === 'openConv') {
-    router.push('/workchat')
+    await router.push('/workchat')
     convStore.setCurrentConv(item.convId)
   }
   close()
@@ -181,7 +167,7 @@ function scrollToActive() {
 }
 
 // Reset index when query changes
-watch(query, () => {
+watch([query, resolvedLocale], () => {
   activeIndex.value = 0
 })
 
@@ -193,8 +179,10 @@ watch(
       query.value = ''
       activeIndex.value = 0
       nextTick(() => inputRef.value?.focus())
+      ensureResourceLoaded('conversations').catch(console.error)
     }
   },
+  { immediate: true },
 )
 
 // Global Escape to close
@@ -236,10 +224,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKeydown))
               <input
                 ref="inputRef"
                 v-model="query"
-                placeholder="搜索页面、设置、对话..."
+                :placeholder="t('navigation.search')"
                 class="cmd-search-input flex-1 min-w-0 bg-transparent border-0 appearance-none outline-none text-[14px]"
                 :class="isDark ? 'text-wt-main placeholder:text-wt-dim' : 'text-lt-main placeholder:text-lt-aux'"
-                @keydown="onKeydown" />
+                @keydown.stop="onKeydown" />
               <kbd
                 class="text-[10px] px-1.5 py-0.5 rounded font-mono shrink-0"
                 :class="isDark ? 'bg-d3 text-wt-dim border border-bdr' : 'bg-white text-lt-aux border border-bdrF'">
@@ -285,7 +273,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKeydown))
                           ? 'text-wt-dim'
                           : 'text-lt-aux',
                     ]" />
-                  <span class="text-[13px] flex-1 truncate">{{ item.label }}</span>
+                  <span class="text-[13px] flex-1 min-w-0" :class="item.path?.startsWith('/settings/') ? 'break-words' : 'truncate'">{{ item.label }}</span>
                   <i
                     v-if="item.path"
                     class="ri-arrow-right-up-line text-[11px]"
@@ -295,7 +283,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKeydown))
             </template>
             <div v-else class="px-4 py-8 text-center">
               <i class="ri-search-line text-[24px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-              <div class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">没有匹配的结果</div>
+              <div class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('navigation.noResults') }}</div>
             </div>
           </div>
 
@@ -305,15 +293,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKeydown))
             :class="isDark ? 'border-bdr text-wt-dim' : 'border-bdrF text-lt-aux'">
             <span class="flex items-center gap-1">
               <kbd class="px-1 rounded" :class="isDark ? 'bg-d3' : 'bg-l3'">↑↓</kbd>
-              导航
+              {{ t('navigation.navigate') }}
             </span>
             <span class="flex items-center gap-1">
               <kbd class="px-1 rounded" :class="isDark ? 'bg-d3' : 'bg-l3'">↵</kbd>
-              打开
+              {{ t('navigation.open') }}
             </span>
             <span class="flex items-center gap-1">
               <kbd class="px-1 rounded" :class="isDark ? 'bg-d3' : 'bg-l3'">esc</kbd>
-              关闭
+              {{ t('common.close') }}
             </span>
           </div>
         </div>

@@ -1,0 +1,18 @@
+{
+  "greeting": { "late": "夜深了", "morning": "早上好", "noon": "中午好", "afternoon": "下午好", "evening": "晚上好" },
+  "welcome": { "note": "你的本地 Agent 学习工作空间。", "communityTitle": "遇到问题或想交流？加交流群（群号 {id}）", "community": "遇到问题可以加群交流", "github": "在 GitHub 上点个 Star", "copied": "已复制链接，去发给朋友吧", "recommend": "推荐给朋友", "support": "支持作者", "shareText": "Reviva —— 以 Agent 为核心的本地 AI 学习工作台：{url}" },
+  "hero": { "title": "Reviva——", "subtitle": "以Agent为核心的AI学习工作台。", "description": "Reviva 将资料库、Wiki 知识库、Agent、技能与创作工具放进同一个本地工作空间。不是又一个聊天框——Agent 理解你的资料、调用工具，把结果变成可复习、可复用的成果。", "openWorkchat": "打开学习台", "import": "导入资料", "tutorial": "新手教程" },
+  "workflowLabel": "Reviva 学习路径",
+  "workflow": [
+    { "label": "导入", "description": "文档、音视频、网页，统一进来" },
+    { "label": "Agent 对话", "description": "选择 Agent 与上下文，围绕资料提问" },
+    { "label": "生成成果", "description": "测验、闪卡、导图、PPT、研究报告等" },
+    { "label": "沉淀复用", "description": "存进笔记与 Wiki，持续学习" }
+  ],
+  "continue": { "title": "继续学习", "description": "最近的任务与成果都在这里，随时接着上次的进度往下走。" },
+  "tasks": { "caption": "任务", "title": "最近运行", "view": "查看任务", "emptyTitle": "还没有任务记录。", "emptyDescription": "打开学习台，选择一份资料和 Agent 开始对话，新的任务会出现在这里。", "unknownName": "未命名任务", "upload": "资料导入", "unspecifiedAgent": "未指定 Agent", "unknownType": "其他结果", "statusUnknown": "状态未知", "viewNamed": "查看任务：{name}" },
+  "outputs": { "caption": "成果", "title": "最近生成", "view": "查看输出", "emptyTitle": "还没有学习成果。", "emptyDescription": "测验、闪卡、思维导图、知识图谱、播客等成果会在生成后汇集到这里。", "unknownName": "未命名结果", "unknownFormat": "未标注格式", "agent": "Agent", "workchat": "学习台", "viewNamed": "查看输出：{name}" },
+  "types": { "summary": "摘要", "outline": "大纲", "flashcards": "闪卡", "quiz": "测验题", "mindmap": "思维导图", "cram_sheet": "速记表" },
+  "statuses": { "running": "进行中", "done": "已完成", "failed": "失败", "pending": "等待中", "cancelled": "已取消" },
+  "time": { "unknown": "时间未知", "justNow": "刚刚", "minutes": "{count} 分钟前", "hours": "{count} 小时前", "days": "{count} 天前" }
+}

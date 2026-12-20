@@ -37,7 +37,7 @@ const filteredBuiltin = computed(() => {
     <!-- Header + Search -->
     <div class="px-3 pt-3 pb-2">
       <div class="flex items-center justify-between mb-2">
-        <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">选择 Agent</span>
+        <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('workchat.agent.select') }}</span>
         <button @click="emit('close')" class="h-5 w-5 rounded flex items-center justify-center transition-colors"
           :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">
           <i class="ri-close-line text-[16px]" />
@@ -45,7 +45,7 @@ const filteredBuiltin = computed(() => {
       </div>
       <div class="relative">
         <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <input v-model="searchQuery" type="text" placeholder="搜索 Agent..."
+        <input v-model="searchQuery" type="text" :placeholder="$t('workchat.agent.search')"
           class="w-full h-[30px] rounded-md pl-7 pr-3 text-[12px] outline-none transition-colors"
           :class="isDark ? 'bg-d0 text-wt-sub placeholder-wt-dim border border-d4 focus:border-brand-400/30' : 'bg-l3 text-lt-sub placeholder-lt-aux border border-bdrF focus:border-brand-400'" />
       </div>
@@ -54,7 +54,7 @@ const filteredBuiltin = computed(() => {
     <div class="max-h-[220px] overflow-y-auto px-2 pb-2 thin-scroll">
       <!-- Custom agents -->
       <div v-if="filteredCustom.length" class="mt-1">
-        <div class="text-[10px] font-bold uppercase tracking-wider px-2 py-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">自定义</div>
+        <div class="text-[10px] font-bold uppercase tracking-wider px-2 py-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('workchat.agent.custom') }}</div>
         <div v-for="a in filteredCustom" :key="a.id" @click="emit('select', a)"
           class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg cursor-pointer transition-colors"
           :class="selectedAgent?.id === a.id
@@ -76,7 +76,7 @@ const filteredBuiltin = computed(() => {
       </div>
       <!-- Builtin agents -->
       <div v-if="filteredBuiltin.length" class="mt-1">
-        <div class="text-[10px] font-bold uppercase tracking-wider px-2 py-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">内置</div>
+        <div class="text-[10px] font-bold uppercase tracking-wider px-2 py-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('workchat.agent.builtin') }}</div>
         <div v-for="a in filteredBuiltin" :key="a.id" @click="emit('select', a)"
           class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg cursor-pointer transition-colors"
           :class="selectedAgent?.id === a.id
@@ -96,7 +96,7 @@ const filteredBuiltin = computed(() => {
       <!-- Empty -->
       <div v-if="!filteredCustom.length && !filteredBuiltin.length" class="py-6 text-center">
         <i class="ri-search-line text-[20px] block leading-none" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <p class="text-[12px] mt-1.5 m-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">没有找到匹配的 Agent</p>
+        <p class="text-[12px] mt-1.5 m-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.agent.noMatch') }}</p>
       </div>
     </div>
   </div>

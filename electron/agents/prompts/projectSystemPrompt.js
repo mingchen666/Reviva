@@ -145,18 +145,12 @@ function buildBehaviorSection() {
 - 绝不要调用 execute({ path: ... }) 或 execute({ operation: ... })；execute 即使出现在底层提示中，也不是 Reviva 的文件/媒体工具调用方式`
 }
 
-function buildDocumentReadSection({ modelHasVision = false, visionAvailable = modelHasVision } = {}) {
-  const visionRule = visionAvailable
-    ? (modelHasVision
-        ? '- 当前主模型支持视觉理解；图片、截图、图表图片可直接使用 vision_analyze。Office/PDF 内嵌图片先用 document_read(intent="extract_images") 或底层图片导出能力拿到图片路径，再按需调用 vision_analyze。'
-        : '- 当前已配置默认视觉理解模型；需要分析图片、截图、图表图片或少量图片文字时调用 vision_analyze。Office/PDF 内嵌图片先用 document_read(intent="extract_images") 或底层图片导出能力拿到图片路径，再按需调用 vision_analyze。')
-    : '- 当前未配置可用视觉理解模型；可以导出或展示文档内图片，但不要声称已经看懂图片内容。若用户要求分析图片/图表，请说明需要在默认模型中配置视觉理解模型，或切换到支持视觉的主模型。'
+function buildDocumentReadSection() {
   return `## 文件读取工具选择
 
 - 默认使用 document_read 读取 PDF、Word、Excel、PPT 等结构化文档；它会根据文件类型分发到底层 pdf_read / office_read 并返回统一的 processingStatus、next 和 recommendation。
 - 普通文本、代码、Markdown、JSON、CSV 使用默认文本读取工具，不调用 document_read。
-- 图片不交给 document_read；需要理解图片内容时使用 vision_analyze。
-${visionRule}
+- 图片不交给 document_read；需要理解图片内容时使用 vision_analyze。Office/PDF 内嵌图片先用 document_read(intent="extract_images") 或底层图片导出能力拿到图片路径，再按需调用 vision_analyze。
 - 标准流程：先调用 document_read(path, mode="overview") 获取概览，再优先沿用返回的 next 继续读取局部正文、页段、sheet/slide 或版面内容。
 - 需要 Office 文档内图片时，调用 document_read(path, intent="extract_images")，使用返回的 assets[].path 展示图片或交给 vision_analyze。
 - PDF 不要默认 OCR；只有 overview 显示需要 OCR，或用户明确要求扫描页、图片文字、版面、表格/公式还原时才调用 document_read(mode="ocr")。
@@ -165,12 +159,24 @@ ${visionRule}
 - 只有在 document_read 的通用参数无法表达精确需求，且底层工具可用时，才直接调用 pdf_read 或 office_read。`
 }
 
-function buildMediaReadSection({ hasMediaContext = false } = {}) {
-  const base = `## 音视频读取工具
+function buildVisionCapabilitySection({ modelHasVision = false, visionAvailable = modelHasVision } = {}) {
+  const visionRule = visionAvailable
+    ? (modelHasVision
+        ? '- 当前主模型支持视觉理解；图片、截图、图表图片可直接使用 vision_analyze。Office/PDF 内嵌图片先用 document_read(intent="extract_images") 或底层图片导出能力拿到图片路径，再按需调用 vision_analyze。'
+        : '- 当前已配置默认视觉理解模型；需要分析图片、截图、图表图片或少量图片文字时调用 vision_analyze。Office/PDF 内嵌图片先用 document_read(intent="extract_images") 或底层图片导出能力拿到图片路径，再按需调用 vision_analyze。')
+    : '- 当前未配置可用视觉理解模型；可以导出或展示文档内图片，但不要声称已经看懂图片内容。若用户要求分析图片/图表，请说明需要在默认模型中配置视觉理解模型，或切换到支持视觉的主模型。'
+  return `## 当前图片理解能力\n\n${visionRule}`
+}
+
+function buildMediaReadSection() {
+  return `## 音视频读取工具
 
 - 遇到音频或视频必须使用 media_read 读取已登记、已授权 mediaId 的解析结果；不要用 read_file、document_read、exec_command 等文件工具直接读取媒体二进制。media_read 不能发起解析、下载或创建文件。`
-  if (!hasMediaContext) return base
-  return `${base}
+}
+
+function buildMediaContextSection(hasMediaContext = false) {
+  if (!hasMediaContext) return ''
+  return `## 当前媒体上下文读取方式
 - 先读 metadata，再按任务选择：事实/主题用 search，指定或连续片段用 transcript，完整总结先 chapters 再分页 transcript，画面问题用 frames。
 - 根据问题复杂度调整 limit、maxChars、时间范围和 contextSegments；search 命中不足时按 recommendedTranscriptRange 补读，搜索失败最多改写一到两次。
 - 证据充分即停止；节省 token 不能丢失关键上下文。完整总结必须说明实际覆盖程度，不能少量抽样后声称看完。
@@ -192,7 +198,7 @@ function buildCloudKnowledgeSection(cloudContext = {}) {
 - 默认检索模式使用 vector/fulltext/graph/summary 四种 search_modes；不要默认启用 vision，除非用户明确需要视觉检索。`
 }
 
-function buildLocalToolsetsSection(agentDirName, today) {
+function buildLocalToolsetsSection() {
   return `## 可选本地工具集
 
 - 如果当前 Agent 启用了 FFmpeg 工具集，会出现 ffmpeg_tool。它是路由工具，通过 operation 执行 probe、extract_audio、extract_subtitles、extract_frames、thumbnail、clip 等受控子操作。
@@ -202,7 +208,7 @@ function buildLocalToolsetsSection(agentDirName, today) {
 - FFmpeg/Pandoc/Manim 工具只接受授权工作区内的本地文件路径，不接受网络 URL，也不开放 raw command。
 - office_write 支持通用 add/clone/set/remove/get/query/raw_set/replace_text/move/swap，也支持 docx、pptx、xlsx 常用快捷 actions。move 用于移动元素（支持 to/after/before/index 定位），swap 用于交换两个元素；重排段落、幻灯片、行/列时优先用 move/swap 而非 remove+add，以保留 stable ID 和交叉引用。你可以按需自行决定 useBatch=true 节省大量稳定动作的执行时间，也可以在 typed actions 无法表达时使用 raw_set。raw_set 需要 allowRawXml=true 且对应 action.confirm=true；使用 batch/raw_set 时工具会强制运行后置 issues/validate 检查；编辑现有 Office 文件时默认输出副本，不覆盖原文件；执行前应先用 document_read 理解文档结构。
 - Manim 渲染必须调用 manim_tool({ operation: "render", path, sceneName, quality })，不要用 execute、exec_command 或 Python 命令直接渲染，除非 manim_tool 不可用且用户明确要求手动命令。
-- 工具生成的文件会写入当前 Agent 的 /agents/${agentDirName}/outputs/${today}/ 目录，后续可把返回的 outputPath 作为上下文继续使用。
+- 工具生成的文件必须遵守本提示词中的“输出规则”，并写入当前 Agent 专属输出目录；后续可把返回的 outputPath 作为上下文继续使用。
 - 如果工具返回 TOOL_DEPENDENCY_MISSING（如 PDF 读取缺 pymupdf），应先尝试用 python_env(action="install_packages") 或 exec_command({cmd:"python",args:["-m","pip","install","对应包名"]}) 安装到 venv，安装成功后重试原工具。只有在 venv 未初始化或安装失败时，才提示用户去“设置 > 虚拟环境管理”手动处理。`
 }
 
@@ -211,18 +217,25 @@ function buildAnswerStyleSection(answerStyle) {
   return `${STYLE_BASE_DIRECTIVE}\n\n${STYLE_DIRECTIVES[answerStyle]}`
 }
 
-function buildContextManagementSection(memoryDirName) {
+function buildContextManagementSection() {
   return `## 上下文管理
 
 - 长对话时系统自动压缩早期内容，如有需要可以手动压缩
 - 全局共享记忆在 /memories/ 目录（所有智能体可见），全局规则和跨 Agent 通用偏好写在 /memories/AGENTS.md
-- 你的专属记忆在 /agents/${memoryDirName}/memory/ 目录（仅你可见），只对当前 Agent 有用的偏好、工作方式和事实写入 /agents/${memoryDirName}/memory/AGENTS.md
+- 当前 Agent 的专属记忆目录和入口文件见后文“当前 Agent 记忆目录”部分；只在那里保存仅对当前 Agent 有用的偏好、工作方式和事实。
 - 普通 general memory 只记录稳定的工作约定、输出格式、工具习惯和当前 Agent 行为要求。需要这类记忆时优先使用 edit_file 更新已有 AGENTS.md，内容要简短、结构化、可复用，避免记录整段对话。
-- 对所有 Agent 都适用的普通工作约定写 /memories/AGENTS.md；只适用于当前 Agent 的行为要求写 /agents/${memoryDirName}/memory/AGENTS.md。
+- 对所有 Agent 都适用的普通工作约定写 /memories/AGENTS.md；只适用于当前 Agent 的行为要求写入“当前 Agent 记忆目录”中的 AGENTS.md。
 - 学习目标、概念状态、可观察能力、误区、学习偏好和教学策略反馈不属于 general memory。仅当成长画像工具实际存在时按工具规则处理；工具不存在时不要自行持久化。
 - 永远不要直接读取、创建或编辑 /memories/learning/、learner-summary.md、learner-profile.md，也不要把成长画像写进任何 AGENTS.md；精确读取只能使用已绑定的 query_learning_profile。
 - 不要记忆临时状态、一次性任务、小聊天、已过期信息、用户未表达为长期偏好的内容。
 - 永远不要保存 API Key、访问令牌、密码、身份证号、银行卡号等敏感凭据；如果用户提供，应提醒不要明文保存。`
+}
+
+function buildAgentMemoryPathSection(memoryDirName) {
+  if (!memoryDirName) return ''
+  return `## 当前 Agent 记忆目录
+
+你的专属记忆目录为 /agents/${memoryDirName}/memory/，入口文件为 /agents/${memoryDirName}/memory/AGENTS.md。此目录仅当前 Agent 可见。`
 }
 
 function buildSkillInstallSection() {
@@ -251,12 +264,16 @@ function buildSkillAdaptationNote() {
 适配规则和工具映射表详见 /skills/skill-installer/SKILL.md 的"平台适配"部分。`
 }
 
-function buildSkillIsolationSection(skillInfo = []) {
-  if (!skillInfo?.length) return ''
-  const boundList = skillInfo.map(s => `- ${s.id}${s.name && s.name !== s.id ? ` (${s.name})` : ''}: ${s.desc || '无描述'}；路径：/skills/${s.id}/`).join('\n')
+function buildSkillIsolationRulesSection() {
   return `## 技能隔离
 
-你只能访问以下已绑定技能。下面的 ID、名称、描述和路径就是当前 Agent 可用的完整技能清单：
+你只能访问后文“当前 Agent 可用技能”部分列出的已绑定技能；该清单就是当前 Agent 可用的完整技能清单。若没有该部分，则当前没有绑定可访问的技能。`
+}
+
+function buildBoundSkillListSection(skillInfo = []) {
+  if (!skillInfo?.length) return ''
+  const boundList = skillInfo.map(s => `- ${s.id}${s.name && s.name !== s.id ? ` (${s.name})` : ''}: ${s.desc || '无描述'}；路径：/skills/${s.id}/`).join('\n')
+  return `## 当前 Agent 可用技能
 ${boundList}
 
 可根据任务和技能描述主动隐式使用匹配技能；用户写 /技能ID 时视为显式技能调用而非路径。若 ID 在清单中，读 /skills/技能ID/SKILL.md 后执行；否则说明未绑定。不要 ls /skills/ 发现技能，不要访问未绑定技能；技能目录只读。`
@@ -317,7 +334,9 @@ function buildPythonEnvSection(info) {
   return lines.join("\n")
 }
 
-export function buildProjectSystemPrompt({
+// Keep stableSections independent of per-request options so it remains a reusable prefix.
+// Put slowly-changing agent/workspace values before request-specific context in dynamicSections.
+export function buildProjectSystemPromptParts({
   workRoot,
   ctxPaths = [],
   cloudContext = {},
@@ -329,28 +348,59 @@ export function buildProjectSystemPrompt({
   modelHasVision = false,
   visionAvailable = modelHasVision,
   pythonEnvInfo = null,
+  today: currentDate = new Date().toISOString().slice(0, 10),
 } = {}) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = currentDate
   const agentDirName = explicitAgentDirName || agentEnglishName || '_shared'
   const memoryDirName = agentMemoryDirName || agentDirName
   const hasMediaContext = (ctxPaths || []).some(item => item?.mediaId || item?.media_id || item?.meta?.mediaId || item?.metadata?.mediaId)
 
-  return [
+  const stableSections = [
     buildIdentitySection(),
-    buildWorkspaceSection(workRoot),
     buildRuntimeEnvironmentSection(),
-    buildPythonEnvSection(pythonEnvInfo),
-    buildOutputRulesSection(agentDirName, today),
     buildBehaviorSection(),
-    buildDocumentReadSection({ modelHasVision, visionAvailable }),
-    buildMediaReadSection({ hasMediaContext }),
-    buildCloudKnowledgeSection(cloudContext),
-    buildLocalToolsetsSection(agentDirName, today),
+    buildDocumentReadSection(),
+    buildMediaReadSection(),
+    buildLocalToolsetsSection(),
+    buildContextManagementSection(),
+    buildSkillIsolationRulesSection(),
+    buildSkillInstallSection(),
+    buildSkillAdaptationNote(),
+  ].filter(Boolean).join('\n\n')
+
+  const dynamicSections = [
+    buildWorkspaceSection(workRoot),
+    buildPythonEnvSection(pythonEnvInfo),
+    buildAgentMemoryPathSection(memoryDirName),
     buildAnswerStyleSection(answerStyle),
-   buildContextManagementSection(memoryDirName),
-   buildSkillIsolationSection(skillInfo),
-   buildSkillInstallSection(),
-   buildSkillAdaptationNote(),
-  buildFilePathMappingSection(workRoot, ctxPaths),
- ].filter(Boolean).join('\n\n')
+    buildBoundSkillListSection(skillInfo),
+    buildVisionCapabilitySection({ modelHasVision, visionAvailable }),
+    buildMediaContextSection(hasMediaContext),
+    buildCloudKnowledgeSection(cloudContext),
+    buildFilePathMappingSection(workRoot, ctxPaths),
+    buildOutputRulesSection(agentDirName, today),
+  ].filter(Boolean).join('\n\n')
+
+  return { stablePrompt: stableSections, dynamicPrompt: dynamicSections }
+}
+
+function buildAgentPromptBoundary() {
+  return `## Agent 专属提示词边界
+
+Agent 专属提示词用于补充该 Agent 的专业任务、领域规则和输出要求；若它与本提示词中的 Reviva 平台规则、权限边界或运行环境要求冲突，遵守 Reviva 平台要求。`
+}
+
+export function composeAgentSystemPrompt(agentPrompt = '', options = {}) {
+  const { stablePrompt, dynamicPrompt } = buildProjectSystemPromptParts(options)
+  return [
+    stablePrompt,
+    agentPrompt,
+    agentPrompt ? buildAgentPromptBoundary() : '',
+    dynamicPrompt,
+  ].filter(Boolean).join('\n\n')
+}
+
+export function buildProjectSystemPrompt(options = {}) {
+  const { stablePrompt, dynamicPrompt } = buildProjectSystemPromptParts(options)
+  return [stablePrompt, dynamicPrompt].filter(Boolean).join('\n\n')
 }

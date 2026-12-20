@@ -1,0 +1,18 @@
+{
+  "greeting": { "late": "Good evening", "morning": "Good morning", "noon": "Hello", "afternoon": "Good afternoon", "evening": "Good evening" },
+  "welcome": { "note": "Your local agent-powered learning workspace.", "communityTitle": "Questions or feedback? Join our community group ({id})", "community": "Join the community group", "github": "Star us on GitHub", "copied": "Link copied. Share it with a friend.", "recommend": "Share with a friend", "support": "Support the author", "shareText": "Reviva — a local AI learning workspace powered by agents: {url}" },
+  "hero": { "title": "Reviva — ", "subtitle": "an AI learning workspace powered by agents.", "description": "Reviva brings your resources, Wiki, agents, skills and creation tools together in one local workspace. More than a chat window, agents can understand your materials, use tools and turn their work into reusable learning resources.", "openWorkchat": "Open Workchat", "import": "Import resources", "tutorial": "Getting started" },
+  "workflowLabel": "Reviva learning workflow",
+  "workflow": [
+    { "label": "Import", "description": "Bring in documents, audio, video and web pages" },
+    { "label": "Chat with an agent", "description": "Choose an agent and context to explore your resources" },
+    { "label": "Create learning resources", "description": "Generate quizzes, flashcards, mind maps, slides and research reports" },
+    { "label": "Save and reuse", "description": "Keep your work in Notes and Wiki for continued learning" }
+  ],
+  "continue": { "title": "Continue learning", "description": "Pick up where you left off with your recent tasks and results." },
+  "tasks": { "caption": "Tasks", "title": "Recent activity", "view": "View tasks", "emptyTitle": "No tasks yet.", "emptyDescription": "Open Workchat, choose a resource and an agent, then start a conversation. New tasks will show up here.", "unknownName": "Untitled task", "upload": "Resource import", "unspecifiedAgent": "No agent selected", "unknownType": "Other", "statusUnknown": "Unknown status", "viewNamed": "View task: {name}" },
+  "outputs": { "caption": "Results", "title": "Recently generated", "view": "View outputs", "emptyTitle": "No learning resources yet.", "emptyDescription": "Quizzes, flashcards, mind maps, knowledge graphs, podcasts and other results will appear here.", "unknownName": "Untitled result", "unknownFormat": "Unspecified format", "agent": "Agent", "workchat": "Workchat", "viewNamed": "View output: {name}" },
+  "types": { "summary": "Summary", "outline": "Outline", "flashcards": "Flashcards", "quiz": "Quiz", "mindmap": "Mind map", "cram_sheet": "Study sheet" },
+  "statuses": { "running": "In progress", "done": "Completed", "failed": "Failed", "pending": "Waiting", "cancelled": "Canceled" },
+  "time": { "unknown": "Time unknown", "justNow": "Just now", "minutes": "{count} min ago", "hours": "{count} hr ago", "days": "{count} days ago" }
+}

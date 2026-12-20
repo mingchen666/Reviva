@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 const props = defineProps({
   isDark: { type: Boolean, default: true },
   compact: { type: Boolean, default: false },
@@ -8,36 +9,36 @@ const props = defineProps({
 
 const emit = defineEmits(['insert', 'undo', 'redo'])
 
-const groups = [
+const groups = computed(() => [
   [
-    { type: 'h1', icon: 'ri-h-1', tip: '标题' },
-    { type: 'h2', icon: 'ri-h-2', tip: '副标题' },
-    { type: 'h3', icon: 'ri-h-3', tip: '三级标题' },
-    { type: 'h4', icon: 'ri-h-4', tip: '四级标题' },
-    { type: 'h5', icon: 'ri-h-5', tip: '五级标题' },
-    { type: 'h6', icon: 'ri-h-6', tip: '六级标题' },
+    { type: 'h1', icon: 'ri-h-1', tip: t('knowledge.notes.sections.markdown-toolbar.heading') },
+    { type: 'h2', icon: 'ri-h-2', tip: t('knowledge.notes.sections.markdown-toolbar.subheading') },
+    { type: 'h3', icon: 'ri-h-3', tip: t('knowledge.notes.sections.markdown-toolbar.heading-3') },
+    { type: 'h4', icon: 'ri-h-4', tip: t('knowledge.notes.sections.markdown-toolbar.heading-4') },
+    { type: 'h5', icon: 'ri-h-5', tip: t('knowledge.notes.sections.markdown-toolbar.heading-5') },
+    { type: 'h6', icon: 'ri-h-6', tip: t('knowledge.notes.sections.markdown-toolbar.heading-6') },
   ],
   [
-    { type: 'bold', icon: 'ri-bold', tip: '粗体' },
-    { type: 'italic', icon: 'ri-italic', tip: '斜体' },
-    { type: 'strike', icon: 'ri-strikethrough', tip: '删除线' },
+    { type: 'bold', icon: 'ri-bold', tip: t('knowledge.notes.sections.markdown-toolbar.bold') },
+    { type: 'italic', icon: 'ri-italic', tip: t('knowledge.notes.sections.markdown-toolbar.italic') },
+    { type: 'strike', icon: 'ri-strikethrough', tip: t('knowledge.notes.sections.markdown-toolbar.strikethrough') },
   ],
   [
-    { type: 'list', icon: 'ri-list-unordered', tip: '无序列表' },
-    { type: 'ordered-list', icon: 'ri-list-ordered', tip: '有序列表' },
-    { type: 'task-list', icon: 'ri-list-check-3', tip: '任务列表' },
-    { type: 'quote', icon: 'ri-double-quotes-l', tip: '引用' },
+    { type: 'list', icon: 'ri-list-unordered', tip: t('knowledge.notes.sections.markdown-toolbar.bulleted-list') },
+    { type: 'ordered-list', icon: 'ri-list-ordered', tip: t('knowledge.notes.sections.markdown-toolbar.numbered-list') },
+    { type: 'task-list', icon: 'ri-list-check-3', tip: t('knowledge.notes.sections.markdown-toolbar.task-list') },
+    { type: 'quote', icon: 'ri-double-quotes-l', tip: t('knowledge.notes.sections.markdown-toolbar.citations') },
   ],
   [
-    { type: 'code', icon: 'ri-code-line', tip: '行内代码' },
-    { type: 'codeblock', icon: 'ri-code-s-slash-line', tip: '代码块' },
-    { type: 'link', icon: 'ri-link', tip: '链接' },
-    { type: 'image', icon: 'ri-image-line', tip: '图片' },
-    { type: 'table', icon: 'ri-table-2', tip: '表格' },
-    { type: 'hr', icon: 'ri-separator', tip: '分割线' },
-    { type: 'formula', icon: 'ri-functions', tip: '公式 $$' },
+    { type: 'code', icon: 'ri-code-line', tip: t('knowledge.notes.sections.markdown-toolbar.inline-code') },
+    { type: 'codeblock', icon: 'ri-code-s-slash-line', tip: t('knowledge.notes.sections.markdown-toolbar.code-block') },
+    { type: 'link', icon: 'ri-link', tip: t('knowledge.notes.sections.markdown-toolbar.link') },
+    { type: 'image', icon: 'ri-image-line', tip: t('knowledge.notes.sections.markdown-toolbar.image') },
+    { type: 'table', icon: 'ri-table-2', tip: t('knowledge.notes.sections.markdown-toolbar.table') },
+    { type: 'hr', icon: 'ri-separator', tip: t('knowledge.notes.sections.markdown-toolbar.horizontal-rule') },
+    { type: 'formula', icon: 'ri-functions', tip: t('knowledge.notes.sections.markdown-toolbar.formula') },
   ],
-]
+])
 </script>
 
 <template>
@@ -48,17 +49,17 @@ const groups = [
 
     <!-- Undo / Redo group -->
     <div class="flex items-center">
-      <button @click="emit('undo')" :disabled="!canUndo" title="撤销"
+      <button @click="emit('undo')" :disabled="!canUndo" :title="$t('knowledge.notes.sections.markdown-toolbar.reset')"
         class="tb-btn group"
         :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/8 disabled:text-wt-dim disabled:hover:bg-transparent' : 'text-lt-sub hover:text-lt-main hover:bg-black/6 disabled:text-lt-aux/40 disabled:hover:bg-transparent'">
         <i class="ri-arrow-go-back-line text-[14px]" />
-        <span class="tb-tip" :class="isDark ? 'bg-d3 text-wt-main' : 'bg-l3 text-lt-main shadow-sm'">撤销 ⌃Z</span>
+        <span class="tb-tip" :class="isDark ? 'bg-d3 text-wt-main' : 'bg-l3 text-lt-main shadow-sm'">{{ $t('knowledge.notes.sections.markdown-toolbar.undo-z') }}</span>
       </button>
-      <button @click="emit('redo')" :disabled="!canRedo" title="重做"
+      <button @click="emit('redo')" :disabled="!canRedo" :title="$t('knowledge.notes.sections.markdown-toolbar.redo')"
         class="tb-btn group"
         :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/8 disabled:text-wt-dim disabled:hover:bg-transparent' : 'text-lt-sub hover:text-lt-main hover:bg-black/6 disabled:text-lt-aux/40 disabled:hover:bg-transparent'">
         <i class="ri-arrow-go-forward-line text-[14px]" />
-        <span class="tb-tip" :class="isDark ? 'bg-d3 text-wt-main' : 'bg-l3 text-lt-main shadow-sm'">重做 ⌃⇧Z</span>
+        <span class="tb-tip" :class="isDark ? 'bg-d3 text-wt-main' : 'bg-l3 text-lt-main shadow-sm'">{{ $t('knowledge.notes.sections.markdown-toolbar.redo-z') }}</span>
       </button>
     </div>
     <div class="tb-sep" :class="isDark ? 'bg-wt-dim' : 'bg-lt-aux'" />

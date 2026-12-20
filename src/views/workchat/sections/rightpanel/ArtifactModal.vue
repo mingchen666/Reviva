@@ -1,4 +1,6 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import md from '@/utils/markdown'
 import { normalizeFilePath, toFileUrl } from '@/utils/fileUrl'
 import { computed, ref, watch } from 'vue'
@@ -21,12 +23,12 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'delete'])
 
-const typeLabels = {
-  summary: '摘要', mindmap: '思维导图', flashcard: '闪卡', studycard: '知识卡片',
-  quiz: '测验', chart: '图表', qa: 'Q&A 问答卡', glossary: '术语表', cheatsheet: '速查表', ppt: 'PPT', presentation: 'PPT', podcast: '播客', graph: '知识图谱', research: '深度研究', custom: '自定义',
-}
+const typeLabels = computed(() => ({
+  summary: t('workchat.artifacts.types.summary'), mindmap: t('workchat.artifacts.types.mindmap'), flashcard: t('workchat.artifacts.types.flashcard'), studycard: t('workchat.artifacts.types.studycard'),
+  quiz: t('workchat.artifacts.types.quiz'), chart: t('workchat.artifacts.types.chart'), qa: t('workchat.artifacts.types.qa'), glossary: t('workchat.artifacts.types.glossary'), cheatsheet: t('workchat.artifacts.types.cheatsheet'), ppt: 'PPT', presentation: 'PPT', podcast: t('workchat.artifacts.types.podcast'), graph: t('workchat.artifacts.types.graph'), research: t('workchat.artifacts.types.research'), custom: t('workchat.agent.custom'),
+}))
 
-const typeLabel = computed(() => typeLabels[props.artifact?.type] || props.artifact?.type || '')
+const typeLabel = computed(() => typeLabels.value[props.artifact?.type] || props.artifact?.type || '')
 
 const referenceItems = computed(() => {
   const params = props.task?.params || {}
@@ -135,9 +137,9 @@ const htmlPreviewContent = computed(() => {
 })
 
 const htmlLoadingText = computed(() => {
-  if (fileLoading.value) return '正在读取 HTML 文件...'
-  if (htmlFrameLoading.value) return '正在渲染 PPT 预览...'
-  return '正在准备 HTML 预览...'
+  if (fileLoading.value) return t('workchat.extras.preview.htmlReading')
+  if (htmlFrameLoading.value) return t('workchat.artifacts.renderPpt')
+  return t('workchat.extras.preview.htmlPreparing')
 })
 
 let loadSeq = 0
@@ -179,11 +181,11 @@ async function loadArtifactFile() {
     } else if (typeof result?.data === 'string') {
       loadedFileContent.value = result.data
     } else if (result?.success === false) {
-      throw new Error(result.error || '文件读取失败')
+      throw new Error(result.error || t('workchat.preview.readFailed'))
     }
   } catch (e) {
     if (seq !== loadSeq) return
-    fileLoadError.value = e?.message || '文件读取失败'
+    fileLoadError.value = e?.message || t('workchat.preview.readFailed')
     console.error('[ArtifactModal] readFile error:', e)
   } finally {
     if (seq === loadSeq) fileLoading.value = false
@@ -259,9 +261,9 @@ const isFullscreenRenderer = computed(() => isMindmap.value || isGraph.value || 
           :class="showReferences
             ? (isDark ? 'bg-brand-400/12 text-brand-300 border-brand-400/30' : 'bg-brand-50 text-brand-600 border-brand-200')
             : (isDark ? 'bg-transparent text-wt-aux border-bdr hover:text-wt-sub hover:bg-white/5' : 'bg-transparent text-lt-aux border-bdrF hover:text-lt-sub hover:bg-l4')"
-          title="查看生成参考">
+          :title="$t('workchat.artifacts.reference')">
           <i class="ri-links-line text-[12px]" />
-          <span>参考</span>
+          <span>{{ $t('workchat.artifacts.referenceShort') }}</span>
           <span class="px-1.5 py-[1px] rounded text-[9px] tabular-nums"
             :class="isDark ? 'bg-d0 text-wt-dim' : 'bg-l4 text-lt-aux'">{{ referenceCountLabel }}</span>
           <i :class="showReferences ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" class="text-[12px]" />
@@ -280,7 +282,7 @@ const isFullscreenRenderer = computed(() => isMindmap.value || isGraph.value || 
         <ReferenceContextList
           :items="referenceItems"
           :is-dark="isDark"
-          title="生成参考"
+          :title="$t('workchat.artifacts.referenceTitle')"
           accent-class="text-brand-400" />
       </div>
 
@@ -330,7 +332,7 @@ const isFullscreenRenderer = computed(() => isMindmap.value || isGraph.value || 
           class="flex flex-col items-center gap-2 py-8"
           :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
           <i class="ri-error-warning-line text-[24px]" />
-          <p class="text-[12px]">数据解析失败，内容不是合法 JSON</p>
+          <p class="text-[12px]">{{ $t('workchat.artifacts.invalidJson') }}</p>
         </div>
 
         <!-- Audio file: inline preview -->
@@ -358,14 +360,13 @@ const isFullscreenRenderer = computed(() => isMindmap.value || isGraph.value || 
             <i class="ri-error-warning-line text-[24px]" />
           </div>
           <div class="text-center max-w-[420px]">
-            <p class="text-[13px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">文件读取失败</p>
+            <p class="text-[13px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.preview.readFailed') }}</p>
             <p class="text-[11px] mt-1 leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ fileLoadError }}</p>
           </div>
           <button @click="openFile"
             class="h-8 px-4 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors"
             :class="isDark ? 'bg-brand-400 text-white hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'">
-            <i class="ri-external-link-line text-[12px]" />用系统应用打开
-          </button>
+            <i class="ri-external-link-line text-[12px]" />{{ $t('workchat.preview.openSystem') }} </button>
         </div>
 
         <!-- Markdown file: render content inline -->
@@ -387,13 +388,13 @@ const isFullscreenRenderer = computed(() => isMindmap.value || isGraph.value || 
               <button @click="openFile"
                 class="h-6 w-6 rounded-md flex items-center justify-center transition-colors"
                 :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-                title="用系统应用打开">
+                :title="$t('workchat.preview.openSystem')">
                 <i class="ri-external-link-line text-[12px]" />
               </button>
               <button @click="showInFolder"
                 class="h-6 w-6 rounded-md flex items-center justify-center transition-colors"
                 :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-                title="所在目录">
+                :title="$t('workchat.artifacts.openFolder')">
                 <i class="ri-folder-open-line text-[12px]" />
               </button>
             </div>
@@ -422,23 +423,19 @@ const isFullscreenRenderer = computed(() => isMindmap.value || isGraph.value || 
             <i class="ri-file-ppt-line text-[28px]" />
           </div>
           <div class="text-center max-w-[420px]">
-            <p class="text-[13px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ artifact?.title || 'PPT 文件' }}</p>
-            <p class="text-[11px] mt-1 leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              PPTX/PPT 文件暂不支持应用内预览，请使用系统应用打开。
-            </p>
+            <p class="text-[13px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ artifact?.title || $t('workchat.artifacts.pptFile') }}</p>
+            <p class="text-[11px] mt-1 leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"> {{ $t('workchat.artifacts.pptUnsupported') }} </p>
             <p class="text-[10px] mt-2 truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ artifact?.file_path }}</p>
           </div>
           <div class="flex items-center gap-2">
             <button @click="openFile"
               class="h-8 px-4 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors"
               :class="isDark ? 'bg-brand-400 text-white hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'">
-              <i class="ri-external-link-line text-[12px]" />用系统应用打开
-            </button>
+              <i class="ri-external-link-line text-[12px]" />{{ $t('workchat.preview.openSystem') }} </button>
             <button @click="showInFolder"
               class="h-8 px-3 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors"
               :class="isDark ? 'bg-d3 text-wt-sub hover:bg-d4' : 'bg-l3 text-lt-sub hover:bg-l4'">
-              <i class="ri-folder-open-line text-[12px]" />所在目录
-            </button>
+              <i class="ri-folder-open-line text-[12px]" />{{ $t('workchat.artifacts.openFolder') }} </button>
           </div>
         </div>
 
@@ -450,19 +447,17 @@ const isFullscreenRenderer = computed(() => isMindmap.value || isGraph.value || 
           </div>
           <div class="text-center">
             <p class="text-[13px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ artifact?.file_path }}</p>
-            <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">文件成果，点击下方按钮打开</p>
+            <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.artifacts.generatedFile') }}</p>
           </div>
           <div class="flex items-center gap-2">
             <button @click="openFile"
               class="h-8 px-4 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors"
               :class="isDark ? 'bg-brand-400 text-white hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'">
-              <i class="ri-external-link-line text-[12px]" />打开文件
-            </button>
+              <i class="ri-external-link-line text-[12px]" />{{ $t('workchat.artifacts.openFile') }} </button>
             <button @click="showInFolder"
               class="h-8 px-3 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors"
               :class="isDark ? 'bg-d3 text-wt-sub hover:bg-d4' : 'bg-l3 text-lt-sub hover:bg-l4'">
-              <i class="ri-folder-open-line text-[12px]" />所在目录
-            </button>
+              <i class="ri-folder-open-line text-[12px]" />{{ $t('workchat.artifacts.openFolder') }} </button>
           </div>
         </div>
 
@@ -476,8 +471,8 @@ const isFullscreenRenderer = computed(() => isMindmap.value || isGraph.value || 
             :class="isDark ? 'bg-emerald-400/8 text-emerald-400' : 'bg-emerald-50 text-emerald-600'">
             <i :class="(artifact?.icon || 'ri-file-3-line') + ' text-[24px]'" />
           </div>
-          <p class="text-[13px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ typeLabel }}渲染器</p>
-          <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">该类型的可视化渲染器将在后续版本中接入</p>
+          <p class="text-[13px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ typeLabel }}{{ $t('workchat.artifacts.renderer') }}</p>
+          <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.artifacts.rendererComingSoon') }}</p>
           <div class="w-full rounded-lg p-3 mt-2" :class="isDark ? 'bg-d3' : 'bg-l3'">
             <pre class="text-[11px] font-mono whitespace-pre-wrap max-h-[200px] overflow-y-auto"
               :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ artifact?.content }}</pre>
@@ -488,7 +483,7 @@ const isFullscreenRenderer = computed(() => isMindmap.value || isGraph.value || 
         <div v-else class="flex flex-col items-center gap-2 py-8"
           :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
           <i class="ri-file-line text-[24px]" />
-          <p class="text-[12px]">暂无内容</p>
+          <p class="text-[12px]">{{ $t('workchat.artifacts.noContent') }}</p>
         </div>
       </div>
 
@@ -498,18 +493,15 @@ const isFullscreenRenderer = computed(() => isMindmap.value || isGraph.value || 
         <div class="flex items-center gap-2">
           <button class="text-[11px] font-medium flex items-center gap-1 transition-colors"
             :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">
-            <i class="ri-share-line text-[11px]" />分享
-          </button>
+            <i class="ri-share-line text-[11px]" />{{ $t('workchat.artifacts.share') }} </button>
           <button class="text-[11px] font-medium flex items-center gap-1 transition-colors"
             :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">
-            <i class="ri-download-line text-[11px]" />下载
-          </button>
+            <i class="ri-download-line text-[11px]" />{{ $t('workchat.artifacts.download') }} </button>
         </div>
         <button @click="handleDelete"
           class="text-[11px] font-medium flex items-center gap-1 transition-colors"
           :class="isDark ? 'text-red-400 hover:text-red-500' : 'text-red-500 hover:text-red-600'">
-          <i class="ri-delete-bin-line text-[11px]" />删除
-        </button>
+          <i class="ri-delete-bin-line text-[11px]" />{{ $t('workchat.common.delete') }} </button>
       </div>
     </div>
   </div>

@@ -1,6 +1,9 @@
 <script setup>
-import { ref, watch, computed, onBeforeUnmount, onMounted } from 'vue'
+import { ref, watch, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import ChatTokenEditor from './chat/ChatTokenEditor.vue'
+import ChatVoiceInput from './chat/ChatVoiceInput.vue'
+import ChatVoiceModelMenu from './chat/ChatVoiceModelMenu.vue'
 import ChatContextPills from './chat/ChatContextPills.vue'
 import ChatPopoverLayer from './chat/ChatPopoverLayer.vue'
 import { useMessage } from '@/components/MsMessage/useMessage'
@@ -12,7 +15,7 @@ import { useMediaStore } from '@/stores/media'
 import { useVoiceInput } from '@/composables/useVoiceInput'
 import { useRouter } from 'vue-router'
 import { displayTextFromDocument, isStructuredInputDocument, normalizeInputDocument, resolvedTextFromDocument } from '@/utils/chatInputDocument'
-import { getAliyunAsrModelTypeLabel } from '@/constants/aliyunAsrModels'
+import { speechInputModeLabel } from '@/utils/speechInputMode'
 import {
   canCreateAttachmentFromFile,
   collectFilesFromDataTransfer,
@@ -21,6 +24,7 @@ import {
 
 const props = defineProps({
   isDark: Boolean,
+  conversationKey: { type: String, default: '' },
   isStreaming: Boolean,
   isCompressing: Boolean,
   hasMessages: Boolean,
@@ -62,6 +66,7 @@ const ctxBtnRef = ref(null)
 const tokenEditorRef = ref(null)
 const textEditMenuRef = ref(null)
 const MAX_INPUT_LENGTH = 2000
+const { t, locale } = useI18n()
 const msg = useMessage()
 const agentsStore = useAgentsStore()
 const settingsStore = useSettingsStore()
@@ -69,39 +74,45 @@ const quickInputsStore = useQuickInputsStore()
 const mediaStore = useMediaStore()
 const router = useRouter()
 const voiceBtnRef = ref(null)
+const voiceModelToggleRef = ref(null)
 const showVoiceModelDropdown = ref(false)
-const voiceModelPos = ref({ left: 0, bottom: 0, arrowLeft: 18 })
-const voiceStreamRef = ref(null)
+const voiceDraftExpanded = ref(false)
+const voiceDraftId = `voice-draft-${Math.random().toString(36).slice(2, 10)}`
+const voiceInsertionContext = ref({ replacedLength: 0, before: '', after: '' })
+let voiceInsertionRange = null
+let voiceActionVersion = 0
 const thinkingBtnRef = ref(null)
 const showThinkingDropdown = ref(false)
 const thinkingDropdownPos = ref({ left: 0, bottom: 0, arrowLeft: 18 })
 const thinkingIntensity = computed(() => settingsStore.chatThinkingIntensity || 'auto')
-const thinkingIntensityOptions = [
-  { key: 'auto', label: '自动', icon: 'ri-magic-line', desc: '跟随默认配置', level: 0, group: 'mode' },
-  { key: 'off', label: '关闭', icon: 'ri-shut-down-line', desc: '不使用思考', level: -1, group: 'mode' },
-  { key: 'low', label: 'Low', icon: 'ri-flashlight-line', desc: '快速推理，适合简单任务', level: 1, group: 'intensity' },
-  { key: 'medium', label: 'Medium', icon: 'ri-brain-line', desc: '平衡速度与深度', level: 2, group: 'intensity' },
-  { key: 'high', label: 'High', icon: 'ri-mind-map', desc: '深入推理，适合复杂任务', level: 3, group: 'intensity' },
-  { key: 'xhigh', label: 'XHigh', icon: 'ri-rocket-2-line', desc: '超深度推理，消耗较多 Token', level: 4, group: 'intensity' },
-  { key: 'max', label: 'Max', icon: 'ri-fire-line', desc: '最大思考预算，最慢但最深', level: 5, group: 'intensity' },
-]
+const thinkingIntensityOptions = computed(() => [
+  { key: 'auto', label: t('workchat.input.thinking.auto'), icon: 'ri-magic-line', desc: t('workchat.input.thinking.followDefault'), level: 0, group: 'mode' },
+  { key: 'off', label: t('workchat.input.thinking.off'), icon: 'ri-shut-down-line', desc: t('workchat.input.thinking.none'), level: -1, group: 'mode' },
+  { key: 'low', label: 'Low', icon: 'ri-flashlight-line', desc: t('workchat.input.thinking.fast'), level: 1, group: 'intensity' },
+  { key: 'medium', label: 'Medium', icon: 'ri-brain-line', desc: t('workchat.input.thinking.balanced'), level: 2, group: 'intensity' },
+  { key: 'high', label: 'High', icon: 'ri-mind-map', desc: t('workchat.input.thinking.deep'), level: 3, group: 'intensity' },
+  { key: 'xhigh', label: 'XHigh', icon: 'ri-rocket-2-line', desc: t('workchat.input.thinking.veryDeep'), level: 4, group: 'intensity' },
+  { key: 'max', label: 'Max', icon: 'ri-fire-line', desc: t('workchat.input.thinking.max'), level: 5, group: 'intensity' },
+])
 const {
   status: voiceStatus,
   errorMsg: voiceErrorMsg,
-  duration: voiceDuration,
+  noticeMsg: voiceNoticeMsg,
   audioLevel: voiceAudioLevel,
   partialText: voicePartialText,
   selectedModelRef: voiceSelectedModelRef,
   availableModels: voiceAvailableModels,
-  hasModels: voiceHasModels,
   selectedModel: voiceSelectedModel,
-  isStreamingModel: voiceIsStreaming,
   isRealtimeModel: voiceIsRealtime,
+  isStreamingModel: voiceIsStreaming,
   start: voiceStart,
   stop: voiceStop,
   cancel: voiceCancel,
   selectModel: voiceSelectModel,
-  resetError: voiceResetError,
+  retry: voiceRetry,
+  takePartial: voiceTakePartial,
+  canRetry: voiceCanRetry,
+  isBusy: voiceBusy,
   formatDuration: voiceFormatDuration,
 } = useVoiceInput()
 
@@ -122,11 +133,11 @@ const wikiButtonLabel = computed(() => {
   return `Wiki ${selectedWikiCount.value}`
 })
 const thinkingLabel = computed(() => {
-  const opt = thinkingIntensityOptions.find(o => o.key === thinkingIntensity.value)
-  return opt ? opt.label : '自动'
+  const opt = thinkingIntensityOptions.value.find(o => o.key === thinkingIntensity.value)
+  return opt ? opt.label : t('workchat.input.thinking.auto')
 })
 
-const canSend = computed(() => inputText.value.trim() && !props.isStreaming && charCount.value <= MAX_INPUT_LENGTH)
+const canSend = computed(() => inputText.value.trim() && !props.isStreaming && !voiceBusy.value && charCount.value <= MAX_INPUT_LENGTH)
 
 // Toolbar visibility from settings (Agent selector and Clear button are always visible)
 const showAttach = computed(() => settingsStore.chatToolbarAttach !== false)
@@ -192,91 +203,97 @@ function skillDescription(skill) {
 
 // ─── Voice input ───
 const voiceTitle = computed(() => {
-  if (voiceStatus.value === 'recording') return '点击停止录音'
-  if (voiceStatus.value === 'transcribing') return '语音识别中…'
-  if (voiceStatus.value === 'error') return voiceErrorMsg.value || '语音输入出错，点击重试'
+  if (voiceStatus.value === 'preparing') return t('workchat.input.voicePreparing')
+  if (voiceStatus.value === 'recording') return t('workchat.input.voiceFinish')
+  if (voiceStatus.value === 'transcribing') return t('workchat.input.voiceRecognizing')
   const model = voiceSelectedModel.value
-  return model ? `语音输入（${model.modelName || model.modelId}）` : '语音输入'
+  return model
+    ? t('workchat.input.voiceTitle', { mode: speechInputModeLabel(model.providerId, model.modelId, model.streaming), model: model.modelName || model.modelId })
+    : t('workchat.input.voiceNeedModel')
+})
+const voiceButtonClass = computed(() => voiceBusy.value || showVoiceModelDropdown.value
+  ? (props.isDark ? 'text-brand-400 bg-brand-400/10' : 'text-brand-500 bg-brand-50')
+  : (props.isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'))
+const voiceProjectedLength = computed(() => {
+  const text = voicePartialText.value || ''
+  const { replacedLength, before, after } = voiceInsertionContext.value
+  const prefix = /[a-z0-9]$/i.test(before) && /^[a-z0-9]/i.test(text) ? 1 : 0
+  const suffix = /[a-z0-9]$/i.test(text) && /^[a-z0-9]/i.test(after) ? 1 : 0
+  return charCount.value - replacedLength + text.length + prefix + suffix
+})
+watch(voiceStatus, (status, previous) => {
+  if (status === 'idle' || previous === 'idle') voiceDraftExpanded.value = false
 })
 
-const voiceButtonClass = computed(() => {
-  if (voiceStatus.value === 'recording') {
-    return props.isDark ? 'voice-mic-active text-rose-400 bg-rose-400/10' : 'voice-mic-active text-rose-500 bg-rose-50'
-  }
-  if (voiceStatus.value === 'transcribing') {
-    return props.isDark ? 'text-amber-400 bg-amber-400/10' : 'text-amber-500 bg-amber-50'
-  }
-  if (showVoiceModelDropdown.value) {
-    return props.isDark ? 'text-brand-400 bg-brand-400/10' : 'text-brand-500 bg-brand-50'
-  }
-  return props.isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'
-})
-
-const voiceShowStreamingText = computed(() =>
-  voicePartialText.value && (
-    voiceStatus.value === 'transcribing' ||
-    (voiceStatus.value === 'recording' && (voiceIsRealtime.value))
-  )
-)
-
-const voiceLevelBars = computed(() => {
-  const level = voiceAudioLevel.value
-  return [
-    Math.max(0.12, level * 0.4),
-    Math.max(0.18, level * 0.65),
-    Math.max(0.22, level * 0.95),
-    Math.max(0.18, level * 0.75),
-    Math.max(0.12, level * 0.5),
-  ]
-})
-
-watch(() => voicePartialText.value, () => {
-  nextTick(() => {
-    const el = voiceStreamRef.value
-    if (el) el.scrollTop = el.scrollHeight
-  })
-})
-
-async function handleVoiceClick() {
-  if (voiceStatus.value === 'idle' || voiceStatus.value === 'error') {
-    voiceResetError()
-    const ok = await voiceStart()
-    if (!ok && voiceErrorMsg.value) {
-      msg.error(voiceErrorMsg.value, { duration: 3500 })
-    }
-  } else if (voiceStatus.value === 'recording') {
-    const text = await voiceStop()
-    if (text) {
-      const el = tokenEditorRef.value?.getElement?.()
-      if (el) {
-        el.focus()
-        const range = document.createRange()
-        range.selectNodeContents(el)
-        range.collapse(false)
-        const sel = window.getSelection()
-        sel.removeAllRanges()
-        sel.addRange(range)
-        const currentText = el.textContent || ''
-        const prefix = currentText && !/\s$/.test(currentText) ? ' ' : ''
-        tokenEditorRef.value?.insertText?.(prefix + text)
-      } else {
-        tokenEditorRef.value?.insertText?.(text)
-      }
-    } else if (voiceErrorMsg.value) {
-      msg.error(voiceErrorMsg.value, { duration: 3500 })
-    }
-  }
+function captureVoiceSelection() {
+  if (voiceBusy.value) return
+  voiceInsertionRange = tokenEditorRef.value?.captureSelection?.() || null
+  const editor = tokenEditorRef.value?.getElement?.()
+  if (!editor) return
+  if (voiceInsertionRange && (!editor.contains(voiceInsertionRange.startContainer) || !editor.contains(voiceInsertionRange.endContainer))) voiceInsertionRange = null
+  const range = voiceInsertionRange?.cloneRange() || document.createRange()
+  if (!voiceInsertionRange) { range.selectNodeContents(editor); range.collapse(false) }
+  const before = document.createRange()
+  before.selectNodeContents(editor)
+  before.setEnd(range.startContainer, range.startOffset)
+  const after = document.createRange()
+  after.selectNodeContents(editor)
+  after.setStart(range.endContainer, range.endOffset)
+  voiceInsertionContext.value = { replacedLength: range.toString().length, before: before.toString().slice(-1), after: after.toString().slice(0, 1) }
 }
 
-function toggleVoiceModelDropdown() {
-  if (showVoiceModelDropdown.value) {
-    showVoiceModelDropdown.value = false
-    return
+async function insertVoiceText(text, version = voiceActionVersion) {
+  if (!text) return
+  await nextTick()
+  if (version !== voiceActionVersion) return
+  tokenEditorRef.value?.insertTextAtSelection?.(text, voiceInsertionRange)
+  voiceInsertionRange = null
+  if (voiceNoticeMsg.value) msg.warning(voiceNoticeMsg.value)
+  if (charCount.value > MAX_INPUT_LENGTH) msg.warning(t('workchat.input.voiceTextLimit'))
+}
+
+async function handleVoiceClick() {
+  if (voiceStatus.value === 'recording') { await finishVoiceInput(); return }
+  if (voiceBusy.value) return
+  ++voiceActionVersion
+  if (!voiceInsertionRange) captureVoiceSelection()
+  showVoiceModelDropdown.value = false
+  activePopover.value = null
+  showThinkingDropdown.value = false
+  tokenEditorRef.value?.closeMenu?.()
+  await voiceStart()
+}
+
+async function finishVoiceInput() { const version = voiceActionVersion; await insertVoiceText(await voiceStop(), version) }
+async function retryVoiceInput() { const version = voiceActionVersion; await insertVoiceText(await voiceRetry(), version) }
+async function keepVoiceText() { await insertVoiceText(voiceTakePartial()) }
+function cancelVoiceInput() {
+  ++voiceActionVersion
+  voiceCancel()
+  voiceInsertionRange = null
+  nextTick(() => tokenEditorRef.value?.focus?.())
+}
+function onVoiceKeydown(event) {
+  if (event.key === 'Escape' && !event.isComposing && voiceStatus.value !== 'idle') {
+    event.preventDefault()
+    cancelVoiceInput()
   }
+}
+document.addEventListener('keydown', onVoiceKeydown)
+onBeforeUnmount(() => document.removeEventListener('keydown', onVoiceKeydown))
+watch([() => props.conversationKey, () => settingsStore.workDirRoot, () => props.selectedAgent?.id], () => {
+  ++voiceActionVersion
+  voiceCancel()
+  voiceInsertionRange = null
+  showVoiceModelDropdown.value = false
+}, { flush: 'sync' })
+
+function toggleVoiceModelDropdown() {
+  if (voiceBusy.value) return
+  if (showVoiceModelDropdown.value) { showVoiceModelDropdown.value = false; return }
   activePopover.value = null
   showThinkingDropdown.value = false
   showVoiceModelDropdown.value = true
-  voiceModelPos.value = calcPopoverPos(voiceBtnRef.value)
 }
 
 function toggleThinkingDropdown() {
@@ -297,7 +314,12 @@ function selectThinkingIntensity(key) {
 
 function selectVoiceModel(ref) {
   voiceSelectModel(ref)
+  closeVoiceModelDropdown()
+}
+
+function closeVoiceModelDropdown() {
   showVoiceModelDropdown.value = false
+  nextTick(() => voiceModelToggleRef.value?.focus())
 }
 
 function goToSpeechSettings() {
@@ -339,6 +361,7 @@ function closePopover() {
 }
 
 function openTextEditMenu(payload) {
+  if (voiceBusy.value) return
   const event = payload?.event || payload
   const element = payload?.element || tokenEditorRef.value?.getElement?.()
   textEditMenuRef.value?.open(event, element)
@@ -352,13 +375,14 @@ function handleAddCtx(item) {
 function handleSend() {
   const content = (inputText.value || '').trim()
   const resolvedContent = (resolvedInputText.value || '').trim()
-  if (!content || props.isStreaming || charCount.value > MAX_INPUT_LENGTH) return
+  if (!content || props.isStreaming || voiceBusy.value || charCount.value > MAX_INPUT_LENGTH) return
   // Require an agent selection before sending — guide the user instead of silently sending without one
   if (!props.selectedAgent) {
-    msg.warning('请先在工具栏选择一个 Agent，再发送消息', { title: '未选择 Agent', duration: 3500 })
+    msg.warning(t('workchat.input.selectAgentFirst'), { title: t('workchat.input.noAgent'), duration: 3500 })
     togglePopover('agent')
     return
   }
+  voiceCancel()
   const documentSnapshot = normalizeInputDocument(inputDocument.value)
   const hasTokens = isStructuredInputDocument(documentSnapshot)
  inputDocument.value = []
@@ -370,6 +394,7 @@ watch(() => props.selectedAgent?.id, () => tokenEditorRef.value?.closeMenu?.())
 watch(() => props.commandInsertRequest?.id, () => {
   const request = props.commandInsertRequest
   if (!request?.text) return
+  voiceCancel()
   if (request.type === 'skill') tokenEditorRef.value?.insertSkill?.({ id: request.skillId, label: request.text, insertText: request.text })
   else tokenEditorRef.value?.insertText?.(request.text)
 })
@@ -377,7 +402,7 @@ watch(() => props.commandInsertRequest?.id, () => {
 watch(() => settingsStore.workDirRoot, () => quickInputsStore.load().catch(() => {}))
 
 onMounted(() => {
-  quickInputsStore.load().catch(() => {})
+  quickInputsStore.ensureLoaded().catch(() => {})
   mediaStore.loadSpeechSettings().catch(() => {})
 })
 
@@ -431,119 +456,73 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
     <!-- ═══ Input box ═══ -->
     <div
       class="chat-input-box relative rounded-xl transition-all"
-      :class="
+      :class="[
+        { 'chat-input-box--en': locale === 'en' },
+        { 'chat-input-box-voice': voiceStatus !== 'idle' },
         isDark
           ? 'bg-d1 border border-d4 focus-within:border-brand-400/30 focus-within:shadow-lg focus-within:shadow-brand-400/8'
           : 'bg-l1 border border-bdrF focus-within:border-brand-400/40 focus-within:shadow-lg focus-within:shadow-brand-400/12'
-      ">
+      ]">
       <!-- Token editor keeps the visible @/ labels separate from resolved message text. -->
-      <div class="relative px-3 sm:px-4 pt-2 pb-1" @contextmenu.prevent.stop="openTextEditMenu">
+      <div v-show="voiceStatus === 'idle' || !!inputText" class="chat-input-draft relative px-3 sm:px-4 pt-2 pb-1" @contextmenu.prevent.stop="openTextEditMenu">
+        <button v-if="voiceStatus !== 'idle'" type="button" class="voice-draft-toggle" :aria-expanded="voiceDraftExpanded" :aria-controls="voiceDraftId" @click="voiceDraftExpanded = !voiceDraftExpanded">
+          <span>{{ $t('workchat.input.draftKept') }}<span class="voice-draft-count">{{ charCount }} {{ $t('workchat.input.characters') }}</span></span>
+          <span>{{ $t(voiceDraftExpanded ? 'workchat.input.collapseDraft' : 'workchat.input.viewDraft') }}<i :class="voiceDraftExpanded ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" aria-hidden="true" /></span>
+        </button>
         <ChatTokenEditor
           ref="tokenEditorRef"
+          :id="voiceDraftId"
+          v-show="voiceStatus === 'idle' || voiceDraftExpanded"
           v-model="inputDocument"
           class="chat-input-token-editor"
           :is-dark="isDark"
+          :read-only="voiceStatus !== 'idle'"
           :slash-items="slashCommandItems"
           :quick-items="quickInputsStore.enabledItems"
           :quick-enabled="settingsStore.quickInputEnabled"
-          :placeholder="selectedAgent ? `向 ${selectedAgent.name} 提问，输入 @ 使用快捷输入；输入 / 引用技能...` : '输入问题，选择 Agent 后再发送，输入 @ 使用快捷输入；输入 / 引用技能...'"
+          :placeholder="selectedAgent ? $t('workchat.input.askSelectedAgent', { name: selectedAgent.name }) : $t('workchat.input.placeholder')"
           :menu-direction="'up'"
           @submit="handleSend"
           @paste="handlePaste"
           @contextmenu="openTextEditMenu" />
 
-        <!-- 右下角字数统计 -->
-        <div
-          v-show="voiceStatus === 'idle'"
-          class="absolute right-4 bottom-2.5 text-[12px] tabular-nums select-none pointer-events-none transition-colors"
-          :class="
-            charCount > MAX_INPUT_LENGTH ? 'text-red-500 font-600' : isDark ? 'text-wt-dim/120' : 'text-lt-aux/60'
-          ">
-          {{ charCount }} / {{ MAX_INPUT_LENGTH }}
+        <div v-if="voiceStatus === 'idle'" class="chat-input-count" :class="{ 'chat-input-count-over': charCount > MAX_INPUT_LENGTH }">
+          <span v-if="charCount > MAX_INPUT_LENGTH">{{ $t('workchat.input.overLimit', { count: charCount - MAX_INPUT_LENGTH }) }}</span>
+          <span class="chat-input-count-value">{{ charCount }} / {{ MAX_INPUT_LENGTH }} {{ $t('workchat.input.characters') }}</span>
         </div>
 
-        <!-- Voice status overlay (absolute, no height impact) -->
-        <div
-          v-if="voiceStatus !== 'idle'"
-          class="voice-status-overlay absolute inset-x-1 sm:inset-x-4 bottom-1 z-20 rounded-lg pointer-events-auto"
-          :class="[
-            voiceStatus === 'recording' ? (isDark ? 'voice-bg-rec-dark' : 'voice-bg-rec-light') : '',
-            voiceStatus === 'transcribing' ? (isDark ? 'voice-bg-load-dark' : 'voice-bg-load-light') : '',
-            voiceStatus === 'error' ? (isDark ? 'voice-bg-err-dark' : 'voice-bg-err-light') : ''
-          ]">
-          <!-- Recording with waveform -->
-          <div v-if="voiceStatus === 'recording' && !voiceShowStreamingText"
-               class="voice-rec-row flex items-center justify-center gap-2.5 py-0.5">
-            <span class="voice-rec-dot shrink-0" style="width:6px;height:6px" />
-            <span class="text-[12px] font-medium" :class="isDark ? 'text-red-400' : 'text-red-500'">录音中</span>
-            <div class="voice-waveform flex items-center gap-[2px] h-[20px]">
-              <span v-for="(bar, i) in voiceLevelBars" :key="i"
-                    class="voice-wave-bar rounded-full"
-                    :class="isDark ? 'bg-red-400' : 'bg-red-500'"
-                    :style="{ height: Math.round(bar * 18 + 2) + 'px', opacity: 0.35 + bar * 0.65 }" />
-            </div>
-            <span class="text-[12px] tabular-nums" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ voiceFormatDuration() }}</span>
-            <button @click.stop="voiceCancel"
-                    class="voice-cancel-btn text-[11px] px-1.5 py-0.5 rounded-md transition-colors"
-                    :class="isDark ? 'text-wt-dim hover:text-red-400 hover:bg-red-400/10' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'">
-              取消
-            </button>
-          </div>
-          <!-- Streaming text card -->
-          <div
-            v-else-if="voiceShowStreamingText"
-            ref="voiceStreamRef"
-            class="voice-stream-card max-h-[120px] overflow-y-auto py-2 px-1"
-            :class="voiceIsRealtime ? (isDark ? 'voice-card-realtime-dark' : 'voice-card-realtime-light') : (isDark ? 'voice-card-dark' : 'voice-card-light')">
-            <div v-if="voiceStatus === 'recording'" class="flex items-center gap-1 mb-1.5">
-              <span class="voice-rec-dot shrink-0" style="width:6px;height:6px" />
-              <span class="text-[11px] font-medium" :class="isDark ? 'text-amber-400' : 'text-amber-600'">实时识别</span>
-              <div class="voice-waveform voice-waveform-sm flex items-center gap-[1.5px] h-[12px]">
-                <span v-for="(bar, i) in voiceLevelBars" :key="i"
-                      class="voice-wave-bar rounded-full"
-                      :class="isDark ? 'bg-amber-400' : 'bg-amber-500'"
-                      :style="{ height: Math.round(bar * 10 + 2) + 'px', opacity: 0.35 + bar * 0.65 }" />
-              </div>
-              <span class="text-[11px] tabular-nums" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ voiceFormatDuration() }}</span>
-            </div>
-            <p class="text-[14px] leading-relaxed m-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-              {{ voicePartialText }}<span class="voice-cursor" :class="isDark ? 'bg-brand-400' : 'bg-brand-500'" />
-            </p>
-          </div>
-          <!-- Loading -->
-          <div v-else-if="voiceStatus === 'transcribing'" class="flex items-center justify-center gap-2 py-0.5">
-            <i class="ri-loader-4-line text-[14px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" style="animation: spin 1s linear infinite" />
-            <span class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">语音识别中</span>
-            <span class="voice-dots" />
-          </div>
-          <!-- Error -->
-          <div v-else-if="voiceStatus === 'error'" class="flex items-center justify-center gap-2 py-0.5">
-            <i class="ri-error-warning-line text-[14px]" :class="isDark ? 'text-red-400' : 'text-red-500'" />
-            <span class="text-[12px] flex-1 min-w-0 truncate" :class="isDark ? 'text-red-400' : 'text-red-500'">{{ voiceErrorMsg }}</span>
-            <button @click.stop="voiceResetError"
-                    class="voice-retry-btn text-[11px] px-1.5 py-0.5 rounded-md transition-colors shrink-0"
-                    :class="isDark ? 'text-wt-dim hover:text-red-400 hover:bg-red-400/10' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'">
-              重试
-            </button>
-            <button @click.stop="voiceResetError"
-                    class="shrink-0 text-[16px] px-1 leading-none opacity-50 hover:opacity-100 transition-opacity"
-                    :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'"
-                    title="关闭">
-              <i class="ri-close-line" />
-            </button>
-          </div>
-        </div>
       </div>
 
+      <ChatVoiceInput
+        v-if="voiceStatus !== 'idle'"
+        :status="voiceStatus"
+        :error="voiceErrorMsg"
+        :text="voicePartialText"
+        :duration="voiceFormatDuration()"
+        :level="voiceAudioLevel"
+        :realtime="voiceIsRealtime"
+        :streaming="voiceIsStreaming"
+        :model-name="voiceSelectedModel?.modelName || voiceSelectedModel?.modelId"
+        :can-retry="voiceCanRetry"
+        :can-record="!!voiceSelectedModel"
+        :projected-length="voiceProjectedLength"
+        :max-length="MAX_INPUT_LENGTH"
+        @cancel="cancelVoiceInput"
+        @finish="finishVoiceInput"
+        @retry="retryVoiceInput"
+        @restart="handleVoiceClick"
+        @keep="keepVoiceText"
+        @settings="goToSpeechSettings" />
+
       <!-- Toolbar 工具按钮栏-->
-      <div class="chat-toolbar flex items-center gap-1 sm:gap-1 px-2 sm:px-3 pb-2 min-w-0">
-        <div class="chat-toolbar-left flex items-center gap-1 sm:gap-1 min-w-0 flex-1 overflow-hidden">
+      <div v-show="voiceStatus === 'idle'" class="chat-toolbar flex items-center gap-1 sm:gap-1 px-2 sm:px-3 pb-2 min-w-0">
+        <div :inert="voiceBusy" class="chat-toolbar-left flex items-center gap-1 sm:gap-1 min-w-0 flex-1 overflow-hidden">
           <!-- Attach button -->
           <button
             ref="attachBtnRef"
             v-if="showAttach"
             @click="togglePopover('attach')"
-            title="附件"
+            :title="$t('workchat.input.attachment')"
             class="toolbar-btn toolbar-btn-secondary h-8 px-2 sm:px-2.5 rounded-lg flex items-center gap-1 text-[0.8125rem] transition-colors shrink-0"
             :class="
               activePopover === 'attach'
@@ -555,7 +534,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
                   : 'text-lt-sub hover:text-lt-main hover:bg-l4'
             ">
             <i class="ri-attachment-line text-[12px]" />
-            <span class="toolbar-label toolbar-label-optional">附件</span>
+            <span class="toolbar-label toolbar-label-optional">{{ $t('workchat.input.attachment') }}</span>
           </button>
 
           <!-- Agent button -->
@@ -580,7 +559,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
           <div ref="thinkingBtnRef" class="flex items-center gap-0.5 shrink-0">
             <button
               @click="toggleThinkingDropdown"
-              :title="'思考强度：' + thinkingLabel"
+              :title="$t('workchat.input.thinking.tooltip', { level: thinkingLabel })"
               class="toolbar-btn toolbar-btn-secondary h-8 px-2 sm:px-2.5 rounded-lg flex items-center gap-1 text-[0.8125rem] transition-colors"
               :class="
                 showThinkingDropdown || thinkingIntensity !== 'auto'
@@ -600,7 +579,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
             ref="wikiBtnRef"
             v-if="showWiki"
             @click="togglePopover('wiki')"
-            :title="selectedWikiNames.length ? selectedWikiNames.join('、') : 'Wiki知识库'"
+            :title="selectedWikiNames.length ? selectedWikiNames.join('、') : $t('workchat.input.wiki')"
             class="toolbar-btn toolbar-btn-wiki h-8 px-2 sm:px-2.5 rounded-lg flex items-center gap-1 text-[0.8125rem] transition-colors min-w-0"
             :class="
               selectedWikiCount || activePopover === 'wiki'
@@ -620,7 +599,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
             ref="ctxBtnRef"
             v-if="showContext"
             @click="togglePopover('ctx')"
-            :title="isCompressing ? '压缩中' : '上下文'"
+            :title="$t(isCompressing ? 'workchat.input.compressing' : 'workchat.input.context')"
             class="toolbar-btn toolbar-btn-secondary h-8 px-2 sm:px-2.5 rounded-lg flex items-center gap-1 text-[0.8125rem] transition-colors shrink-0"
             :class="
               activePopover === 'ctx' || isCompressing
@@ -633,58 +612,46 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
             ">
             <i v-if="isCompressing" class="ri-loader-4-line text-[12px]" style="animation: spin 1s linear infinite" />
             <i v-else class="ri-text-wrap text-[12px]" />
-           <span class="toolbar-label toolbar-label-optional">{{ isCompressing ? '压缩中' : '上下文' }}</span>
+           <span class="toolbar-label toolbar-label-optional">{{ $t(isCompressing ? 'workchat.input.compressing' : 'workchat.input.context') }}</span>
          </button>
 
 
 
-         <!-- Voice input -->
-          <div v-if="showVoice" ref="voiceBtnRef" class="flex items-center gap-0.5 shrink-0">
+          <!-- Voice input -->
+          <div v-if="showVoice && voiceStatus === 'idle'" ref="voiceBtnRef" class="flex items-center gap-0.5 shrink-0">
             <button
+              type="button"
+              @pointerdown.prevent="captureVoiceSelection"
               @click="handleVoiceClick"
               :title="voiceTitle"
-              :disabled="voiceStatus === 'transcribing'"
-              class="voice-mic-btn toolbar-btn toolbar-btn-secondary h-8 px-2 sm:px-2.5 rounded-lg flex items-center gap-1 text-[0.8125rem] transition-colors duration-200"
+              :aria-label="voiceTitle"
+              :aria-pressed="voiceStatus === 'recording'"
+              :disabled="voiceStatus === 'preparing' || voiceStatus === 'transcribing'"
+              class="voice-mic-btn toolbar-btn toolbar-btn-secondary h-8 px-2 sm:px-2.5 rounded-lg flex items-center gap-1 text-[0.8125rem] transition-colors"
               :class="voiceButtonClass">
-              <i
-                :class="voiceStatus === 'recording' ? 'ri-mic-fill' : voiceStatus === 'transcribing' ? 'ri-loader-4-line' : 'ri-mic-line'"
-                class="text-[12px]"
-                :style="voiceStatus === 'recording' ? 'animation: voicePulse 1.2s ease-in-out infinite' : voiceStatus === 'transcribing' ? 'animation: spin 1s linear infinite' : ''" />
-              <span class="toolbar-label toolbar-label-optional">
-                {{ voiceStatus === 'recording' ? voiceFormatDuration() : voiceStatus === 'transcribing' ? '识别中' : '语音' }}
-              </span>
-              <span
-                v-if="voiceIsStreaming && voiceStatus === 'idle'"
-                class="text-[9px] px-1 py-0.5 rounded font-medium leading-none self-center"
-                :class="isDark ? 'bg-emerald-400/10 text-emerald-400' : 'bg-emerald-50 text-emerald-600'">
-                流式
-              </span>
-              <span
-                v-if="voiceIsRealtime && voiceStatus === 'idle'"
-                class="text-[9px] px-1 py-0.5 rounded font-medium leading-none self-center"
-                :class="isDark ? 'bg-amber-400/10 text-amber-400' : 'bg-amber-50 text-amber-600'">
-                实时
-              </span>
+              <i :class="voiceStatus === 'recording' ? 'ri-stop-circle-line' : 'ri-mic-line'" class="text-[12px]" aria-hidden="true" />
+              <span class="toolbar-label toolbar-label-optional">{{ voiceStatus === 'recording' ? $t('workchat.extras.input.voiceFinish') : $t('workchat.input.voice') }}</span>
             </button>
             <button
-              v-if="voiceStatus === 'idle'"
+              v-if="!voiceBusy"
+              ref="voiceModelToggleRef"
+              type="button"
               @click.stop="toggleVoiceModelDropdown"
-              :title="'选择语音模型'"
+              :aria-label="$t('workchat.input.voiceModel')"
+              aria-haspopup="listbox"
+              :aria-expanded="showVoiceModelDropdown"
+              aria-controls="voice-model-dropdown"
               class="h-8 w-5 rounded-lg flex items-center justify-center transition-colors"
-              :class="
-                showVoiceModelDropdown
-                  ? isDark ? 'text-brand-400 bg-brand-400/10' : 'text-brand-500 bg-brand-50'
-                  : isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'
-             ">
+              :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">
               <i :class="showVoiceModelDropdown ? 'ri-arrow-down-s-line' : 'ri-arrow-up-s-line'" class="text-[12px]" />
             </button>
           </div>
 
           <!-- Clear messages button -->
           <button
-            v-if="hasMessages && !isStreaming"
+            v-if="hasMessages && !isStreaming && !voiceBusy"
             @click="emit('clear-messages')"
-            title="清空聊天记录"
+            :title="$t('workchat.input.clearHistory')"
             class="toolbar-btn toolbar-btn-secondary text-red h-8 px-2 sm:px-2.5 rounded-lg flex items-center gap-1 text-[0.8125rem] transition-colors shrink-0"
             :class="
               isDark
@@ -692,7 +659,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
                 : 'text-lt-aux hover:text-red-500 hover:bg-red-50'
             ">
             <i class="ri-delete-bin-7-line text-[12px]" />
-            <span class="toolbar-label toolbar-label-optional">清空</span>
+            <span class="toolbar-label toolbar-label-optional">{{ $t('workchat.input.clear') }}</span>
           </button>
 
           <!-- Token counter -->
@@ -723,15 +690,16 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
           class="chat-send-btn h-8 px-3.5 rounded-md flex items-center gap-1 text-sm font-medium transition-colors shrink-0"
           :class="stopButtonClass">
           <i class="ri-stop-circle-line text-[14px]" />
-          <span class="send-label">停止</span>
+          <span class="send-label">{{ $t('workchat.input.stop') }}</span>
         </button>
         <button
           v-else
           @click="handleSend"
+          :disabled="!canSend"
           class="chat-send-btn h-8 px-3.5 rounded-md flex items-center gap-1 text-sm font-500 transition-colors shrink-0"
           :class="sendButtonClass">
           <i class="ri-send-plane-line text-[14px]" />
-          <span class="send-label">发送</span>
+          <span class="send-label">{{ $t('workchat.input.send') }}</span>
         </button>
       </div>
     </div>
@@ -759,77 +727,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
     @update-context-length="emit('update-context-length', $event)"
     @compress-context="emit('compress-context')" />
   <!-- Voice model dropdown -->
-  <Teleport to="body">
-    <div
-      v-if="showVoiceModelDropdown"
-      id="voice-model-dropdown"
-      class="fixed z-[9999] rounded-xl shadow-2xl"
-      :class="isDark ? 'shadow-black/50' : 'shadow-black/20'"
-      :style="{ left: voiceModelPos.left + 'px', bottom: voiceModelPos.bottom + 'px', width: '260px' }">
-      <span
-        class="pointer-events-none absolute -bottom-[5px] h-2.5 w-2.5 rotate-45"
-        :class="isDark ? 'bg-d2 border-r border-b border-d4' : 'bg-l2 border-r border-b border-bdrF'"
-        :style="{ left: voiceModelPos.arrowLeft + 'px' }" />
-      <div
-        class="rounded-lg overflow-hidden"
-        :class="isDark ? 'bg-d2 border border-d4' : 'bg-l2 border border-bdrF'">
-        <div
-          class="px-3 py-2.5 flex items-center justify-between"
-          :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
-          <div class="flex items-center gap-1">
-            <i class="ri-mic-line text-[14px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-            <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">语音模型</span>
-          </div>
-          <button
-            @click="showVoiceModelDropdown = false"
-            class="h-5 w-5 rounded flex items-center justify-center transition-colors"
-            :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">
-            <i class="ri-close-line text-[16px]" />
-          </button>
-        </div>
-        <div class="p-2 max-h-[240px] overflow-y-auto">
-          <button
-            v-for="model in voiceAvailableModels"
-            :key="model.ref"
-            @click="selectVoiceModel(model.ref)"
-            class="voice-model-card w-full px-2.5 py-2 rounded-lg flex items-center gap-2 transition-all text-left relative"
-            :class="
-              model.ref === voiceSelectedModelRef
-                ? isDark ? 'bg-brand-400/10 text-brand-400 voice-card-active-dark' : 'bg-brand-50 text-brand-500 voice-card-active-light'
-                : isDark ? 'text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:bg-l4'
-            ">
-            <i
-              :class="model.ref === voiceSelectedModelRef ? 'ri-check-line' : 'ri-mic-line'"
-              class="text-[12px] shrink-0" />
-            <div class="flex-1 min-w-0">
-              <div class="text-[12px] font-medium truncate">{{ model.modelName || model.modelId }}</div>
-              <div class="text-[10px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                {{ model.providerName }}
-                <span v-if="model.streaming" class="ml-1 px-1 rounded text-[9px]" :class="isDark ? 'bg-emerald-400/10 text-emerald-400' : 'bg-emerald-50 text-emerald-500'">流式</span>
-                <span v-if="model.providerId === 'aliyun_bailian_asr' && getAliyunAsrModelTypeLabel(model.modelId)" class="ml-1 px-1 rounded text-[9px] font-medium" :class="isDark ? 'bg-cyan-400/10 text-cyan-400' : 'bg-cyan-50 text-cyan-600'" :title="`${getAliyunAsrModelTypeLabel(model.modelId)}调用`">{{ getAliyunAsrModelTypeLabel(model.modelId) }}</span>
-                <span v-if="model.realtime" class="ml-1 px-1 rounded text-[9px]" :class="isDark ? 'bg-amber-400/10 text-amber-400' : 'bg-amber-50 text-amber-600'">实时</span>
-              </div>
-            </div>
-          </button>
-          <div v-if="!voiceAvailableModels.length" class="py-4 text-center">
-            <i class="ri-mic-off-line text-[20px] block mb-1.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-            <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">未配置可用模型</p>
-          </div>
-        </div>
-        <div
-          class="p-2"
-          :class="isDark ? 'border-t border-d4' : 'border-t border-bdrL'">
-          <button
-            @click="goToSpeechSettings"
-            class="w-full h-7 rounded-lg flex items-center justify-center gap-1 text-[11px] font-medium transition-colors"
-            :class="isDark ? 'text-brand-400 hover:bg-brand-400/10' : 'text-brand-500 hover:bg-brand-50'">
-            <i class="ri-settings-3-line text-[12px]" />
-            语音模型设置
-          </button>
-        </div>
-      </div>
-   </div>
- </Teleport>
+  <ChatVoiceModelMenu v-if="showVoiceModelDropdown && !voiceBusy" :anchor="voiceBtnRef" :models="voiceAvailableModels" :selected-ref="voiceSelectedModelRef" @select="selectVoiceModel" @close="closeVoiceModelDropdown" @dismiss="showVoiceModelDropdown = false" @settings="goToSpeechSettings" />
   <!-- Thinking intensity dropdown -->
   <Teleport to="body">
     <div
@@ -850,7 +748,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
           :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
           <div class="flex items-center gap-1">
             <i class="ri-brain-line text-[14px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-            <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">思考强度</span>
+            <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('workchat.input.thinking.title') }}</span>
           </div>
           <button
             @click="showThinkingDropdown = false"
@@ -894,12 +792,27 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
 .chat-input-box {
   container-type: inline-size;
 }
+.chat-input-box-voice { display: flex; flex-direction: column; max-height: calc(100dvh - 100px); z-index: 40; background: var(--ui-bg-2); border-color: var(--ui-border-panel); }
+.chat-input-box-voice:focus-within { border-color: var(--ui-border-panel); box-shadow: var(--ui-shadow-panel); }
+.chat-input-box-voice .chat-input-draft { display: flex; flex-direction: column; flex: 0 2 auto; min-height: 40px; margin: 0 16px; padding: 0; overflow: hidden; border-bottom: 1px solid var(--ui-border-card); }
+.voice-draft-toggle { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 12px; width: 100%; min-height: 40px; padding: 8px 0; background: transparent; color: var(--ui-text-sub); font: inherit; font-size: 12px; text-align: left; }
+.voice-draft-toggle > span { display: inline-flex; align-items: center; gap: 8px; }
+.voice-draft-toggle > span:first-child { min-width: 0; flex-wrap: wrap; gap: 0 8px; }
+.voice-draft-toggle > span:last-child { flex: none; color: var(--ui-accent-text); }
+.voice-draft-count { font-variant-numeric: tabular-nums; }
+.voice-draft-toggle:focus-visible { outline: 2px solid var(--ui-focus-ring); outline-offset: -2px; }
+.chat-input-box-voice .chat-input-token-editor { display: flex; flex-direction: column; min-height: 0; }
+.chat-input-box-voice .chat-input-token-editor :deep(.chat-token-editor-surface) { min-height: 0; max-height: min(96px, 16dvh); padding-bottom: 8px; color: var(--ui-text-sub); font-size: 12px; line-height: 1.7; }
+.chat-input-count { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; min-height: 24px; padding-top: 4px; color: var(--ui-text-sub); font-size: 12px; line-height: 1.6; }
+.chat-input-count-value { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chat-input-count-over { color: var(--ui-text-main); font-weight: 500; }
 
 .chat-input-token-editor :deep(.chat-token-editor-surface) {
   min-height: 64px;
-  max-height: 200px;
+  max-height: min(200px, 32dvh);
   overflow-y: auto;
-  padding-bottom: 28px;
+  padding-bottom: 0;
+  overscroll-behavior: contain;
 }
 
 .chat-toolbar-left {
@@ -929,6 +842,10 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
   min-width: 0;
   white-space: nowrap;
 }
+
+.chat-input-box--en .toolbar-btn-agent,
+.chat-input-box--en .toolbar-btn-wiki { min-width: 0; }
+.chat-input-box--en .toolbar-label-optional { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 
 .toolbar-label-primary {
   display: inline-block;
@@ -1145,127 +1062,6 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
   }
 }
 
-/* === Voice status overlay === */
-.voice-status-overlay {
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  max-height: 120px;
-  overflow-y: auto;
-}
-
-.voice-status-overlay.voice-bg-rec-dark {
-  background: linear-gradient(to bottom, rgba(239, 68, 68, 0.08), rgba(239, 68, 68, 0.03));
-}
-.voice-status-overlay.voice-bg-rec-light {
-  background: linear-gradient(to bottom, rgba(239, 68, 68, 0.06), rgba(239, 68, 68, 0.02));
-}
-.voice-status-overlay.voice-bg-load-dark {
-  background: linear-gradient(to bottom, rgba(99, 102, 241, 0.08), rgba(99, 102, 241, 0.03));
-}
-.voice-status-overlay.voice-bg-load-light {
-  background: linear-gradient(to bottom, rgba(99, 102, 241, 0.06), rgba(99, 102, 241, 0.02));
-}
-.voice-status-overlay.voice-bg-err-dark {
-  background: linear-gradient(to bottom, rgba(239, 68, 68, 0.08), rgba(239, 68, 68, 0.03));
-}
-.voice-status-overlay.voice-bg-err-light {
-  background: linear-gradient(to bottom, rgba(239, 68, 68, 0.06), rgba(239, 68, 68, 0.02));
-}
-
-.voice-rec-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ef4444;
-  animation: voiceRecPulse 1.2s ease-in-out infinite;
-}
-
-@keyframes voiceRecPulse {
-  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-  50% { transform: scale(0.85); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
-  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-}
-
-@keyframes voicePulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.5; transform: scale(0.85); }
-}
-
-/* === Voice waveform === */
-.voice-waveform { overflow: hidden; }
-.voice-wave-bar {
-  width: 2.5px;
-  min-height: 2px;
-  border-radius: 9999px;
-  transition: height 80ms ease-out, opacity 80ms ease-out;
-}
-.voice-waveform-sm .voice-wave-bar { width: 2px; }
-
-/* === Mic button === */
-.voice-mic-btn {
-  min-height: 2rem;
-  max-height: 2rem;
-  transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
-}
-.voice-mic-active { animation: voiceMicGlow 1.8s ease-in-out infinite; }
-@keyframes voiceMicGlow {
-  0%, 100% { opacity: 0.82; }
-  50% { opacity: 1; }
-}
-
-/* === Animated dots === */
-.voice-dots::after { content: ''; animation: voiceDots 1.5s steps(1) infinite; }
-@keyframes voiceDots {
-  0% { content: ''; }
-  25% { content: '.'; }
-  50% { content: '..'; }
-  75% { content: '...'; }
-  100% { content: ''; }
-}
-
-/* === Cancel / Retry === */
-.voice-cancel-btn, .voice-retry-btn { border: 1px solid transparent; line-height: 1.4; }
-.voice-cancel-btn:hover, .voice-retry-btn:hover { border-color: currentColor; }
-
-/* === Model card === */
-.voice-model-card { overflow: hidden; }
-.voice-card-active-dark::before, .voice-card-active-light::before {
-  content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
-  width: 2.5px; height: 60%; border-radius: 0 2px 2px 0;
-}
-.voice-card-active-dark::before { background: rgba(129, 140, 248, 0.6); }
-.voice-card-active-light::before { background: rgba(99, 102, 241, 0.7); }
-
-/* === Streaming card === */
-.voice-stream-card {
-  border-radius: 10px; padding-left: 12px !important; padding-right: 12px !important;
-  border-left: 2px solid transparent;
-}
-.voice-card-dark {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.07), rgba(99, 102, 241, 0.01));
-  border-left-color: rgba(129, 140, 248, 0.3);
-}
-.voice-card-light {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.05), rgba(99, 102, 241, 0.01));
-  border-left-color: rgba(99, 102, 241, 0.25);
-}
-.voice-card-realtime-dark {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.06), rgba(245, 158, 11, 0.01));
-  border-left-color: rgba(251, 191, 36, 0.3);
-}
-.voice-card-realtime-light {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.05), rgba(245, 158, 11, 0.01));
-  border-left-color: rgba(245, 158, 11, 0.25);
-}
-
-.voice-cursor {
-  display: inline-block; width: 2px; height: 1em; margin-left: 1px;
-  vertical-align: text-bottom; border-radius: 1px;
-  animation: voiceCursorBlink 0.8s step-end infinite;
-}
-@keyframes voiceCursorBlink {
-  0%, 50% { opacity: 1; }
-  51%, 100% { opacity: 0; }
-}
-
+.voice-mic-btn:disabled { cursor: wait; opacity: 0.65; }
+.voice-mic-btn:focus-visible, button[aria-controls="voice-model-dropdown"]:focus-visible { outline: 2px solid var(--ui-focus-ring); outline-offset: 2px; }
 </style>

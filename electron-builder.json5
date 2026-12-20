@@ -24,9 +24,21 @@
   "afterPack": "scripts/after-pack-officecli.cjs",
   "extraResources": [
     {
+      "from": "LICENSE",
+      "to": "LICENSE"
+    },
+    {
+      "from": "NOTICE",
+      "to": "NOTICE"
+    },
+    {
       "from": "electron/builtin-assets",
       "to": "builtin-assets",
-      "filter": ["**/*", "!bin/officecli/officecli-*"]
+      "filter": [
+        "**/*", "!bin/officecli/officecli-*", "!**/__pycache__/**", "!**/*.pyc",
+        "!skills/**/{test,tests,__tests__}/**", "!skills/**/test_*.py",
+        "!**/*.test.*", "!**/*.spec.*", "!**/*.old", "!**/*.update*"
+      ]
     },
     {
       "from": "electron/agents/builtin",

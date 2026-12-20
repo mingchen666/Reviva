@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { ref, watch, computed } from 'vue'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import * as kbApi from '@/apis/kb-source'
@@ -79,7 +80,7 @@ function selectPreset(preset) {
 function selectHttp() {
   selectedPreset.value = null
   selectedType.value = 'http'
-  form.value = { name: '自定义 HTTP 知识源' }
+  form.value = { name: t('knowledge.spaces.sections.add-kb-source-modal.custom-http-source') }
   configJson.value = JSON.stringify(defaultHttpConfig, null, 2)
   step.value = 'config'
 }
@@ -94,18 +95,18 @@ function backToSelect() {
 }
 
 const modalTitle = computed(() => {
-  if (isEdit.value) return '编辑知识源'
-  if (step.value === 'select') return '添加知识源'
+  if (isEdit.value) return t('knowledge.spaces.sections.add-kb-source-modal.edit-source')
+  if (step.value === 'select') return t('knowledge.spaces.sections.add-kb-source-modal.add-source')
   if (selectedPreset.value) return selectedPreset.value.name
-  return '自定义 HTTP'
+  return t('knowledge.spaces.sections.add-kb-source-modal.custom-http')
 })
 
 async function handleSave() {
-  if (!form.value.name.trim()) { msg.warning('请填写名称'); return }
+  if (!form.value.name.trim()) { msg.warning(t('knowledge.spaces.sections.add-kb-source-modal.enter-a-name')); return }
 
   if (showPresetForm.value && selectedPreset.value) {
     for (const f of (selectedPreset.value.userFields ?? [])) {
-      if (!userFieldValues.value[f.name]?.trim()) { msg.warning('请填写 ' + f.label); return }
+      if (!userFieldValues.value[f.name]?.trim()) { msg.warning(t('knowledge.spaces.sections.add-kb-source-modal.enter') + f.label); return }
     }
     const vals = { ...userFieldValues.value }
     for (const f of (selectedPreset.value.userFields ?? [])) {
@@ -115,7 +116,7 @@ async function handleSave() {
     try {
       config = await kbApi.getPresetConfig(selectedPreset.value.preset, vals)
     } catch (e) {
-      msg.error('配置生成失败: ' + (e?.message ?? ''))
+      msg.error(t('knowledge.spaces.sections.add-kb-source-modal.could-not-generate-configuration') + (e?.message ?? ''))
       return
     }
     emit('save', { data: {
@@ -127,7 +128,7 @@ async function handleSave() {
   } else {
     let config
     try { config = JSON.parse(configJson.value) }
-    catch (e) { msg.error('JSON 格式错误: ' + e.message); return }
+    catch (e) { msg.error(t('knowledge.spaces.sections.add-kb-source-modal.invalid-json') + e.message); return }
     emit('save', { data: {
       name: form.value.name.trim(),
       type: props.editTarget?.type ?? 'http',
@@ -183,8 +184,8 @@ async function handleSave() {
               <i :class="['ri-global-line', 'text-[18px]', isDark ? 'text-brand-400' : 'text-brand-500']" />
             </div>
             <div class="min-w-0 flex-1">
-              <div class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">自定义 HTTP</div>
-              <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">手动配置请求模板和响应映射</div>
+              <div class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.spaces.sections.add-kb-source-modal.custom-http') }}</div>
+              <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.add-kb-source-modal.configure-the-request-template-and-response-mapping-ma') }}</div>
             </div>
             <i class="ri-arrow-right-s-line text-[16px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           </div>
@@ -193,8 +194,8 @@ async function handleSave() {
         <!-- Step 2: Config -->
         <div v-if="step === 'config'" class="space-y-4">
           <div>
-            <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">名称</label>
-            <input v-model="form.name" class="w-full h-9 px-3 rounded-lg text-[13px] outline-none transition-colors" :class="isDark ? 'bg-d2 border border-bdr text-wt-main focus:border-brand-400' : 'bg-l2 border border-bdrF text-lt-main focus:border-brand-500'" placeholder="给知识源起个名字" />
+            <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.spaces.sections.add-kb-source-modal.name') }}</label>
+            <input v-model="form.name" class="w-full h-9 px-3 rounded-lg text-[13px] outline-none transition-colors" :class="isDark ? 'bg-d2 border border-bdr text-wt-main focus:border-brand-400' : 'bg-l2 border border-bdrF text-lt-main focus:border-brand-500'" :placeholder="$t('knowledge.spaces.sections.add-kb-source-modal.name-this-source')" />
           </div>
 
           <!-- Preset form fields -->
@@ -202,9 +203,9 @@ async function handleSave() {
             <div v-for="field in selectedPreset.userFields" :key="field.name">
               <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
                 {{ field.label }}
-                <span v-if="field.isAuth" class="ml-1 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">(API 密钥)</span>
+                <span v-if="field.isAuth" class="ml-1 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.add-kb-source-modal.api-key') }}</span>
               </label>
-              <input v-model="userFieldValues[field.name]" :type="field.isAuth ? 'password' : 'text'" class="w-full h-9 px-3 rounded-lg text-[13px] outline-none transition-colors" :class="isDark ? 'bg-d2 border border-bdr text-wt-main focus:border-brand-400' : 'bg-l2 border border-bdrF text-lt-main focus:border-brand-500'" :placeholder="field.isAuth ? '粘贴 API Key / Token' : '填写 ' + field.label" />
+              <input v-model="userFieldValues[field.name]" :type="field.isAuth ? 'password' : 'text'" class="w-full h-9 px-3 rounded-lg text-[13px] outline-none transition-colors" :class="isDark ? 'bg-d2 border border-bdr text-wt-main focus:border-brand-400' : 'bg-l2 border border-bdrF text-lt-main focus:border-brand-500'" :placeholder="field.isAuth ? t('knowledge.spaces.sections.add-kb-source-modal.paste-an-api-key-or-token') : t('knowledge.spaces.sections.add-kb-source-modal.enter-2') + field.label" />
             </div>
             <div v-if="selectedPreset.base_url" class="flex items-center gap-1.5 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
               <i class="ri-link text-[12px]" />
@@ -215,9 +216,9 @@ async function handleSave() {
           <!-- HTTP JSON config -->
           <template v-if="showHttpForm">
             <div>
-              <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">配置 (JSON)</label>
+              <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.spaces.sections.add-kb-source-modal.configuration-json') }}</label>
               <textarea v-model="configJson" rows="14" class="w-full px-3 py-2 rounded-lg text-[11px] font-mono outline-none transition-colors resize-none thin-scroll" :class="isDark ? 'bg-d2 border border-bdr text-wt-main focus:border-brand-400' : 'bg-l2 border border-bdrF text-lt-main focus:border-brand-500'" spellcheck="false" />
-              <p v-if="!isEdit" class="mt-1.5 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">使用 <code class="font-mono">{query}</code> 和 <code class="font-mono">{top_k}</code> 作为运行时占位符</p>
+              <p v-if="!isEdit" class="mt-1.5 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.add-kb-source-modal.use') }} <code class="font-mono">{query}</code> {{ $t('knowledge.spaces.sections.add-kb-source-modal.and') }} <code class="font-mono">{top_k}</code> {{ $t('knowledge.spaces.sections.add-kb-source-modal.as-runtime-placeholders') }}</p>
             </div>
           </template>
         </div>
@@ -231,15 +232,15 @@ async function handleSave() {
           :class="isDark ? 'bg-agent-400/10 text-agent-400 hover:bg-agent-400/20' : 'bg-agent-500/10 text-agent-500 hover:bg-agent-500/20'"
           @click="showAiModal = true">
           <i class="ri-magic-line text-[13px]" />
-          AI 辅助
+          {{ $t('knowledge.spaces.sections.add-kb-source-modal.ai-assistance') }}
         </button>
         <div v-else />
         <div class="flex gap-2">
-          <button class="h-9 px-4 rounded-lg text-[13px]" :class="isDark ? 'bg-d4 text-wt-sub hover:bg-d1' : 'bg-l4 text-lt-sub hover:bg-l1'" @click="emit('close')">取消</button>
-          <button class="h-9 px-4 rounded-lg text-[13px] font-medium" :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'" @click="handleSave">{{ isEdit ? '保存' : '添加' }}</button>
+          <button class="h-9 px-4 rounded-lg text-[13px]" :class="isDark ? 'bg-d4 text-wt-sub hover:bg-d1' : 'bg-l4 text-lt-sub hover:bg-l1'" @click="emit('close')">{{ $t('knowledge.spaces.sections.add-kb-source-modal.cancel') }}</button>
+          <button class="h-9 px-4 rounded-lg text-[13px] font-medium" :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'" @click="handleSave">{{ isEdit ? t('knowledge.spaces.sections.add-kb-source-modal.save') : t('knowledge.spaces.sections.add-kb-source-modal.add') }}</button>
         </div>
       </div>
     </div>
   </div>
-  <AiAdapterModal :show="showAiModal" :is-dark="isDark" @close="showAiModal = false" @apply="cfg => { configJson = JSON.stringify(cfg, null, 2); if (!form.name) form.name = 'AI 适配知识源' }" />
+  <AiAdapterModal :show="showAiModal" :is-dark="isDark" @close="showAiModal = false" @apply="cfg => { configJson = JSON.stringify(cfg, null, 2); if (!form.name) form.name = t('knowledge.spaces.sections.add-kb-source-modal.ai-source-adapter') }" />
 </template>

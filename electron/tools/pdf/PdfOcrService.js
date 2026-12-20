@@ -1,4 +1,7 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { OcrProviderRunner } from '../../wiki/OcrProviderRunner.js'
 import { pagesToRanges } from './PdfTypes.js'
 import { normalizePdfReadSettings } from './PdfReadSettings.js'
@@ -102,7 +105,7 @@ export class PdfOcrService {
     return { provider }
   }
 
-  profileKey(provider, { pages = [], ranges = [] } = {}) {
+  profileKey(provider, { pages = [], ranges = [], pageIndexed = false } = {}) {
     const config = parseJson(provider?.config || provider?.config_json, {})
     return `ocr_${sha({
       providerId: provider?.id || '',
@@ -112,10 +115,11 @@ export class PdfOcrService {
       config,
       pages,
       ranges,
+      ...(pageIndexed ? { pageIndexed } : {}),
     }).slice(0, 16)}`
   }
 
-  async run({ doc, inputPath, providerId = 'auto', allowProviderFallback = false, pages = [], ranges = [], sourceInfo = {} } = {}) {
+  async run({ doc, inputPath, providerId = 'auto', allowProviderFallback = false, pages = [], ranges = [], exportSubset, sourceInfo = {} } = {}) {
     const selected = this.selectProvider(providerId, { fallbackToAuto: allowProviderFallback })
     if (selected.error) {
       return { success: false, code: selected.error, message: selected.message }
@@ -126,7 +130,7 @@ export class PdfOcrService {
     let effectivePages = pages
     let effectiveRanges = requestedRanges
     let fullDocumentFallback = false
-    if (requestedRanges.length && providerType === 'paddleocr') {
+    if (!exportSubset && requestedRanges.length && providerType === 'paddleocr') {
       if (!this._settings.allowPaddleFullDocumentForPageRanges) {
         return {
           success: false,
@@ -139,7 +143,7 @@ export class PdfOcrService {
       effectiveRanges = []
       fullDocumentFallback = true
     }
-    const ocrProfileKey = this.profileKey(provider, { pages: effectivePages, ranges: effectiveRanges })
+    const ocrProfileKey = this.profileKey(provider, { pages: effectivePages, ranges: effectiveRanges, pageIndexed: !!exportSubset })
     const existing = await this._cache?.readOcrManifest?.(doc, ocrProfileKey)
     if (existing?.status === 'complete') {
       return { success: true, cacheHit: true, ocrProfileKey, manifest: existing, provider }
@@ -147,7 +151,7 @@ export class PdfOcrService {
 
     const run = this._cache?.createParseRun?.({
       pdf_id: doc.id,
-      mode: 'ocr',
+      mode: exportSubset ? 'chapter_ocr' : 'ocr',
       provider_id: provider.id,
       provider_type: provider.type,
       ocr_profile_key: ocrProfileKey,
@@ -156,9 +160,18 @@ export class PdfOcrService {
       progress: 5,
     })
 
+    let tempDir, tempFile
     try {
       const runProvider = { ...provider }
-      if (effectiveRanges.length && providerType === 'mineru') {
+      if (exportSubset) {
+        tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'reviva-pdf-ocr-'))
+        tempFile = path.join(tempDir, 'selected-pages.pdf')
+        const exported = await exportSubset(tempFile)
+        if (!exported?.success || exported.pageCount !== effectivePages.length) throw new Error('无法提取所选 PDF 页面')
+        runProvider.config = { ...parseJson(provider.config || provider.config_json, {}) }
+        delete runProvider.config.page_ranges
+        delete runProvider.config.pageRanges
+      } else if (effectiveRanges.length && providerType === 'mineru') {
         runProvider.config = {
           ...parseJson(provider.config || provider.config_json, {}),
           page_ranges: rangesToProviderString(effectiveRanges),
@@ -166,14 +179,26 @@ export class PdfOcrService {
       }
       const result = await this._runner.run({
         provider: runProvider,
-        inputPath,
+        inputPath: tempFile || inputPath,
+        subsetPageCount: exportSubset ? effectivePages.length : 0,
         outputDir: this._cache.ocrRoot(doc, ocrProfileKey),
         cacheDir: this._cache.ocrRoot(doc, ocrProfileKey),
         source: {
-          id: sourceInfo?.id || doc.id,
+          id: sourceInfo?.id || (exportSubset ? ocrProfileKey : doc.id),
           title: sourceInfo?.title || doc.fileName,
         },
       })
+      if (exportSubset) {
+        const byPage = new Map()
+        for (const page of result.pages || []) {
+          const original = effectivePages[Number(page.page) - 1]
+          if (!original || byPage.has(original)) throw new Error('OCR 返回的页码无法与所选 PDF 页面对应')
+          byPage.set(original, { ...page, page: original })
+        }
+        result.pages = [...byPage.values()]
+        result.text = result.pages.map(page => page.text).filter(Boolean).join('\n\n')
+        result.rawText = result.text
+      }
       if (!hasOcrContent(result)) {
         const error = new Error('OCR provider returned no readable pages or text.')
         error.code = 'PDF_OCR_EMPTY_RESULT'
@@ -192,6 +217,7 @@ export class PdfOcrService {
         ranges: effectiveRanges,
         requestedRanges,
         fullDocumentFallback,
+        pageIndexed: !!exportSubset,
       })
       if (run?.id) this._cache.updateParseRun(run.id, { status: 'completed', progress: 100, output_path: `context/pdf/${doc.id}/ocr/${ocrProfileKey}/manifest.json`, metrics_json: result.metrics || {} })
       return { success: true, cacheHit: false, ocrProfileKey, manifest, result, provider }
@@ -202,6 +228,9 @@ export class PdfOcrService {
       }
       if (run?.id) this._cache.updateParseRun(run.id, { status: 'failed', progress: 100, error_code: code, error_message: err.message || 'OCR failed' })
       return { success: false, code, message: code === 'PDF_OCR_EMPTY_RESULT' ? 'PDF OCR 未返回可读取内容。' : 'PDF OCR 失败。', detail: err.message || '' }
+    } finally {
+      if (tempFile) await fs.rm(tempFile, { force: true }).catch(() => {})
+      if (tempDir) await fs.rmdir(tempDir).catch(() => {})
     }
   }
 }

@@ -8,7 +8,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import { tool } from 'langchain'
 import { z } from 'zod'
-import { create, all } from 'mathjs'
 import { ToolsetRegistry } from '../tools/ToolsetRegistry.js'
 import { createFfmpegTool } from '../tools/FfmpegToolService.js'
 import { createPandocTool } from '../tools/PandocToolService.js'
@@ -28,13 +27,25 @@ import { createVfsPathResolver } from '../security/VfsPathResolver.js'
 import { createRevivaManageTool } from '../tools/reviva/RevivaManageTool.js'
 import { setMainWindowRef as _setNotifierMainWindowRef } from '../tools/reviva/settingsNotifier.js'
 
-// Restricted mathjs instance — import/createUnit/evaluate/parse banned for safety
-const math = create(all)
-math.import({
-  import: function () { throw new Error('Function import is disabled') },
-  createUnit: function () { throw new Error('Function createUnit is disabled') },
-  reviver: function () { throw new Error('Function reviver is disabled') },
-}, { override: true })
+// Initialize the restricted calculator only when it is first used.
+let calculatorMathPromise = null
+function getCalculatorMath() {
+  if (!calculatorMathPromise) {
+    calculatorMathPromise = import('mathjs').then(({ create, all }) => {
+      const math = create(all)
+      math.import({
+        import: function () { throw new Error('Function import is disabled') },
+        createUnit: function () { throw new Error('Function createUnit is disabled') },
+        reviver: function () { throw new Error('Function reviver is disabled') },
+      }, { override: true })
+      return math
+    }).catch((error) => {
+      calculatorMathPromise = null
+      throw error
+    })
+  }
+  return calculatorMathPromise
+}
 // === Extracted module imports (refactored for maintainability) ===
 // Re-export setters from toolContext (AgentService.js imports these from langchainTools.js)
 export {
@@ -114,6 +125,7 @@ export const calculator = tool(
   async ({ expression }) => {
     if (!expression) throw new Error('calculator: missing expression')
     try {
+      const math = await getCalculatorMath()
       const raw = math.evaluate(expression)
       // Normalize result: BigNumber / Unit / Matrix / Complex → string via mathjs format
       let result

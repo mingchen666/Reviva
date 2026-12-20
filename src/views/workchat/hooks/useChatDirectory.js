@@ -1,4 +1,5 @@
 import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
+import { t } from '@/i18n'
 
 /**
  * Chat directory navigation: rounds computation, text formatting,
@@ -52,10 +53,10 @@ function sanitizeDirectoryText(value) {
   return source
     // Summaries must never carry image payloads or file/image URLs into the
     // navigation calculation. They are labels only, not a rendering path.
-    .replace(/data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/_=-]*/gi, '图片')
-    .replace(/<img\b[^>]*>/gi, '图片')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt) => alt || '图片')
-    .replace(/(?:https?|file):\/\/[^\s)\]]+\.(?:png|jpe?g|webp|gif|bmp|svg)(?:\?[^\s)\]]*)?/gi, '图片')
+    .replace(/data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/_=-]*/gi, t('workchat.file.image'))
+    .replace(/<img\b[^>]*>/gi, t('workchat.file.image'))
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt) => alt || t('workchat.file.image'))
+    .replace(/(?:https?|file):\/\/[^\s)\]]+\.(?:png|jpe?g|webp|gif|bmp|svg)(?:\?[^\s)\]]*)?/gi, t('workchat.file.image'))
     .replace(/```[\s\S]*?```/g, block => block.replace(/```[^\n]*\n?/g, '').replace(/```/g, ''))
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
@@ -92,7 +93,7 @@ function directorySummaryForMessage(message) {
     if (!message) return { text: '', state: 'empty' }
     if (isMessageStreaming(message.id)) {
       const live = compactDirectoryText(sanitizeDirectoryText(currentStreamingState.value.content), DIRECTORY_SUMMARY_LENGTH)
-      return { text: live || '正在生成回复…', state: 'streaming' }
+      return { text: live || t('workchat.navigation.generating'), state: 'streaming' }
     }
     // A failed/cancelled assistant placeholder is still a valid turn. Keep the
     // directory anchored to the user prompt and its AI preview blank, while
@@ -120,7 +121,7 @@ const directoryRounds = computed(() => {
         break
       }
     }
-    let questionFull = '未命名提问'
+    let questionFull = t('workchat.navigation.unnamedQuestion')
     let summary = { text: '', state: 'empty' }
     try {
       questionFull = directoryMessageText(userMessage) || questionFull
@@ -162,7 +163,9 @@ const visibleDirectoryRounds = computed(() => {
 })
 const directoryCanShowOlder = computed(() => directoryWindowStart.value > 0 || hasOlderMessages.value)
 const directoryCanShowNewer = computed(() => directoryWindowEnd.value < directoryRounds.value.length)
-const directoryOlderLabel = computed(() => directoryWindowStart.value > 0 ? '显示更早的问答' : '加载更早的对话')
+const directoryOlderLabel = computed(() => t(directoryWindowStart.value > 0
+  ? 'workchat.navigation.olderQuestions'
+  : 'workchat.navigation.loadingEarlier'))
 
 function directoryRoundForMessageIndex(messageIndex) {
   for (let index = directoryRounds.value.length - 1; index >= 0; index -= 1) {

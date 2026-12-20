@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 defineProps({
   isDark: { type: Boolean, default: false },
   activeScope: { type: String, default: 'mine' },
@@ -7,17 +8,17 @@ defineProps({
 const emit = defineEmits(['create'])
 
 // 将能力点精简为适合行内展示的短文本
-const capabilities = [
-  { icon: 'ri-file-search-line', text: '原文语义追溯' },
-  { icon: 'ri-cloud-line', text: '云端自动索引' },
-  { icon: 'ri-coins-line', text: '10积分/次检索' },
-]
+const capabilities = computed(() => [
+  { icon: 'ri-file-search-line', text: t('knowledge.spaces.sections.kb-empty-guide.trace-answers-to-the-source') },
+  { icon: 'ri-cloud-line', text: t('knowledge.spaces.sections.kb-empty-guide.automatic-cloud-indexing') },
+  { icon: 'ri-coins-line', text: t('knowledge.spaces.sections.kb-empty-guide.10-credits-per-search') },
+])
 
-const steps = [
-  { no: '01', title: '创建知识库', desc: '按项目或主题隔离资料空间' },
-  { no: '02', title: '导入文档', desc: '支持 PDF / MD / DOCX 等格式' },
-  { no: '03', title: '检索问答', desc: '在对话中 @知识库 即可调用' },
-]
+const steps = computed(() => [
+  { no: '01', title: t('knowledge.spaces.sections.kb-empty-guide.create-a-knowledge-base'), desc: t('knowledge.spaces.sections.kb-empty-guide.organize-materials-by-project-or-topic') },
+  { no: '02', title: t('knowledge.spaces.sections.kb-empty-guide.import-documents'), desc: t('knowledge.spaces.sections.kb-empty-guide.supports-pdf-md-docx-and-more') },
+  { no: '03', title: t('knowledge.spaces.sections.kb-empty-guide.search-and-ask'), desc: t('knowledge.spaces.sections.kb-empty-guide.mention-a-knowledge-base-in-a-conversation-to-search-i') },
+])
 </script>
 
 <template>
@@ -34,17 +35,17 @@ const steps = [
             ? 'border-white/[0.08] bg-white/[0.04] text-slate-300'
             : 'border-slate-200 bg-slate-50 text-slate-600'">
           <i class="ri-cloud-line text-[12px]" />
-          Reviva 云端知识库
+          {{ $t('knowledge.spaces.sections.kb-empty-guide.reviva-cloud-knowledge-bases') }}
         </div>
 
         <h2 class="text-[24px] sm:text-[28px] font-bold leading-snug tracking-tight max-w-[600px]"
           :class="isDark ? 'text-white' : 'text-slate-950'">
-          用云端知识库管理资料<br />让检索回答更贴近原文
+          {{ $t('knowledge.spaces.sections.kb-empty-guide.manage-materials-in-the-cloud') }}<br />{{ $t('knowledge.spaces.sections.kb-empty-guide.get-answers-grounded-in-your-sources') }}
         </h2>
 
         <p class="mt-3 text-[14px] leading-relaxed max-w-[560px]"
           :class="isDark ? 'text-slate-400' : 'text-slate-500'">
-          上传课程资料、项目文档或产品手册后，系统自动完成解析、索引与托管。后续在对话中随时调用，获取有据可查的精准回答。
+          {{ $t('knowledge.spaces.sections.kb-empty-guide.upload-course-materials-project-documents-or-product-m') }}
         </p>
 
         <!-- 操作区 + 内联能力标签 (合并为一行/两行流式布局) -->
@@ -57,7 +58,7 @@ const steps = [
               : 'bg-slate-950 text-white hover:bg-slate-800 shadow-sm'"
             @click="emit('create')">
             <i class="ri-add-line text-[15px]" />
-            新建知识库
+            {{ $t('knowledge.spaces.sections.kb-empty-guide.new-knowledge-base') }}
           </button>
 
           <!-- 分隔线 (当按钮存在时) -->
@@ -83,7 +84,7 @@ const steps = [
         <!-- 补充说明 (可选，增强信息完整性) -->
         <p class="mt-4 text-[12px] flex items-center gap-1.5" :class="isDark ? 'text-slate-500' : 'text-slate-400'">
           <i class="ri-shield-check-line text-emerald-500 text-[13px]" />
-          系统预置知识库可直接查看，无需消耗积分
+          {{ $t('knowledge.spaces.sections.kb-empty-guide.browse-built-in-system-knowledge-bases-without-spendin') }}
         </p>
       </section>
 
@@ -93,9 +94,9 @@ const steps = [
         :class="isDark ? 'border-white/[0.08] bg-[#0C101B]' : 'border-slate-200 bg-white shadow-sm'">
 
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-[14px] font-bold" :class="isDark ? 'text-white' : 'text-slate-900'">使用流程</h3>
+          <h3 class="text-[14px] font-bold" :class="isDark ? 'text-white' : 'text-slate-900'">{{ $t('knowledge.spaces.sections.kb-empty-guide.how-it-works') }}</h3>
           <span class="text-[12px]" :class="isDark ? 'text-slate-500' : 'text-slate-400'">
-            {{ activeScope === 'system' ? '选择左侧系统知识库即可查看文档' : '三步即可上手' }}
+            {{ activeScope === 'system' ? t('knowledge.spaces.sections.kb-empty-guide.select-a-system-knowledge-base-on-the-left-to-view-doc') : t('knowledge.spaces.sections.kb-empty-guide.get-started-in-three-steps') }}
           </span>
         </div>
 

@@ -1,0 +1,36 @@
+{
+  "sections": {
+    "sound": "声音通知",
+    "startupTray": "启动与托盘",
+    "testSound": "测试声音",
+    "soundStyle": "提示音风格",
+    "preview": "试听"
+  },
+  "sounds": {
+    "complete": "完成",
+    "chime": "风铃",
+    "message": "消息",
+    "drop": "水滴",
+    "error": "错误"
+  },
+  "notifications": {
+    "notifyTaskDone": { "label": "任务完成提示音", "description": "Agent 后台完成任务时播放声音" },
+    "notifyTaskFailed": { "label": "任务失败提示音", "description": "Agent 后台执行失败时播放声音" },
+    "notifySound": { "label": "通知声音", "description": "允许任务提示音播放" },
+    "notifyDND": { "label": "勿扰模式", "description": "暂停所有任务提示音" }
+  },
+  "startup": {
+    "autoStart": { "label": "开机自启动", "description": "系统启动时自动运行 Reviva" },
+    "minimizeToTray": { "label": "关闭时最小化到托盘", "description": "关闭窗口时保持后台运行并在系统托盘显示图标" },
+    "singleInstance": { "label": "单实例运行", "description": "禁止同时运行多个 Reviva 进程" }
+  },
+  "trayMenu": {
+    "showWindow": "显示主窗口",
+    "workchat": "打开学习工作台",
+    "settings": "设置",
+    "quit": "退出"
+  },
+  "errors": {
+    "trayIcon": "托盘图标资源加载失败"
+  }
+}

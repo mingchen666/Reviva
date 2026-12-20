@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { ref, computed } from 'vue'
 import { pdfEngineOptions, uploadActionOptions, largePdfOptions, fallbackOptions } from './constant'
 import './settingsControls.css'
@@ -23,7 +24,7 @@ function selectOption(field, value) { props.model[field] = value; openSelectKey.
 function selectorButtonClasses() { return ['compact-select__button', props.isDark ? 'compact-select__button--dark' : 'compact-select__button--light'] }
 function selectorMenuClasses() { return ['compact-select__menu', props.isDark ? 'compact-select__menu--dark' : 'compact-select__menu--light'] }
 function selectorOptionClasses(selected) { return ['compact-select__option', props.isDark ? 'compact-select__option--dark' : 'compact-select__option--light', selected ? 'compact-select__option--selected' : ''] }
-function selectedOption(options, value) { return options.find(o => o.value === value) || options[0] || {} }
+function selectedOption(options, value) { const items = Array.isArray(options) ? options : options?.value || []; return items.find(o => o.value === value) || items[0] || {} }
 
 const hasLocalText = computed(() => !!props.pdfEnvironment?.success)
 const hasOcrProvider = computed(() => !!props.effectiveOcrProvider)
@@ -44,9 +45,9 @@ const draftOcrProviderStatusText = computed(() => {
   const requested = String(props.model?.defaultOcrProvider || 'auto')
   const selected = effectiveDraftOcrProviderId.value
   const selectedProvider = selected === 'auto' ? null : props.enabledOcrProviders.find(p => p.id === selected)
-  if (selectedProvider) return '当前使用：' + (selectedProvider.name || selectedProvider.type)
-  if (requested !== 'auto' && draftOcrProvider.value) return '原选择不可用，将自动使用：' + (draftOcrProvider.value.name || draftOcrProvider.value.type)
-  return draftOcrProvider.value ? '跟随当前 OCR：' + (draftOcrProvider.value.name || draftOcrProvider.value.type) : props.ocrProviderStatusText
+  if (selectedProvider) return t('knowledge.docs.sections.pdf-settings-tab.currently-using') + (selectedProvider.name || selectedProvider.type)
+  if (requested !== 'auto' && draftOcrProvider.value) return t('knowledge.docs.sections.pdf-settings-tab.the-previous-selection-is-unavailable-using-this-inste') + (draftOcrProvider.value.name || draftOcrProvider.value.type)
+  return draftOcrProvider.value ? t('knowledge.docs.sections.pdf-settings-tab.follow-current-ocr') + (draftOcrProvider.value.name || draftOcrProvider.value.type) : props.ocrProviderStatusText
 })
 const missingLocalParser = computed(() => ['PYMUPDF_NOT_INSTALLED', 'PYPDF_NOT_INSTALLED'].includes(props.pdfEnvironment?.code))
 const canInstallLocalParser = computed(() => missingLocalParser.value)
@@ -58,30 +59,30 @@ const showFullDocumentOcrToggle = computed(() => hasOcrProvider.value && current
 const showPaddleFallbackToggle = computed(() => showFullDocumentOcrToggle.value && selectedOcrProviderType.value === 'paddleocr')
 const showOcrAdvancedToggles = computed(() => showFullDocumentOcrToggle.value || showPaddleFallbackToggle.value)
 const localStatusBadge = computed(() => {
-  if (hasLocalText.value) return '可用'
-  if (missingLocalParser.value) return '缺少 PyMuPDF'
-  if (props.pdfEnvironment?.code === 'PYTHON_NOT_FOUND') return '未找到 Python'
-  return '不可用'
+  if (hasLocalText.value) return t('knowledge.docs.sections.pdf-settings-tab.available')
+  if (missingLocalParser.value) return t('knowledge.docs.sections.pdf-settings-tab.pymupdf-missing')
+  if (props.pdfEnvironment?.code === 'PYTHON_NOT_FOUND') return t('knowledge.docs.sections.pdf-settings-tab.python-not-found')
+  return t('knowledge.docs.sections.pdf-settings-tab.unavailable')
 })
 const recommendation = computed(() => {
   if (hasLocalText.value && hasOcrProvider.value) {
-    return { title: '建议使用自动模式', body: '先用本地快速解析读取文本层；遇到扫描页、图片页、表格或公式时，再调用 OCR 服务补齐 Markdown。', tone: 'good', icon: 'ri-sparkling-2-line' }
+    return { title: t('knowledge.docs.sections.pdf-settings-tab.automatic-mode-is-recommended'), body: t('knowledge.docs.sections.pdf-settings-tab.read-the-text-layer-locally-first-use-ocr-for-scans-im'), tone: 'good', icon: 'ri-sparkling-2-line' }
   }
   if (!hasLocalText.value && hasOcrProvider.value) {
     return {
-      title: '建议使用文档智能解析',
-      body: missingLocalParser.value ? '已检测到 Python，但缺少 PyMuPDF。可以一键自动安装，也可以直接用 MinerU 或 PaddleOCR 解析 PDF。' : '当前本地 Python 不可用，但已配置 OCR 服务商，可以直接用 MinerU 或 PaddleOCR 解析 PDF。',
+      title: t('knowledge.docs.sections.pdf-settings-tab.intelligent-document-processing-is-recommended'),
+      body: missingLocalParser.value ? t('knowledge.docs.sections.pdf-settings-tab.python-was-found-but-pymupdf-is-missing-install-it-aut') : t('knowledge.docs.sections.pdf-settings-tab.local-python-is-unavailable-but-an-ocr-provider-is-con'),
       tone: 'warn', icon: 'ri-scan-2-line'
     }
   }
   if (hasLocalText.value && !hasOcrProvider.value) {
-    return { title: '本地快速解析可用', body: (props.ocrProviderStatusText || 'OCR 服务商当前不可用') + '；文本型 PDF 可以正常处理，扫描件、图片页或复杂表格需要启用 OCR 服务商。', tone: 'warn', icon: 'ri-file-text-line' }
+    return { title: t('knowledge.docs.sections.pdf-settings-tab.fast-local-processing-is-available'), body: (props.ocrProviderStatusText || t('knowledge.docs.sections.pdf-settings-tab.ocr-provider-is-currently-unavailable')) + t('knowledge.docs.sections.pdf-settings-tab.text-based-pdfs-can-still-be-processed-scans-image-pag'), tone: 'warn', icon: 'ri-file-text-line' }
   }
-  return { title: '需要可用的 OCR 服务商', body: '当前没有可用的本地文本层环境，且' + (props.ocrProviderStatusText || '没有可用 OCR 服务商') + '。普通用户建议启用 MinerU 或 PaddleOCR。', tone: 'danger', icon: 'ri-error-warning-line' }
+  return { title: t('knowledge.docs.sections.pdf-settings-tab.an-available-ocr-provider-is-required'), body: t('knowledge.docs.sections.pdf-settings-tab.no-local-text-layer-environment-is-available-and') + (props.ocrProviderStatusText || t('knowledge.docs.sections.pdf-settings-tab.no-ocr-provider-is-available')) + t('knowledge.docs.sections.pdf-settings-tab.mineru-or-paddleocr-is-recommended-for-most-users'), tone: 'danger', icon: 'ri-error-warning-line' }
 })
 const ocrProviderOptions = computed(() => [
-  { value: 'auto', icon: 'ri-route-line', title: '自动选择', desc: props.enabledOcrProviders.length ? '跟随 OCR 设置中当前启用的服务商。' : '暂无可用服务商，需先到 OCR 模型配置中启用。' },
-  ...props.enabledOcrProviders.map(p => ({ value: p.id, icon: String(p.type||'').toLowerCase() === 'mineru' ? 'ri-gemini-line' : 'ri-scan-2-line', title: p.name || p.type || '未命名服务商', desc: (p.type || 'OCR') + ' · 已启用' }))
+  { value: 'auto', icon: 'ri-route-line', title: t('knowledge.docs.sections.pdf-settings-tab.select-automatically'), desc: props.enabledOcrProviders.length ? t('knowledge.docs.sections.pdf-settings-tab.follow-the-provider-currently-enabled-in-ocr-settings') : t('knowledge.docs.sections.pdf-settings-tab.no-providers-available-enable-one-in-ocr-model-setting') },
+  ...props.enabledOcrProviders.map(p => ({ value: p.id, icon: String(p.type||'').toLowerCase() === 'mineru' ? 'ri-gemini-line' : 'ri-scan-2-line', title: p.name || p.type || t('knowledge.docs.sections.pdf-settings-tab.unnamed-provider'), desc: (p.type || 'OCR') + t('knowledge.docs.sections.pdf-settings-tab.enabled') }))
 ])
 function toneClasses(tone) {
   if (tone === 'good') return props.isDark ? 'border-emerald-400/20 bg-emerald-400/8 text-emerald-300' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
@@ -116,7 +117,7 @@ defineExpose({ effectiveDraftOcrProviderId })
                 class="text-[11px] font-semibold"
                 :class="isDark ? 'text-wt-main' : 'text-lt-main'"
               >
-                本地快速解析
+                {{ $t('knowledge.docs.sections.pdf-settings-tab.fast-local-processing') }}
               </div>
               <span
                 class="text-[9.5px] px-1.5 py-0.5 rounded"
@@ -141,7 +142,7 @@ defineExpose({ effectiveDraftOcrProviderId })
             </div>
             <div v-if="canInstallLocalParser" class="mt-2 flex items-center justify-between gap-2">
               <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
-                >将使用阿里云 PyPI 镜像安装 PyMuPDF</span
+                >{{ $t('knowledge.docs.sections.pdf-settings-tab.pymupdf-will-be-installed-using-the-alibaba-cloud-pypi') }}</span
               >
               <button
                 type="button"
@@ -157,7 +158,7 @@ defineExpose({ effectiveDraftOcrProviderId })
                       : 'ri-download-cloud-2-line'
                   "
                 />
-                {{ installingPdfLocalParser ? '安装中' : '自动安装' }}
+                {{ installingPdfLocalParser ? t('knowledge.docs.sections.pdf-settings-tab.installing') : t('knowledge.docs.sections.pdf-settings-tab.install-automatically') }}
               </button>
             </div>
             <div
@@ -175,8 +176,8 @@ defineExpose({ effectiveDraftOcrProviderId })
             >
               {{
                 pdfLocalParserInstallResult.success
-                  ? '安装完成，本地快速解析已重新检测。'
-                  : pdfLocalParserInstallResult.error || '安装失败，请检查 pip 输出。'
+                  ? t('knowledge.docs.sections.pdf-settings-tab.installation-complete-fast-local-processing-has-been-c')
+                  : pdfLocalParserInstallResult.error || t('knowledge.docs.sections.pdf-settings-tab.installation-failed-check-the-pip-output')
               }}
             </div>
           </div>
@@ -189,7 +190,7 @@ defineExpose({ effectiveDraftOcrProviderId })
                 class="text-[11px] font-semibold"
                 :class="isDark ? 'text-wt-main' : 'text-lt-main'"
               >
-                文档智能解析
+                {{ $t('knowledge.docs.sections.pdf-settings-tab.intelligent-document-processing') }}
               </div>
               <span
                 class="text-[9.5px] px-1.5 py-0.5 rounded"
@@ -203,7 +204,7 @@ defineExpose({ effectiveDraftOcrProviderId })
                       : 'bg-amber-50 text-amber-700'
                 "
               >
-                {{ hasOcrProvider ? '可用' : '未配置' }}
+                {{ hasOcrProvider ? t('knowledge.docs.sections.pdf-settings-tab.available') : t('knowledge.docs.sections.pdf-settings-tab.not-configured') }}
               </span>
             </div>
             <div
@@ -218,7 +219,7 @@ defineExpose({ effectiveDraftOcrProviderId })
         <div class="settings-selector-grid">
           <div class="compact-select">
             <div class="compact-select__label" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              默认处理策略
+              {{ $t('knowledge.docs.sections.pdf-settings-tab.default-processing-strategy') }}
             </div>
             <button
               type="button"
@@ -264,7 +265,7 @@ defineExpose({ effectiveDraftOcrProviderId })
 
           <div class="compact-select">
             <div class="compact-select__label" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              上传后处理
+              {{ $t('knowledge.docs.sections.pdf-settings-tab.after-upload') }}
             </div>
             <button
               type="button"
@@ -310,7 +311,7 @@ defineExpose({ effectiveDraftOcrProviderId })
 
           <div v-if="showOcrProviderSelect" class="compact-select">
             <div class="compact-select__label" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              OCR 服务商
+              {{ $t('knowledge.docs.sections.pdf-settings-tab.ocr-provider') }}
             </div>
             <button
               type="button"
@@ -356,7 +357,7 @@ defineExpose({ effectiveDraftOcrProviderId })
                   effectiveOcrProvider ? (isDark ? 'text-wt-dim' : 'text-lt-aux') : 'text-amber-400'
                 "
               >
-                {{ effectiveOcrProvider ? '已启用文档智能解析' : '需要先配置可用服务商' }}
+                {{ effectiveOcrProvider ? t('knowledge.docs.sections.pdf-settings-tab.intelligent-document-processing-is-enabled') : t('knowledge.docs.sections.pdf-settings-tab.configure-an-available-provider-first') }}
               </span>
               <button
                 type="button"
@@ -367,7 +368,7 @@ defineExpose({ effectiveDraftOcrProviderId })
                     : 'text-brand-500 hover:text-brand-600'
                 "
               >
-                去配置
+                {{ $t('knowledge.docs.sections.pdf-settings-tab.configure') }}
               </button>
             </div>
           </div>
@@ -377,11 +378,11 @@ defineExpose({ effectiveDraftOcrProviderId })
             :class="isDark ? 'settings-action-card--dark' : 'settings-action-card--light'"
           >
             <div class="min-w-0">
-              <div class="settings-action-card__title">OCR 服务商不可用</div>
+              <div class="settings-action-card__title">{{ $t('knowledge.docs.sections.pdf-settings-tab.ocr-provider-unavailable') }}</div>
               <div class="settings-action-card__desc">
                 {{
                   ocrProviderStatusText ||
-                  '扫描件、图片页、复杂表格和本地不可用时，需要启用 MinerU 或 PaddleOCR。'
+                  t('knowledge.docs.sections.pdf-settings-tab.enable-mineru-or-paddleocr-for-scans-image-pages-compl')
                 }}
               </div>
             </div>
@@ -395,13 +396,13 @@ defineExpose({ effectiveDraftOcrProviderId })
               "
               @click="emit('open-ocr-settings')"
             >
-              去配置
+              {{ $t('knowledge.docs.sections.pdf-settings-tab.configure') }}
             </button>
           </div>
 
           <div v-if="showLargePdfMode" class="compact-select">
             <div class="compact-select__label" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              大 PDF 对话策略
+              {{ $t('knowledge.docs.sections.pdf-settings-tab.large-pdf-conversation-strategy') }}
             </div>
             <button
               type="button"
@@ -447,7 +448,7 @@ defineExpose({ effectiveDraftOcrProviderId })
 
           <div v-if="showMissingLocalFallback" class="compact-select compact-select--wide">
             <div class="compact-select__label" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              本地不可用时
+              {{ $t('knowledge.docs.sections.pdf-settings-tab.when-local-processing-is-unavailable') }}
             </div>
             <button
               type="button"
@@ -501,7 +502,7 @@ defineExpose({ effectiveDraftOcrProviderId })
             :class="isDark ? 'text-wt-sub' : 'text-lt-sub'"
           >
             <input v-model="model.allowFullDocumentOcr" type="checkbox" class="mt-0.5" />
-            <span>允许后台对整份 PDF 执行文档智能解析</span>
+            <span>{{ $t('knowledge.docs.sections.pdf-settings-tab.allow-intelligent-processing-of-the-entire-pdf-in-the') }}</span>
           </label>
           <label
             v-if="showPaddleFallbackToggle"
@@ -513,7 +514,7 @@ defineExpose({ effectiveDraftOcrProviderId })
               type="checkbox"
               class="mt-0.5"
             />
-            <span>PaddleOCR 收到页段任务时允许改为全文解析并复用缓存</span>
+            <span>{{ $t('knowledge.docs.sections.pdf-settings-tab.allow-paddleocr-to-process-the-full-document-and-reuse') }}</span>
           </label>
         </div>
       </div>

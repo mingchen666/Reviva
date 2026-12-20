@@ -1,0 +1,137 @@
+{
+  "intro": {
+    "title": "Reviva 网关服务",
+    "description": "允许浏览器扩展、IDE、CLI 和其他服务通过 HTTP 调用 Reviva 已公开的能力。局域网 HTTP 为明文传输，只应在可信网络中开启。",
+    "unavailable": "当前版本未加载本地开放服务"
+  },
+  "status": {
+    "title": "服务状态",
+    "loading": "读取中",
+    "running": "运行中",
+    "stopped": "已停止",
+    "enabled": "本地开放服务已开启",
+    "disabled": "本地开放服务已关闭",
+    "restart": "重启",
+    "restarted": "本地开放服务已重启",
+    "restartFailed": "重启服务失败",
+    "test": "测试连接",
+    "testing": "检测中",
+    "testTitle": "请求 /api/v1/health 验证服务可达性",
+    "enableFirst": "请先开启服务",
+    "reachableVersion": "服务可达 · v{version}",
+    "reachable": "服务可达",
+    "timeout": "连接超时",
+    "unreachable": "无法连接服务"
+  },
+  "listener": {
+    "title": "监听设置",
+    "description": "本机访问始终绑定 127.0.0.1；开启局域网时需要填写本机局域网 IPv4 地址。",
+    "port": "端口",
+    "localAddress": "本机地址",
+    "localAddressCopied": "本机地址已复制",
+    "allowLan": "允许局域网访问",
+    "lanWarning": "HTTP 会明文传输 Key 和内容，请勿在公共 Wi-Fi 中开启。",
+    "lanAddress": "局域网监听地址",
+    "invalidPort": "端口必须是 1 到 65535 之间的整数",
+    "portSaved": "端口设置已保存",
+    "invalidLanAddressExample": "请先填写有效的局域网 IPv4 地址，例如 192.168.1.20",
+    "invalidLanAddress": "请输入有效的局域网 IPv4 地址",
+    "lanClosed": "局域网访问已关闭",
+    "lanOpened": "局域网访问已开启",
+    "lanAddressSaved": "局域网地址已保存"
+  },
+  "key": {
+    "title": "API Key",
+    "description": "一个永久 Key 用于所有已公开能力。重新生成后旧 Key 会立即失效。",
+    "notCreated": "尚未创建",
+    "create": "创建 Key",
+    "created": "API Key 已创建，可以随时显示、隐藏或复制",
+    "createFailed": "创建 API Key 失败",
+    "regenerate": "重新生成",
+    "regenerateTitle": "重新生成 API Key",
+    "regenerateSubtitle": "所有正在使用旧 Key 的集成会立即失效",
+    "regenerateMessage": "重新生成后，完整 Key 只在当前页面显示。请及时复制并更新浏览器插件、CLI 或其他软件。",
+    "regenerateConfirm": "重新生成",
+    "regenerateSuccess": "API Key 已重新生成",
+    "regenerateFailed": "重新生成 API Key 失败",
+    "show": "显示",
+    "hide": "隐藏",
+    "copy": "复制",
+    "copied": "API Key 已复制",
+    "readFailed": "读取 API Key 失败",
+    "unreadable": "当前系统无法读取已保存的 API Key，请重新生成"
+  },
+  "api": {
+    "title": "接口速查",
+    "guide": "以下 5 个是最常用的核心接口，点击任意一行查看请求 / 响应示例。完整接口列表、参数说明与错误码请查阅官方文档。",
+    "requestAddress": "请求地址",
+    "baseAddressCopied": "基础地址已复制",
+    "coreFooter": "以上为核心接口，更多接口与错误码见文档",
+    "openDocs": "查看官方文档",
+    "detailsFooter": "更多接口、参数与错误码",
+    "detailsTitle": "要点",
+    "requestExample": "请求示例",
+    "responseExample": "响应示例",
+    "requestBody": "请求体",
+    "streamResponse": "响应示例（流式）",
+    "streamEvents": "响应事件（流式）",
+    "authRequired": "需要 API Key",
+    "authNotRequired": "无需 API Key",
+    "endpointCopied": "接口地址已复制",
+    "clipboardCopied": "已复制到剪贴板",
+    "groups": {
+      "openai": "OpenAI 兼容",
+      "debug": "服务调试"
+    },
+    "examples": {
+      "chatSystem": "回答要简洁",
+      "chatUser": "介绍一下当前项目",
+      "chatResponse": "你好",
+      "responsesInstructions": "回答简洁并给出来源",
+      "responsesInput": "搜索并总结相关资料",
+      "responsesCompletedComment": "// 含 usage 与 reviva_usage"
+    },
+    "endpoints": {
+      "models": {
+        "name": "模型列表",
+        "description": "获取可作为 OpenAI model 调用的普通 Agent 列表，返回 OpenAI 兼容的 models list 格式。",
+        "notes": ["也支持 GET /v1/models/:agentId 查询单个模型"]
+      },
+      "chat": {
+        "name": "对话调用（推荐）",
+        "description": "OpenAI 兼容的 Agent 调用入口。请求中的 model 填 Reviva 的 agentId，支持标准 messages 与 stream 字段。",
+        "notes": [
+          "model 填 Reviva 的 agentId，而非供应商模型名",
+          "messages[].content 支持多模态（text + image_url），单张图片约 10 MB",
+          "默认临时会话，传入 conversationId 才会长期保留对话",
+          "推理内容在 reasoning_content，不混入正文 content",
+          "流式返回 usage 需设置 stream_options.include_usage=true"
+        ]
+      },
+      "responses": {
+        "name": "Responses 调用",
+        "description": "OpenAI Responses 风格的调用入口，model 同样填 agentId，支持内置 web_search 工具与推理强度控制。",
+        "notes": [
+          "web_search 仅使用 Agent 已配置的联网工具，不会扩大权限",
+          "reasoning.effort 支持 minimal / low / medium / high / xhigh",
+          "客户端自定义 function 工具首期不支持"
+        ]
+      },
+      "health": {
+        "name": "健康检查",
+        "description": "返回非敏感服务信息，无需 API Key。客户端启动或排查连通性时应优先调用此接口。",
+        "notes": ["无需 API Key，可用于连通性探测", "建议客户端启动时先调用 /health，再调用 /capabilities"]
+      },
+      "gatewayStatus": {
+        "name": "服务状态",
+        "description": "返回当前会话的服务状态、监听地址与 API Key 的非敏感状态，不会返回完整 Key。",
+        "notes": ["需要 API Key", "不会返回完整 API Key，仅返回 hint", "另有 /gateway/audit-logs 与 /gateway/diagnostics 可供排查"]
+      }
+    }
+  },
+  "errors": {
+    "readStatus": "无法读取本地开放服务状态",
+    "saveSettings": "保存本地开放服务设置失败",
+    "copyFailed": "复制失败，请手动复制"
+  }
+}

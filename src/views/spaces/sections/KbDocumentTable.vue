@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import {
   docStatusDotClass,
   docStatusMeta,
@@ -16,7 +17,7 @@ defineProps({
   loading: { type: Boolean, default: false },
   error: { type: String, default: '' },
   readonly: { type: Boolean, default: false },
-  emptyText: { type: String, default: '暂无文档' },
+  emptyText: { type: String, default: t('knowledge.spaces.sections.kb-document-table.no-documents-yet') },
 })
 
 const emit = defineEmits(['delete', 'refresh', 'page-change'])
@@ -32,7 +33,7 @@ const emit = defineEmits(['delete', 'refresh', 'page-change'])
         <i class="ri-error-warning-line text-[28px] text-red-400" />
         <p class="mt-2 text-[13px] font-medium">{{ error }}</p>
         <button class="mt-3 text-[12px] text-brand-400 font-medium" @click="emit('refresh')">
-          重新加载
+          {{ $t('knowledge.spaces.sections.kb-document-table.reload') }}
         </button>
       </div>
     </div>
@@ -43,10 +44,10 @@ const emit = defineEmits(['delete', 'refresh', 'page-change'])
           class="sticky top-0 z-10 border-b text-[11px] font-semibold uppercase tracking-wider"
           :class="isDark ? 'bg-d1/95 border-d4 text-wt-dim' : 'bg-l3/95 border-bdrF text-lt-aux'">
           <tr>
-            <th class="w-[44%] py-2.5 pl-4 pr-2">文件名</th>
-            <th class="w-[16%] py-2.5 px-2">状态</th>
-            <th class="w-[12%] py-2.5 px-2 text-right">大小</th>
-            <th class="w-[20%] py-2.5 px-2 text-right">更新时间</th>
+            <th class="w-[44%] py-2.5 pl-4 pr-2">{{ $t('knowledge.spaces.sections.kb-document-table.file-name') }}</th>
+            <th class="w-[16%] py-2.5 px-2">{{ $t('knowledge.spaces.sections.kb-document-table.status') }}</th>
+            <th class="w-[12%] py-2.5 px-2 text-right">{{ $t('knowledge.spaces.sections.kb-document-table.size') }}</th>
+            <th class="w-[20%] py-2.5 px-2 text-right">{{ $t('knowledge.spaces.sections.kb-document-table.updated') }}</th>
             <th class="w-[8%] py-2.5 pl-2 pr-4 text-right"></th>
           </tr>
         </thead>
@@ -113,11 +114,11 @@ const emit = defineEmits(['delete', 'refresh', 'page-change'])
                 v-if="!readonly"
                 class="h-7 w-7 rounded-md inline-flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all"
                 :class="isDark ? 'text-wt-dim hover:text-red-400 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-600 hover:bg-red-50'"
-                title="删除文档"
+                :title="$t('knowledge.spaces.sections.kb-document-table.delete-document')"
                 @click="emit('delete', doc)">
                 <i class="ri-delete-bin-line text-[14px]" />
               </button>
-              <span v-else class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">只读</span>
+              <span v-else class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.kb-document-table.read-only') }}</span>
             </td>
           </tr>
         </tbody>
@@ -142,7 +143,7 @@ const emit = defineEmits(['delete', 'refresh', 'page-change'])
       class="h-11 px-4 border-t flex items-center justify-between shrink-0"
       :class="isDark ? 'border-d4 bg-d1/60' : 'border-bdrF bg-l3/50'">
       <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-        共 {{ entry.total || docs.length }} 个文档
+        {{ $t('knowledge.spaces.sections.kb-document-table.total') }} {{ entry.total || docs.length }} {{ $t('knowledge.spaces.sections.kb-document-table.documents') }}
       </span>
 
       <div class="flex items-center gap-1.5">

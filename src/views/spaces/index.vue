@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -54,9 +55,9 @@ const selectedDocs = computed(() => (selectedKbId.value ? spacesStore.getDocs(se
 const selectedReadonly = computed(() => isReadonlyKb(selectedKB.value))
 
 const scopeOptions = computed(() => [
-  { value: 'mine', label: '我的知识库', icon: 'ri-folder-3-line', count: spacesStore.kbs.length },
-  { value: 'system', label: '系统知识库', icon: 'ri-database-2-line', count: spacesStore.systemKbs.length },
-  { value: 'sources', label: '外部知识源', icon: 'ri-rocket-line', count: 0 },
+  { value: 'mine', label: t('knowledge.spaces.my-knowledge-bases'), icon: 'ri-folder-3-line', count: spacesStore.kbs.length },
+  { value: 'system', label: t('knowledge.spaces.system-knowledge-bases'), icon: 'ri-database-2-line', count: spacesStore.systemKbs.length },
+  { value: 'sources', label: t('knowledge.spaces.external-sources'), icon: 'ri-rocket-line', count: 0 },
 ])
 
 const filteredKbs = computed(() => {
@@ -85,26 +86,26 @@ async function ensureKbs() {
     spacesStore.loadSystemKbList(),
   ])
   const failed = results.find((r) => r.status === 'rejected')
-  if (failed) msg.error(failed.reason?.detail || failed.reason?.message || '加载知识库失败')
+  if (failed) msg.error(failed.reason?.detail || failed.reason?.message || t('knowledge.spaces.could-not-load-knowledge-bases'))
 }
 
 async function refreshCurrentList() {
   if (!userStore.isLoggedIn) {
-    msg.warning('请先登录')
+    msg.warning(t('knowledge.spaces.please-sign-in-first'))
     return
   }
   try {
     if (activeScope.value === 'system') await spacesStore.refreshSystemKbList()
     else await spacesStore.refreshKbList()
-    msg.success('已刷新')
+    msg.success(t('knowledge.spaces.refreshed'))
   } catch (e) {
-    msg.error(e?.detail || '刷新失败')
+    msg.error(e?.detail || t('knowledge.spaces.could-not-refresh'))
   }
 }
 
 async function refreshAll() {
   if (!userStore.isLoggedIn) {
-    msg.warning('请先登录')
+    msg.warning(t('knowledge.spaces.please-sign-in-first'))
     return
   }
   try {
@@ -115,9 +116,9 @@ async function refreshAll() {
     if (selectedKB.value) {
       await refreshDocs()
     }
-    msg.success('已刷新')
+    msg.success(t('knowledge.spaces.refreshed'))
   } catch (e) {
-    msg.error(e?.detail || '刷新失败')
+    msg.error(e?.detail || t('knowledge.spaces.could-not-refresh'))
   }
 }
 
@@ -134,7 +135,7 @@ async function selectKb(kb) {
   try {
     await spacesStore.loadDocs(kb.id, { params: { page: 1, pageSize: selectedDocsEntry.value.pageSize || 50 } })
   } catch (e) {
-    msg.error(e?.detail || '加载文档失败')
+    msg.error(e?.detail || t('knowledge.spaces.could-not-load-documents'))
   }
 }
 
@@ -149,7 +150,7 @@ async function refreshDocs(params = {}) {
       sortOrder: 'desc',
     })
   } catch (e) {
-    msg.error(e?.detail || '加载文档失败')
+    msg.error(e?.detail || t('knowledge.spaces.could-not-load-documents'))
   }
 }
 
@@ -163,14 +164,14 @@ async function createKb(payload) {
   creating.value = true
   try {
     const kb = await spacesStore.createKb(payload)
-    msg.success('知识库已创建')
+    msg.success(t('knowledge.spaces.knowledge-base-created'))
     showCreateModal.value = false
     activeScope.value = 'mine'
     selectedKbId.value = kb.id
     statusFilter.value = 'all'
     await spacesStore.loadDocs(kb.id, { force: true, params: { page: 1, pageSize: 50 } }).catch(() => {})
   } catch (e) {
-    msg.error(e?.detail || '创建失败')
+    msg.error(e?.detail || t('knowledge.spaces.could-not-create'))
   } finally {
     creating.value = false
   }
@@ -179,7 +180,7 @@ async function createKb(payload) {
 function openEdit(kb = selectedKB.value) {
   if (!kb) return
   if (isReadonlyKb(kb)) {
-    msg.warning('系统知识库不可编辑')
+    msg.warning(t('knowledge.spaces.system-knowledge-bases-cannot-be-edited'))
     return
   }
   editMode.value = 'edit'
@@ -190,7 +191,7 @@ function openEdit(kb = selectedKB.value) {
 function openRename(kb = selectedKB.value) {
   if (!kb) return
   if (isReadonlyKb(kb)) {
-    msg.warning('系统知识库不可重命名')
+    msg.warning(t('knowledge.spaces.system-knowledge-bases-cannot-be-renamed'))
     return
   }
   editMode.value = 'rename'
@@ -203,10 +204,10 @@ async function saveKb({ id, payload }) {
   editing.value = true
   try {
     await spacesStore.updateKb(id, payload)
-    msg.success('知识库已更新')
+    msg.success(t('knowledge.spaces.knowledge-base-updated'))
     showEditModal.value = false
   } catch (e) {
-    msg.error(e?.detail || '保存失败')
+    msg.error(e?.detail || t('knowledge.spaces.could-not-save'))
   } finally {
     editing.value = false
   }
@@ -214,11 +215,11 @@ async function saveKb({ id, payload }) {
 
 function openImport(kb = selectedKB.value) {
   if (!kb) {
-    msg.warning('请先选择知识库')
+    msg.warning(t('knowledge.spaces.select-a-knowledge-base-first'))
     return
   }
   if (isReadonlyKb(kb)) {
-    msg.warning('系统知识库不可导入文档')
+    msg.warning(t('knowledge.spaces.documents-cannot-be-imported-into-system-knowledge-bas'))
     return
   }
   importTargetId.value = kb.id
@@ -230,11 +231,11 @@ async function importDocs({ kbId, files }) {
   importing.value = true
   try {
     await spacesStore.uploadDocs(kbId, files)
-    msg.success('上传成功')
+    msg.success(t('knowledge.spaces.upload-complete'))
     showImportModal.value = false
     if (selectedKbId.value === kbId) await refreshDocs({ page: 1 })
   } catch (e) {
-    msg.error(e?.detail || '上传失败')
+    msg.error(e?.detail || t('knowledge.spaces.upload-failed'))
   } finally {
     importing.value = false
   }
@@ -242,7 +243,7 @@ async function importDocs({ kbId, files }) {
 
 function askDeleteKb(kb) {
   if (isReadonlyKb(kb)) {
-    msg.warning('系统知识库不可删除')
+    msg.warning(t('knowledge.spaces.system-knowledge-bases-cannot-be-deleted'))
     return
   }
   confirmDelete.value = { type: 'space', id: kb.id, name: kb.name }
@@ -251,7 +252,7 @@ function askDeleteKb(kb) {
 function askDeleteDoc(doc) {
   if (!selectedKB.value) return
   if (selectedReadonly.value) {
-    msg.warning('系统知识库文档不可删除')
+    msg.warning(t('knowledge.spaces.documents-in-system-knowledge-bases-cannot-be-deleted'))
     return
   }
   confirmDelete.value = {
@@ -269,7 +270,7 @@ async function confirmDeleteTarget(target) {
     if (target.type === 'space') {
       await spacesStore.deleteKb(target.id)
       if (selectedKbId.value === target.id) selectedKbId.value = ''
-      msg.success('知识库已删除')
+      msg.success(t('knowledge.spaces.knowledge-base-deleted'))
     } else {
       await spacesStore.deleteDoc(target.kbId, target.id)
       const entry = spacesStore.getDocsEntry(target.kbId)
@@ -278,11 +279,11 @@ async function confirmDeleteTarget(target) {
       } else {
         await spacesStore.refreshDocs(target.kbId, { page: entry.page || 1, pageSize: entry.pageSize || 50 })
       }
-      msg.success('文档已删除')
+      msg.success(t('knowledge.spaces.document-deleted'))
     }
     confirmDelete.value = null
   } catch (e) {
-    msg.error(e?.detail || '删除失败')
+    msg.error(e?.detail || t('knowledge.spaces.could-not-delete'))
   } finally {
     deleting.value = false
   }
@@ -301,12 +302,12 @@ async function joinSystemKb(kb) {
   markSystemBusy(kb.id, true)
   try {
     await spacesStore.joinSystemKb(kb.id)
-    msg.success('已加入系统知识库')
+    msg.success(t('knowledge.spaces.system-knowledge-base-added'))
     if (selectedKbId.value === kb.id) {
       await spacesStore.loadDocs(kb.id, { force: true, params: { page: 1, pageSize: 50 } }).catch(() => {})
     }
   } catch (e) {
-    msg.error(e?.detail || '加入失败')
+    msg.error(e?.detail || t('knowledge.spaces.could-not-add-knowledge-base'))
   } finally {
     markSystemBusy(kb.id, false)
   }
@@ -317,10 +318,10 @@ async function leaveSystemKb(kb) {
   markSystemBusy(kb.id, true)
   try {
     await spacesStore.leaveSystemKb(kb.id)
-    msg.success('已移除系统知识库')
+    msg.success(t('knowledge.spaces.system-knowledge-base-removed'))
     if (activeScope.value === 'mine' && selectedKbId.value === kb.id) selectedKbId.value = ''
   } catch (e) {
-    msg.error(e?.detail || '移除失败')
+    msg.error(e?.detail || t('knowledge.spaces.could-not-remove'))
   } finally {
     markSystemBusy(kb.id, false)
   }
@@ -359,16 +360,16 @@ watch(activeTab, (tab) => {
        <button class="px-3 h-7 rounded-md text-[12px] transition-all"
          :class="[activeTab === 'cloud' ? (isDark ? 'bg-brand-400 text-d0 shadow-sm' : 'bg-brand-500 text-white shadow-sm') : (isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'), activeTab === 'cloud' ? 'font-bold' : 'font-medium']"
          @click="activeTab = 'cloud'">
-         <i class="ri-cloud-line text-[12px] mr-1" />内置云端知识库
+         <i class="ri-cloud-line text-[12px] mr-1" />{{ $t('knowledge.spaces.built-in-cloud-knowledge-bases') }}
        </button>
        <button class="px-3 h-7 rounded-md text-[12px] transition-all"
          :class="[activeTab === 'external' ? (isDark ? 'bg-brand-400 text-d0 shadow-sm' : 'bg-brand-500 text-white shadow-sm') : (isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'), activeTab === 'external' ? 'font-bold' : 'font-medium']"
          @click="activeTab = 'external'">
-         <i class="ri-rocket-line text-[12px] mr-1" />外部知识源
+         <i class="ri-rocket-line text-[12px] mr-1" />{{ $t('knowledge.spaces.external-sources') }}
        </button>
       </div>
      <div class="flex-1" />
-      <span class="text-[11px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">当前默认：{{ kbMode === 'cloud' ? '云端知识库' : '外部知识源' }}，对话时自动检索</span>
+      <span class="text-[11px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.spaces.current-default') }}{{ kbMode === 'cloud' ? t('knowledge.spaces.cloud-knowledge-base') : t('knowledge.spaces.external-sources') }}{{ $t('knowledge.spaces.searched-automatically-during-conversations') }}</span>
     </div>
 
     <!-- External knowledge sources tab -->
@@ -390,22 +391,22 @@ watch(activeTab, (tab) => {
               >
               <i class="ri-book-shelf-line text-[36px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
             </div>
-            <h2 class="text-[18px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">内置云端知识库即将支持</h2>
+            <h2 class="text-[18px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.spaces.built-in-cloud-knowledge-bases-are-coming-soon') }}</h2>
             <p class="mt-2 text-[13px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-              知识库能力正在开发中，未来将支持创建知识库、导入文档和管理资料，并逐步开放云端知识库。
+              {{ $t('knowledge.spaces.knowledge-bases-are-in-development-creating-knowledge') }}
             </p>
             <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
               <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
                 :class="isDark ? 'border-white/[0.08] bg-white/[0.03] text-wt-aux' : 'border-slate-200 bg-slate-50 text-lt-aux'">
-                <i class="ri-rocket-line text-[12px]" />即将支持
+                <i class="ri-rocket-line text-[12px]" />{{ $t('knowledge.spaces.coming-soon') }}
               </span>
               <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
                 :class="isDark ? 'border-white/[0.08] bg-white/[0.03] text-wt-aux' : 'border-slate-200 bg-slate-50 text-lt-aux'">
-                <i class="ri-cloud-line text-[12px]" />未来开放云端
+                <i class="ri-cloud-line text-[12px]" />{{ $t('knowledge.spaces.cloud-access-planned') }}
               </span>
               <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
                 :class="isDark ? 'border-white/[0.08] bg-white/[0.03] text-wt-aux' : 'border-slate-200 bg-slate-50 text-lt-aux'">
-                <i class="ri-server-line text-[12px]" />支持私有化部署
+                <i class="ri-server-line text-[12px]" />{{ $t('knowledge.spaces.private-deployment-supported') }}
               </span>
             </div>
           </section>
@@ -420,16 +421,16 @@ watch(activeTab, (tab) => {
                <i class="ri-customer-service-2-line text-[18px] text-brand-400" />
              </div>
              <div class="min-w-0 flex-1">
-              <h3 class="text-[14px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">您还没有知识库？</h3>
+              <h3 class="text-[14px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.spaces.need-a-knowledge-base') }}</h3>
                <p class="mt-1 text-[12px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-                如果您还没有知识库，或者需要部署搭建，可以联系作者咨询。作者可协助私有化部署个人知识库，也可接入已有的外部知识源。
+                {{ $t('knowledge.spaces.contact-the-developer-for-help-setting-up-a-private-kn') }}
                </p>
                 <button
                   class="mt-3 h-8 px-3.5 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1.5 transition-all active:scale-[0.98]"
                   :class="isDark ? 'bg-white text-slate-950 hover:bg-slate-200' : 'bg-slate-950 text-white hover:bg-slate-800 shadow-sm'"
                   @click="router.push({ name: 'SettingsAuthor' })">
                   <i class="ri-user-voice-line text-[14px]" />
-                  联系作者咨询
+                  {{ $t('knowledge.spaces.contact-the-developer') }}
                 </button>
              </div>
            </div>

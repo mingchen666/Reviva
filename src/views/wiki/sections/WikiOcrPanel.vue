@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -14,27 +15,27 @@ const enabledCount = computed(() => supportedProviders.value.filter(item => item
 const totalCount = computed(() => supportedProviders.value.length)
 const pendingCount = computed(() => props.jobs.filter(item => ['pending', 'running', 'failed'].includes(item.status)).length)
 const hintText = computed(() => {
-  if (!totalCount.value) return '扫描、图片型、混合型或本地抽取失败的 PDF 会等待配置 OCR 服务后继续处理'
-  if (!enabledCount.value) return '已有 OCR 服务，但当前没有启用项'
-  return '需要 OCR/版面解析的 PDF 会自动调用已启用服务'
+  if (!totalCount.value) return t('knowledge.wiki.sections.wiki-ocr-panel.scanned-image-based-mixed-or-locally-unreadable-pdfs-n')
+  if (!enabledCount.value) return t('knowledge.wiki.sections.wiki-ocr-panel.ocr-services-are-configured-but-none-are-enabled')
+  return t('knowledge.wiki.sections.wiki-ocr-panel.pdfs-that-need-ocr-or-layout-parsing-automatically-use')
 })
 </script>
 
 <template>
   <section>
     <div class="flex items-center justify-between">
-      <h2 class="section-title" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">自动 OCR</h2>
+      <h2 class="section-title" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-ocr-panel.automatic-ocr') }}</h2>
       <button
         class="h-7 px-2 rounded-md text-[11px] flex items-center gap-1"
         :class="isDark ? 'text-brand-400 hover:bg-brand-400/10' : 'text-brand-500 hover:bg-brand-50'"
         @click="emit('configure')">
         <i class="ri-settings-3-line text-[12px]" />
-        设置
+        {{ $t('knowledge.wiki.sections.wiki-ocr-panel.settings') }}
       </button>
     </div>
     <div class="mt-2 ocr-box" :class="isDark ? 'bg-d0 text-wt-dim border border-bdr' : 'bg-white text-lt-aux border border-bdrF'">
-      <span class="inline-flex items-center gap-1"><i class="ri-toggle-line text-[12px]" />启用 {{ enabledCount }} / {{ totalCount }}</span>
-      <span class="inline-flex items-center gap-1"><i class="ri-loader-4-line text-[12px]" />任务 {{ pendingCount }}</span>
+      <span class="inline-flex items-center gap-1"><i class="ri-toggle-line text-[12px]" />{{ $t('knowledge.wiki.sections.wiki-ocr-panel.enable') }} {{ enabledCount }} / {{ totalCount }}</span>
+      <span class="inline-flex items-center gap-1"><i class="ri-loader-4-line text-[12px]" />{{ $t('knowledge.wiki.sections.wiki-ocr-panel.tasks') }} {{ pendingCount }}</span>
     </div>
     <p class="mt-1.5 text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ hintText }}</p>
   </section>

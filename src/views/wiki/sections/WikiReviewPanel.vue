@@ -1,4 +1,5 @@
 <script setup>
+import { resolvedLocale, t } from '@/i18n'
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -17,23 +18,27 @@ const showApplyConfirm = ref(false)
 const highRiskAcknowledged = ref(false)
 
 const statusLabels = {
-  pending_review: '待审核',
-  confirmed: '已确认',
-  applied: '已应用',
-  rejected: '已拒绝',
+  get pending_review() { return t('knowledge.wiki.sections.wiki-review-panel.needs-review') },
+  get confirmed() { return t('knowledge.wiki.sections.wiki-review-panel.confirmed') },
+  get applied() { return t('knowledge.wiki.sections.wiki-review-panel.applied') },
+  get rejected() { return t('knowledge.wiki.sections.wiki-review-panel.rejected') },
 }
-const riskLabels = { low: '低风险', medium: '中风险', high: '高风险' }
+const riskLabels = {
+  get low() { return t('knowledge.wiki.sections.wiki-review-panel.low-risk') },
+  get medium() { return t('knowledge.wiki.sections.wiki-review-panel.medium-risk') },
+  get high() { return t('knowledge.wiki.sections.wiki-review-panel.high-risk') },
+}
 
 const selectedId = computed(() => selectedProposal.value?.proposal_id || '')
 const contentMode = ref('diff')
-const contentTabs = [
-  { value: 'diff', label: '变更对比' },
-  { value: 'old_content', label: '原内容' },
-  { value: 'new_content', label: '新内容' },
-]
+const contentTabs = computed(() => [
+  { value: 'diff', label: t('knowledge.wiki.sections.wiki-review-panel.compare-changes') },
+  { value: 'old_content', label: t('knowledge.wiki.sections.wiki-review-panel.before') },
+  { value: 'new_content', label: t('knowledge.wiki.sections.wiki-review-panel.after') },
+])
 const applyConfirmText = computed(() => {
-  const title = selectedProposal.value?.title || '该提案'
-  return selectedProposal.value?.risk === 'high' ? `确认应用高风险提案「${title}」？` : `确认应用提案「${title}」？`
+  const title = selectedProposal.value?.title || t('knowledge.wiki.sections.wiki-review-panel.this-proposal')
+  return selectedProposal.value?.risk === 'high' ? t('knowledge.wiki.sections.wiki-review-panel.apply-the-high-risk-proposal-value', { value1: (title) }) : t('knowledge.wiki.sections.wiki-review-panel.apply-the-proposal-value', { value1: (title) })
 })
 const canApplySelected = computed(() =>
   selectedProposal.value &&
@@ -53,11 +58,11 @@ function riskLabel(risk) {
 
 function formatDate(value) {
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(resolvedLocale.value, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
 function idList(ids) {
-  return (Array.isArray(ids) ? ids : []).join(', ') || '无'
+  return (Array.isArray(ids) ? ids : []).join(', ') || t('knowledge.wiki.sections.wiki-review-panel.none')
 }
 
 function openApplyConfirm() {
@@ -78,47 +83,47 @@ function confirmApply() {
 
 <template>
   <div class="wiki-review-content" :class="{ 'is-dark': isDark }">
-    <section class="review-section" aria-label="提案审核">
+    <section class="review-section" :aria-label="$t('knowledge.wiki.sections.wiki-review-panel.proposal-review')">
       <div class="section-heading">
-        <div><h3>待审核提案 <span class="count-badge" :class="{ pending: proposals.length > 0 }">{{ proposals.length }}</span></h3><p class="muted">低、中风险可自动应用；高风险需人工确认。</p></div>
-        <button class="action-button" :disabled="loading || reviewBusy" @click="emit('refresh')"><i :class="loading ? 'ri-loader-4-line spin' : 'ri-refresh-line'" />刷新</button>
+        <div><h3>{{ $t('knowledge.wiki.sections.wiki-review-panel.proposals-awaiting-review') }} <span class="count-badge" :class="{ pending: proposals.length > 0 }">{{ proposals.length }}</span></h3><p class="muted">{{ $t('knowledge.wiki.sections.wiki-review-panel.low-and-medium-risk-proposals-may-be-applied-automatic') }}</p></div>
+        <button class="action-button" :disabled="loading || reviewBusy" @click="emit('refresh')"><i :class="loading ? 'ri-loader-4-line spin' : 'ri-refresh-line'" />{{ $t('knowledge.wiki.sections.wiki-review-panel.refresh') }}</button>
       </div>
       <p v-if="actionError" class="notice error" role="alert">{{ actionError }}</p>
-      <div v-if="loading && !proposals.length" class="empty-state" role="status"><i class="ri-loader-4-line spin" /><p>正在加载当前 Wiki 的提案</p></div>
-      <div v-else-if="!proposals.length" class="empty-state"><i class="ri-inbox-archive-line" /><h4>当前 Wiki 没有待审核提案</h4><p>需要人工确认的改动会出现在这里。</p></div>
+      <div v-if="loading && !proposals.length" class="empty-state" role="status"><i class="ri-loader-4-line spin" /><p>{{ $t('knowledge.wiki.sections.wiki-review-panel.loading-proposals-for-this-wiki') }}</p></div>
+      <div v-else-if="!proposals.length" class="empty-state"><i class="ri-inbox-archive-line" /><h4>{{ $t('knowledge.wiki.sections.wiki-review-panel.no-proposals-awaiting-review-in-this-wiki') }}</h4><p>{{ $t('knowledge.wiki.sections.wiki-review-panel.changes-that-need-your-approval-will-appear-here') }}</p></div>
       <div v-else class="proposal-list">
         <button v-for="proposal in proposals" :key="proposal.proposal_id" class="proposal-item" :class="{ selected: selectedId === proposal.proposal_id }"
           :aria-pressed="selectedId === proposal.proposal_id" :disabled="reviewBusy" @click="emit('select', proposal)">
           <div class="proposal-title"><span :title="proposal.title">{{ proposal.title }}</span><span class="risk-badge" :class="proposal.risk">{{ riskLabel(proposal.risk) }}</span></div>
           <p class="page-path" :title="proposal.page_path">{{ proposal.page_path }}</p>
-          <div class="proposal-meta"><span class="status-badge" :class="proposal.status">{{ statusLabel(proposal.status) }}</span><span>{{ (proposal.source_ids || []).length }} 来源 · {{ (proposal.passage_ids || []).length }} 证据</span><time>{{ formatDate(proposal.created_at) }}</time></div>
-          <p v-if="proposal.auto_apply_failed" class="inline-error">自动应用失败：{{ proposal.auto_apply_failed }}</p>
+          <div class="proposal-meta"><span class="status-badge" :class="proposal.status">{{ statusLabel(proposal.status) }}</span><span>{{ (proposal.source_ids || []).length }} {{ $t('knowledge.wiki.sections.wiki-review-panel.sources') }} {{ (proposal.passage_ids || []).length }} {{ $t('knowledge.wiki.sections.wiki-review-panel.evidence') }}</span><time>{{ formatDate(proposal.created_at) }}</time></div>
+          <p v-if="proposal.auto_apply_failed" class="inline-error">{{ $t('knowledge.wiki.sections.wiki-review-panel.auto-apply-failed') }}{{ proposal.auto_apply_failed }}</p>
         </button>
       </div>
 
-      <section v-if="selectedProposal" class="proposal-detail" aria-label="提案详情">
-        <div class="detail-heading"><span class="eyebrow">提案详情</span><span class="status-badge" :class="selectedProposal.status">{{ statusLabel(selectedProposal.status) }}</span></div>
+      <section v-if="selectedProposal" class="proposal-detail" :aria-label="$t('knowledge.wiki.sections.wiki-review-panel.proposal-details')">
+        <div class="detail-heading"><span class="eyebrow">{{ $t('knowledge.wiki.sections.wiki-review-panel.proposal-details') }}</span><span class="status-badge" :class="selectedProposal.status">{{ statusLabel(selectedProposal.status) }}</span></div>
         <h4 class="detail-title">{{ selectedProposal.title }}</h4>
         <p class="detail-path">{{ selectedProposal.page_path }}</p>
-        <div v-if="selectedProposal.risk === 'high'" class="notice warning"><strong><i class="ri-alert-line" />高风险修改</strong><p>可能删除、替换或大幅改写内容，请检查下方改动后再应用。</p></div>
-        <p v-if="selectedProposal.auto_apply_failed" class="notice error">自动应用失败：{{ selectedProposal.auto_apply_failed }}</p>
-        <div class="reason-block"><h5>修改原因</h5><p>{{ selectedProposal.reason || '未提供说明' }}</p></div>
+        <div v-if="selectedProposal.risk === 'high'" class="notice warning"><strong><i class="ri-alert-line" />{{ $t('knowledge.wiki.sections.wiki-review-panel.high-risk-change') }}</strong><p>{{ $t('knowledge.wiki.sections.wiki-review-panel.this-may-delete-replace-or-substantially-rewrite-conte') }}</p></div>
+        <p v-if="selectedProposal.auto_apply_failed" class="notice error">{{ $t('knowledge.wiki.sections.wiki-review-panel.auto-apply-failed') }}{{ selectedProposal.auto_apply_failed }}</p>
+        <div class="reason-block"><h5>{{ $t('knowledge.wiki.sections.wiki-review-panel.reason-for-change') }}</h5><p>{{ selectedProposal.reason || t('knowledge.wiki.sections.wiki-review-panel.no-explanation-provided') }}</p></div>
         <div class="content-preview">
-          <div class="preview-tabs" role="group" aria-label="查看提案内容">
+          <div class="preview-tabs" role="group" :aria-label="$t('knowledge.wiki.sections.wiki-review-panel.view-proposal-content')">
             <button v-for="item in contentTabs" :key="item.value" :aria-pressed="contentMode === item.value" :class="{ active: contentMode === item.value }" @click="contentMode = item.value">{{ item.label }}</button>
           </div>
-          <pre tabindex="0" :aria-label="contentTabs.find(item => item.value === contentMode)?.label">{{ selectedProposal[contentMode] || (contentMode === 'diff' ? '（无变化）' : '（空）') }}</pre>
+          <pre tabindex="0" :aria-label="contentTabs.find(item => item.value === contentMode)?.label">{{ selectedProposal[contentMode] || (contentMode === 'diff' ? t('knowledge.wiki.sections.wiki-review-panel.no-changes') : t('knowledge.wiki.sections.wiki-review-panel.empty')) }}</pre>
         </div>
-        <details class="evidence-details"><summary>引用依据 <span>{{ (selectedProposal.source_ids || []).length }} 来源 · {{ (selectedProposal.passage_ids || []).length }} 证据</span></summary><h5>来源 ID</h5><p>{{ idList(selectedProposal.source_ids) }}</p><h5>证据片段 ID</h5><p>{{ idList(selectedProposal.passage_ids) }}</p></details>
+        <details class="evidence-details"><summary>{{ $t('knowledge.wiki.sections.wiki-review-panel.citation-evidence') }} <span>{{ (selectedProposal.source_ids || []).length }} {{ $t('knowledge.wiki.sections.wiki-review-panel.sources') }} {{ (selectedProposal.passage_ids || []).length }} {{ $t('knowledge.wiki.sections.wiki-review-panel.evidence') }}</span></summary><h5>{{ $t('knowledge.wiki.sections.wiki-review-panel.source-id') }}</h5><p>{{ idList(selectedProposal.source_ids) }}</p><h5>{{ $t('knowledge.wiki.sections.wiki-review-panel.evidence-excerpt-id') }}</h5><p>{{ idList(selectedProposal.passage_ids) }}</p></details>
         <div class="review-actions">
-          <button class="action-button" :disabled="reviewBusy || selectedProposal.status !== 'pending_review'" @click="emit('reject', selectedProposal)">拒绝</button>
-          <button class="action-button" :disabled="reviewBusy || selectedProposal.status !== 'pending_review'" @click="emit('confirm', selectedProposal)">标记确认</button>
-          <button class="action-button primary" :disabled="reviewBusy || !['pending_review', 'confirmed'].includes(selectedProposal.status)" @click="openApplyConfirm"><i :class="reviewBusy ? 'ri-loader-4-line spin' : 'ri-check-line'" />应用提案</button>
+          <button class="action-button" :disabled="reviewBusy || selectedProposal.status !== 'pending_review'" @click="emit('reject', selectedProposal)">{{ $t('knowledge.wiki.sections.wiki-review-panel.reject') }}</button>
+          <button class="action-button" :disabled="reviewBusy || selectedProposal.status !== 'pending_review'" @click="emit('confirm', selectedProposal)">{{ $t('knowledge.wiki.sections.wiki-review-panel.confirm') }}</button>
+          <button class="action-button primary" :disabled="reviewBusy || !['pending_review', 'confirmed'].includes(selectedProposal.status)" @click="openApplyConfirm"><i :class="reviewBusy ? 'ri-loader-4-line spin' : 'ri-check-line'" />{{ $t('knowledge.wiki.sections.wiki-review-panel.apply-proposal') }}</button>
         </div>
-        <div v-if="showApplyConfirm" class="apply-confirm" :class="{ 'high-risk': selectedProposal.risk === 'high' }" role="group" aria-label="确认写入提案">
-          <h5>{{ applyConfirmText }}</h5><p>应用后将更新此 Wiki 的页面。若页面已被修改，会要求重新生成提案。</p>
-          <label v-if="selectedProposal.risk === 'high'"><input v-model="highRiskAcknowledged" type="checkbox" /><span>我已检查内容，确认应用这项高风险修改。</span></label>
-          <div class="confirm-actions"><button class="action-button" :disabled="reviewBusy" @click="showApplyConfirm = false">取消</button><button class="action-button primary" :disabled="reviewBusy || !canApplySelected" @click="confirmApply">确认写入</button></div>
+        <div v-if="showApplyConfirm" class="apply-confirm" :class="{ 'high-risk': selectedProposal.risk === 'high' }" role="group" :aria-label="$t('knowledge.wiki.sections.wiki-review-panel.confirm-proposal-write')">
+          <h5>{{ applyConfirmText }}</h5><p>{{ $t('knowledge.wiki.sections.wiki-review-panel.applying-updates-this-wiki-s-pages-if-a-page-has-chang') }}</p>
+          <label v-if="selectedProposal.risk === 'high'"><input v-model="highRiskAcknowledged" type="checkbox" /><span>{{ $t('knowledge.wiki.sections.wiki-review-panel.i-reviewed-the-content-and-confirm-this-high-risk-chan') }}</span></label>
+          <div class="confirm-actions"><button class="action-button" :disabled="reviewBusy" @click="showApplyConfirm = false">{{ $t('knowledge.wiki.sections.wiki-review-panel.cancel') }}</button><button class="action-button primary" :disabled="reviewBusy || !canApplySelected" @click="confirmApply">{{ $t('knowledge.wiki.sections.wiki-review-panel.confirm-and-apply') }}</button></div>
         </div>
       </section>
     </section>

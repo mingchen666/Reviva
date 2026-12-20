@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed } from 'vue'
 import DocumentProcessingBadge from './DocumentProcessingBadge.vue'
 
@@ -14,7 +15,7 @@ const isDir = computed(() => props.item.isDirectory)
 const ext = computed(() => (props.item.name || '').split('.').pop().toLowerCase())
 
 const typeLabel = computed(() => {
-  if (isDir.value) return '文件夹'
+  if (isDir.value) return t('knowledge.docs.sections.doc-list-row.folder')
   const map = {
     pdf: 'PDF', md: 'Markdown', markdown: 'Markdown', docx: 'Word', doc: 'Word',
     txt: 'Text', xlsx: 'Excel', xls: 'Excel', pptx: 'PPT', ppt: 'PPT',
@@ -123,24 +124,24 @@ function formatDate(isoStr) {
       <button v-if="!isDir" @click.stop="emit('preview', item)"
         class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors"
         :class="isDark ? 'text-wt-dim hover:text-brand-400 hover:bg-brand-400/12' : 'text-lt-aux hover:text-brand-500 hover:bg-brand-50'"
-        title="预览">
+        :title="$t('knowledge.docs.sections.doc-list-row.preview')">
         <i class="ri-eye-line text-[12px]" />
       </button>
       <button @click.stop="emit('chat', item)"
         class="h-7 px-2.5 rounded-lg text-[10px] font-medium flex items-center gap-1 transition-colors"
         :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-        <i class="ri-chat-1-line text-[11px]" />对话
+        <i class="ri-chat-1-line text-[11px]" />{{ $t('knowledge.docs.sections.doc-list-row.conversation') }}
       </button>
       <button @click.stop="emit('rename', item)"
         class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors"
         :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-d4' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-        title="重命名">
+        :title="$t('knowledge.docs.sections.doc-list-row.rename')">
         <i class="ri-edit-line text-[12px]" />
       </button>
       <button @click.stop="emit('delete', item)"
         class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors"
         :class="isDark ? 'text-wt-dim hover:text-red-400 hover:bg-red-400/10' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'"
-        title="删除">
+        :title="$t('knowledge.docs.sections.doc-list-row.delete')">
         <i class="ri-delete-bin-line text-[12px]" />
       </button>
     </div>

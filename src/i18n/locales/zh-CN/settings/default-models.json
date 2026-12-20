@@ -1,0 +1,13 @@
+{
+  "title": "默认模型配置",
+  "intro": "为不同场景指定默认模型，确保各功能模块使用最适合的 LLM。视觉理解模型用于 Agent 的 vision_analyze 工具兜底；直接发送图片仍需要当前对话模型支持视觉。",
+  "unselected": "未选择模型", "search": "搜索模型…", "noMatch": "无匹配模型", "empty": "暂无可用模型，请在模型服务中启用支持此用途的模型。",
+  "tips": "选择建议",
+  "failed": "无法保存默认模型，请重试。",
+  "chat": { "label": "Agent默认模型", "desc": "学习工作台Agent对话与日常问答使用的默认模型", "tip": "对话场景推荐均衡模型，性价比最优" },
+  "skill": { "label": "Skill 生成", "desc": "AI 创建和生成自定义 Skill 时使用的默认模型", "tip": "Skill 生成需要较强的指令理解和结构化输出能力" },
+  "vision": { "label": "视觉理解模型", "desc": "图片、截图、图表理解工具与按需视觉 OCR 使用的模型", "tip": "视觉理解模型需要具备视觉能力，用于图片理解工具、图表分析和少量图片文字提取" },
+  "titleModel": { "label": "对话标题生成", "desc": "自动生成对话标题时使用的模型", "tip": "标题生成推荐低成本快速模型（DeepSeek Chat），无需强推理" },
+  "translation": { "label": "翻译模型", "desc": "语言翻译时使用的默认模型", "tip": "翻译模型推荐低成本多语言模型（DeepSeek Chat），速度快效果好" },
+  "capabilities": { "tool_calling": "工具", "vision": "视觉", "search": "搜索", "vector": "向量", "reranking": "重排序" }
+}

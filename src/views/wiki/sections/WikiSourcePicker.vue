@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, ref, watch } from 'vue'
 import { useNotesStore } from '@/stores/notes'
 import { useSettingsStore } from '@/stores/settings'
@@ -30,7 +31,7 @@ const mediaExts = new Set(['mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'opus', 'm
 
 const breadcrumbs = computed(() => {
   const parts = currentPath.value.split('/').filter(Boolean)
-  const crumbs = [{ label: 'docs', path: '' }]
+  const crumbs = [{ label: t('knowledge.wiki.sections.wiki-source-picker.documents-root'), path: '' }]
   let acc = ''
   for (const part of parts) {
     acc += (acc ? '/' : '') + part
@@ -60,7 +61,7 @@ const webReady = computed(() => !!selectedWebProvider.value && !!selectedWebConf
 const validWebUrl = computed(() => /^https?:\/\/[^\s]+$/i.test(urlInput.value.trim()))
 
 function webJobStatus(job) {
-  return ({ pending: '排队中', running: '处理中', succeeded: '已完成', partial: '部分完成', failed: '失败', interrupted: '已中断' })[job.status] || job.status
+  return ({ pending: t('knowledge.wiki.sections.wiki-source-picker.queued'), running: t('knowledge.wiki.sections.wiki-source-picker.processing'), succeeded: t('knowledge.wiki.sections.wiki-source-picker.complete'), partial: t('knowledge.wiki.sections.wiki-source-picker.partially-complete'), failed: t('knowledge.wiki.sections.wiki-source-picker.failed'), interrupted: t('knowledge.wiki.sections.wiki-source-picker.interrupted') })[job.status] || job.status
 }
 
 watch(() => props.show, async (show) => {
@@ -128,7 +129,7 @@ function canAdd(item) {
 }
 
 function extBadge(item) {
-  if (item.isDirectory) return '目录'
+  if (item.isDirectory) return t('knowledge.wiki.sections.wiki-source-picker.directory')
   if (String(item.name || '').toLowerCase().endsWith('.media.md')) return 'MEDIA'
   return extOf(item.name).toUpperCase()
 }
@@ -171,8 +172,8 @@ function openItem(item) {
             <i class="ri-book-ai-line text-[18px]" />
           </div>
           <div class="flex-1 min-w-0">
-            <h2 class="text-[14px] font-semibold">添加 Wiki知识库来源</h2>
-            <p class="text-[11px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">从已授权 docs 和笔记库引用内容</p>
+            <h2 class="text-[14px] font-semibold">{{ $t('knowledge.wiki.sections.wiki-source-picker.add-wiki-knowledge-base-sources') }}</h2>
+            <p class="text-[11px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-source-picker.cite-content-from-authorized-documents-and-notes') }}</p>
           </div>
           <button class="h-8 w-8 rounded-lg flex items-center justify-center transition-colors shrink-0" :class="isDark ? 'text-wt-dim hover:text-wt-main hover:bg-white/5' : 'text-lt-aux hover:text-lt-main hover:bg-l4'" :disabled="busy" @click="emit('close')">
             <i class="ri-close-line text-[18px]" />
@@ -182,16 +183,16 @@ function openItem(item) {
         <div class="px-5 pt-3 pb-2.5 border-b shrink-0" :class="isDark ? 'border-d4' : 'border-bdrL'">
           <div class="seg" :class="isDark ? 'bg-d0 border border-d4' : 'bg-l2 border border-bdrL'">
             <button class="seg-btn" :class="activeTab === 'docs' ? (isDark ? 'bg-brand-400 text-d0' : 'bg-brand-500 text-white') : (isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main')" @click="activeTab = 'docs'; query = ''; loadDocs('')">
-              <i class="ri-folder-3-line text-[14px]" /><span>文档</span>
+              <i class="ri-folder-3-line text-[14px]" /><span>{{ $t('knowledge.wiki.sections.wiki-source-picker.documents') }}</span>
             </button>
             <button class="seg-btn" :class="activeTab === 'notes' ? (isDark ? 'bg-brand-400 text-d0' : 'bg-brand-500 text-white') : (isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main')" @click="activeTab = 'notes'; query = ''">
-              <i class="ri-booklet-line text-[14px]" /><span>笔记</span>
+              <i class="ri-booklet-line text-[14px]" /><span>{{ $t('knowledge.wiki.sections.wiki-source-picker.notes') }}</span>
             </button>
             <button class="seg-btn" :class="activeTab === 'link' ? (isDark ? 'bg-brand-400 text-d0' : 'bg-brand-500 text-white') : (isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main')" @click="activeTab = 'link'; query = ''">
-              <i class="ri-link text-[14px]" /><span>链接</span>
+              <i class="ri-link text-[14px]" /><span>{{ $t('knowledge.wiki.sections.wiki-source-picker.link') }}</span>
             </button>
             <button class="seg-btn" :class="activeTab === 'media' ? (isDark ? 'bg-brand-400 text-d0' : 'bg-brand-500 text-white') : (isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main')" @click="activeTab = 'media'; query = ''; loadDocs('')">
-              <i class="ri-movie-2-line text-[14px]" /><span>音视频</span>
+              <i class="ri-movie-2-line text-[14px]" /><span>{{ $t('knowledge.wiki.sections.wiki-source-picker.audio-and-video') }}</span>
             </button>
           </div>
         </div>
@@ -208,7 +209,7 @@ function openItem(item) {
               </button>
             </template>
           </div>
-          <div v-else class="text-[12px] font-medium shrink-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ activeTab === 'link' ? '网页 URL' : '全部笔记' }}</div>
+          <div v-else class="text-[12px] font-medium shrink-0" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ activeTab === 'link' ? t('knowledge.wiki.sections.wiki-source-picker.web-page-url') : t('knowledge.wiki.sections.wiki-source-picker.all-notes') }}</div>
 
           <div v-if="activeTab !== 'link'" class="relative ml-auto w-[220px] max-w-[46%] shrink-0">
             <!-- <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" /> -->
@@ -216,7 +217,7 @@ function openItem(item) {
               v-model="query"
               class="w-full h-8 pl-2.5 pr-1 rounded-1.5 text-[12px] outline-none border transition-colors"
               :class="isDark ? 'bg-d0 border-d4 text-wt-main placeholder-wt-dim focus:border-brand-400/50' : 'bg-l2 border-bdrL text-lt-main placeholder-lt-aux focus:border-brand-400'"
-              :placeholder="activeTab === 'docs' ? '搜索文档' : activeTab === 'media' ? '搜索媒体引用' : '搜索笔记'" />
+              :placeholder="activeTab === 'docs' ? t('knowledge.wiki.sections.wiki-source-picker.search-documents') : activeTab === 'media' ? t('knowledge.wiki.sections.wiki-source-picker.search-media-references') : t('knowledge.wiki.sections.wiki-source-picker.search-notes')" />
           </div>
         </div>
 
@@ -250,19 +251,19 @@ function openItem(item) {
                   :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'"
                   :disabled="busy"
                   @click.stop="emit('add-doc', item.path)">
-                  <i :class="busy ? 'ri-loader-4-line pulse' : 'ri-add-line'" class="text-[12px]" />{{ busy ? '添加中' : '添加' }}
+                  <i :class="busy ? 'ri-loader-4-line pulse' : 'ri-add-line'" class="text-[12px]" />{{ busy ? t('knowledge.wiki.sections.wiki-source-picker.adding') : t('knowledge.wiki.sections.wiki-source-picker.add') }}
                 </button>
                 <button
                   v-else
                   class="open-hint"
                   :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l3'"
                   @click.stop="openItem(item)">
-                  <i class="ri-folder-open-line text-[12px]" />打开
+                  <i class="ri-folder-open-line text-[12px]" />{{ $t('knowledge.wiki.sections.wiki-source-picker.open') }}
                 </button>
               </div>
               <div v-if="filteredItems.length === 0" class="py-16 text-center">
                 <i class="ri-folder-2-line text-[26px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                <p class="mt-2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ activeTab === 'media' ? '当前目录没有可添加的媒体引用' : '当前目录没有可添加的文档' }}</p>
+                <p class="mt-2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ activeTab === 'media' ? t('knowledge.wiki.sections.wiki-source-picker.no-media-references-available-in-this-directory') : t('knowledge.wiki.sections.wiki-source-picker.no-documents-available-in-this-directory') }}</p>
               </div>
             </template>
           </div>
@@ -277,50 +278,50 @@ function openItem(item) {
                 <i class="ri-sticky-note-line text-[15px]" />
               </div>
               <div class="flex-1 min-w-0">
-                <p class="text-[12px] font-medium truncate">{{ note.title || '未命名笔记' }}</p>
-                <p class="mt-0.5 text-[10.5px] line-clamp-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ note.content || '空笔记' }}</p>
+                <p class="text-[12px] font-medium truncate">{{ note.title || t('knowledge.wiki.sections.wiki-source-picker.untitled-note') }}</p>
+                <p class="mt-0.5 text-[10.5px] line-clamp-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ note.content || t('knowledge.wiki.sections.wiki-source-picker.empty-note') }}</p>
               </div>
               <button
                 class="add-btn"
                 :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'"
                 :disabled="busy"
                 @click.stop="emit('add-note', note.id)">
-                <i :class="busy ? 'ri-loader-4-line pulse' : 'ri-add-line'" class="text-[12px]" />{{ busy ? '添加中' : '添加' }}
+                <i :class="busy ? 'ri-loader-4-line pulse' : 'ri-add-line'" class="text-[12px]" />{{ busy ? t('knowledge.wiki.sections.wiki-source-picker.adding') : t('knowledge.wiki.sections.wiki-source-picker.add') }}
               </button>
             </div>
             <div v-if="filteredNotes.length === 0" class="py-16 text-center">
               <i class="ri-sticky-note-line text-[26px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-              <p class="mt-2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">没有可添加的笔记</p>
+              <p class="mt-2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-source-picker.no-notes-available-to-add') }}</p>
             </div>
           </div>
 
           <div v-else class="px-2 py-2 space-y-3">
             <div v-if="!webReady" class="rounded-xl border p-4" :class="isDark ? 'border-amber-400/20 bg-amber-400/8' : 'border-amber-200 bg-amber-50'">
-              <div class="text-[12px] font-semibold" :class="isDark ? 'text-amber-300' : 'text-amber-700'">尚未选择网页解析引擎</div>
-              <div class="text-[10.5px] mt-1" :class="isDark ? 'text-amber-300/80' : 'text-amber-600'">请先完成全局网页解析设置，再添加链接来源。</div>
-              <button class="mt-2 text-[10.5px] font-medium text-brand-400" @click="emit('open-web-settings')">去解析设置</button>
+              <div class="text-[12px] font-semibold" :class="isDark ? 'text-amber-300' : 'text-amber-700'">{{ $t('knowledge.wiki.sections.wiki-source-picker.no-web-processing-engine-selected') }}</div>
+              <div class="text-[10.5px] mt-1" :class="isDark ? 'text-amber-300/80' : 'text-amber-600'">{{ $t('knowledge.wiki.sections.wiki-source-picker.configure-the-global-web-parsing-settings-before-addin') }}</div>
+              <button class="mt-2 text-[10.5px] font-medium text-brand-400" @click="emit('open-web-settings')">{{ $t('knowledge.wiki.sections.wiki-source-picker.open-parsing-settings') }}</button>
             </div>
             <div>
-              <label class="block text-[10.5px] font-semibold mb-1.5" :class="isDark ? 'text-wt-main' : 'text-lt-main'">网页地址</label>
+              <label class="block text-[10.5px] font-semibold mb-1.5" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.wiki.sections.wiki-source-picker.web-address') }}</label>
               <div class="flex gap-2">
                 <input v-model="urlInput" type="text" placeholder="https://example.com/article" class="flex-1 h-9 px-3 rounded-lg border text-[12px] outline-none" :class="isDark ? 'bg-d0 border-d4 text-wt-sub focus:border-brand-400/40' : 'bg-l2 border-bdrL text-lt-sub focus:border-brand-400'" @keyup.enter="webReady && validWebUrl && !webSubmitting && emit('add-url', urlInput.trim())" />
-                <button :disabled="!webReady || !validWebUrl || webSubmitting" class="h-9 px-4 rounded-lg text-[11px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed" :class="isDark ? 'bg-brand-400 text-d0' : 'bg-brand-500 text-white'" @click="emit('add-url', urlInput.trim())"><i :class="webSubmitting ? 'ri-loader-4-line pulse' : 'ri-add-line'" /> {{ webSubmitting ? '创建中' : '添加来源' }}</button>
+                <button :disabled="!webReady || !validWebUrl || webSubmitting" class="h-9 px-4 rounded-lg text-[11px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed" :class="isDark ? 'bg-brand-400 text-d0' : 'bg-brand-500 text-white'" @click="emit('add-url', urlInput.trim())"><i :class="webSubmitting ? 'ri-loader-4-line pulse' : 'ri-add-line'" /> {{ webSubmitting ? t('knowledge.wiki.sections.wiki-source-picker.creating') : t('knowledge.wiki.sections.wiki-source-picker.add-source') }}</button>
               </div>
             </div>
             <div v-if="selectedWebProvider" class="rounded-lg border p-3 flex items-center justify-between gap-3" :class="isDark ? 'border-d4 bg-d0' : 'border-bdrF bg-l3'">
-              <div><div class="text-[11.5px] font-semibold">{{ selectedWebProvider.name }}</div><div class="text-[10px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ selectedWebConfig?.apiKeyConfigured ? `已配置 Key ${selectedWebConfig.apiKeyMasked}` : 'Keyless / 免费模式' }} · Markdown</div></div>
-              <button class="text-[10.5px] text-brand-400" @click="emit('open-web-settings')">解析设置</button>
+              <div><div class="text-[11.5px] font-semibold">{{ selectedWebProvider.name }}</div><div class="text-[10px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ selectedWebConfig?.apiKeyConfigured ? t('knowledge.wiki.sections.wiki-source-picker.key-configured-value', { value1: (selectedWebConfig.apiKeyMasked) }) : t('knowledge.wiki.sections.wiki-source-picker.keyless-free-mode') }} · Markdown</div></div>
+              <button class="text-[10.5px] text-brand-400" @click="emit('open-web-settings')">{{ $t('knowledge.wiki.sections.wiki-source-picker.parsing-settings') }}</button>
             </div>
-            <div class="rounded-lg border px-3 py-2 text-[10.5px] leading-relaxed" :class="isDark ? 'border-bdr bg-d3 text-wt-dim' : 'border-bdrF bg-l3 text-lt-aux'">只保存为当前 Wiki 的内部来源，不会在“我的文档”中创建文件。仅导入当前页面，远程图片 URL 保持不变。</div>
+            <div class="rounded-lg border px-3 py-2 text-[10.5px] leading-relaxed" :class="isDark ? 'border-bdr bg-d3 text-wt-dim' : 'border-bdrF bg-l3 text-lt-aux'">{{ $t('knowledge.wiki.sections.wiki-source-picker.saved-as-an-internal-source-in-this-wiki-only-no-file') }}</div>
 
             <div v-if="webJobs.length" class="pt-2 border-t" :class="isDark ? 'border-d4' : 'border-bdrL'">
-              <div class="flex items-center justify-between mb-2"><span class="text-[10.5px] font-semibold">最近导入</span><button class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" @click="emit('clear-web-jobs')">清除已完成记录</button></div>
+              <div class="flex items-center justify-between mb-2"><span class="text-[10.5px] font-semibold">{{ $t('knowledge.wiki.sections.wiki-source-picker.recent-imports') }}</span><button class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" @click="emit('clear-web-jobs')">{{ $t('knowledge.wiki.sections.wiki-source-picker.clear-completed-items') }}</button></div>
               <div class="space-y-1.5 max-h-[180px] overflow-y-auto thin-scroll">
                 <div v-for="job in webJobs" :key="job.id" class="source-row !min-h-[42px]" :class="isDark ? 'bg-d0 text-wt-sub' : 'bg-l3 text-lt-sub'">
                   <i :class="job.status === 'pending' || job.status === 'running' ? 'ri-loader-4-line pulse text-brand-400' : job.status === 'succeeded' ? 'ri-checkbox-circle-line text-emerald-400' : 'ri-error-warning-line text-red-400'" />
                   <div class="flex-1 min-w-0"><div class="text-[10.5px] truncate">{{ job.title || job.requested_url }}</div><div class="text-[9.5px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ webJobStatus(job) }} · {{ job.progress || 0 }}%</div></div>
-                  <button v-if="job.source_id" class="text-[10px] text-brand-400" @click="emit('open-web-source', job)">查看来源</button>
-                  <button v-if="job.status === 'failed' || job.status === 'interrupted'" class="text-[10px] text-brand-400" @click="emit('retry-web-job', job.id)">重试</button>
+                  <button v-if="job.source_id" class="text-[10px] text-brand-400" @click="emit('open-web-source', job)">{{ $t('knowledge.wiki.sections.wiki-source-picker.view-source') }}</button>
+                  <button v-if="job.status === 'failed' || job.status === 'interrupted'" class="text-[10px] text-brand-400" @click="emit('retry-web-job', job.id)">{{ $t('knowledge.wiki.sections.wiki-source-picker.retry') }}</button>
                   <button v-if="!['pending','running'].includes(job.status)" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" @click="emit('delete-web-job', job.id)"><i class="ri-close-line" /></button>
                 </div>
               </div>
@@ -330,7 +331,7 @@ function openItem(item) {
 
         <div class="px-5 py-2.5 flex items-center gap-2 border-t shrink-0 text-[10.5px] leading-relaxed" :class="isDark ? 'border-d4 text-wt-dim' : 'border-bdrL text-lt-aux'">
           <i class="ri-information-line text-[13px] shrink-0" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-          <span>支持文档、笔记、单页网页 URL 和已解析音视频；媒体来源复用现有转录与章节，不复制解析任务。</span>
+          <span>{{ $t('knowledge.wiki.sections.wiki-source-picker.supports-documents-notes-single-web-pages-and-parsed-a') }}</span>
         </div>
       </div>
     </div>

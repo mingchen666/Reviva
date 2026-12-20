@@ -1,0 +1,52 @@
+{
+  "pageTitle": "Reviva - 智能学习工作台",
+  "nav": { "features": "功能", "local": "本地优先", "workflow": "工作流", "modules": "模块", "architecture": "架构", "download": "下载", "lightMode": "浅色模式", "darkMode": "深色模式", "github": "在 GitHub 上查看 Reviva", "openMenu": "打开导航菜单", "closeMenu": "关闭导航菜单" },
+  "hero": { "kicker": "本地优先 · 开源免费 · 跨平台", "title": "你的第二大脑，", "titleSecond": "在桌面上觉醒", "description": "Reviva 是一个", "platform": "本地学习工作平台", "descriptionRest": "——将资料管理、知识库、AI Agent、笔记、文档整合在一个桌面应用里。不是又一个聊天窗口，而是一个让知识真正流动起来的学习知识库。", "download": "免费下载", "more": "了解更多" },
+  "demo": { "title": "Reviva — 学习台", "workchat": "学习台", "agents": "智能体", "spaces": "知识库", "documents": "文档", "notes": "笔记", "dashboard": "仪表盘", "online": "在线 · Claude Sonnet · 3 Skills 已加载", "referenceTag": "知识库", "input": "输入消息..." },
+  "statement": { "first": "大多数 AI 工具只给你一个对话框。", "second": "Reviva 给你一整个本地学习工作知识库。" },
+  "section": {
+    "featuresTag": "核心功能", "featuresTitle": "不只是聊天，是完整的学习链路", "featuresDescription": "从资料导入到知识产出，Reviva 覆盖学习的每一个环节",
+    "localTag": "设计理念", "localTitle": "为什么是本地优先？", "localDescription": "你的知识应该住在你的电脑上，而不是别人的服务器里",
+    "workflowTag": "使用流程", "workflowTitle": "从资料到产出，四步完成",
+    "modulesTag": "产品模块", "modulesTitle": "一个应用，十个模块", "modulesDescription": "从仪表盘到回收站，覆盖完整的本地学习工作流",
+    "architectureTag": "技术架构", "architectureTitle": "为深度使用而设计", "architectureDescription": "灵活的插件架构，本地优先的数据策略，企业级的安全隔离"
+  },
+  "features": [
+    { "title": "智能体系统", "description": "创建专属 AI Agent，绑定模型、Skills 与工具，像和真人助手协作一样自然。", "tags": ["多轮对话", "上下文管理", "流式响应", "角色提示词"] },
+    { "title": "Skills 市场", "description": "一键安装 Prompt 能力模块，即装即用，为 Agent 注入专业技能。", "tags": ["翻译助手", "文档摘要", "代码审查", "创意写作"] },
+    { "title": "知识库", "description": "导入本地资料，建立结构化知识知识库，Agent 可直接检索引用。", "tags": ["向量检索", "40+ 格式", "知识库隔离", "批量管理"] },
+    { "title": "学习台", "description": "不是被动阅读，而是主动探索——AI 根据你的理解程度动态调整学习路径。", "tags": ["对话问答", "闪卡记忆", "智能测验", "学习统计"] },
+    { "title": "文档中心", "description": "树形目录管理，拖拽上传，统一回收站，误删可还原。", "tags": ["PDF / DOCX / MD", "拖拽上传", "批量操作", "软删除"] },
+    { "title": "安全沙箱", "description": "授权根目录隔离，Agent 所有文件读写限制在安全区域内。", "tags": ["路径沙箱", "权限控制", "操作审计", "系统隔离"] },
+    { "title": "笔记系统", "description": "Markdown 笔记与文件夹管理，支持嵌套目录，和对话、文档统一回收站。", "tags": ["Markdown", "文件夹", "软删除", "搜索"] },
+    { "title": "仪表盘", "description": "一览今日学习进度、活跃 Agent、最近文档和任务状态。", "tags": ["学习统计", "快捷入口", "最近活动", "任务概览"] },
+    { "title": "工具管理", "description": "注册自定义工具供 Agent 调用，支持 MCP 协议接入外部工具服务器。", "tags": ["自定义工具", "MCP 协议", "参数配置", "调试面板"] }
+  ],
+  "localReasons": [
+    { "title": "数据不出本机", "description": "所有笔记、对话、文档、Agent 配置都存在你自己的磁盘上。不经过任何第三方服务器，不需要信任任何云服务商。" },
+    { "title": "零延迟响应", "description": "本地 SQLite 查询、本地文件读写、本地索引检索——没有网络往返，没有加载转圈。" },
+    { "title": "离线可用", "description": "断网不影响笔记编辑、文档浏览、知识库管理。AI 对话需要网络，但其他一切照常工作。" },
+    { "title": "你的数据你做主", "description": "标准 SQLite 数据库 + 普通文件目录。随时可以备份、迁移、用其他工具读取。没有锁定，没有专有格式。" }
+  ],
+  "workflowSteps": [
+    { "title": "导入资料", "description": "拖入 PDF、笔记、文档，Reviva 自动归类到知识库" },
+    { "title": "创建 Agent", "description": "选择模型、绑定 Skills、设定角色提示词，打造专属助手" },
+    { "title": "对话协作", "description": "基于你的资料进行问答、分析、创作，实时流式响应" },
+    { "title": "产出沉淀", "description": "输出文档、闪卡、思维导图，回到知识库形成闭环" }
+  ],
+  "modules": [
+    { "name": "仪表盘", "description": "学习进度、快捷入口、最近活动" }, { "name": "学习台", "description": "AI 对话问答、闪卡、测验" },
+    { "name": "智能体", "description": "创建和管理 AI Agent" }, { "name": "Skills", "description": "能力模块市场" },
+    { "name": "工具", "description": "自定义工具管理" }, { "name": "知识库", "description": "结构化知识知识库" },
+    { "name": "文档", "description": "文件管理与预览" }, { "name": "笔记", "description": "Markdown 笔记系统" },
+    { "name": "任务", "description": "学习任务跟踪" }, { "name": "输出中心", "description": "Agent 产出物管理" }
+  ],
+  "architecture": [
+    { "title": "多 Provider 适配", "description": "支持 6 大模型服务商，Anthropic Claude 和 OpenAI GPT 双适配器架构，自动路由切换。", "items": ["Anthropic Claude", "OpenAI GPT", "6 大模型服务商", "自动路由切换"] },
+    { "title": "可扩展架构", "description": "基于 DeepAgents 框架和 MCP 协议，Skills、工具、Agent 均可自由扩展。", "items": ["DeepAgents 框架", "MCP 工具协议", "自定义 Skills", "Sub-Agent 编排"] },
+    { "title": "本地优先存储", "description": "SQLite 驱动的本地数据库，文件系统管理，软删除回收站，数据完全可控。", "items": ["SQLite 数据库", "文件系统管理", "软删除回收站", "数据导入导出"] },
+    { "title": "精致桌面体验", "description": "Electron 30 跨平台，Naive UI 组件库，暗色浅色主题，面板自由拖拽。", "items": ["暗色 / 浅色主题", "面板自由拖拽", "全局快捷键", "系统通知集成"] }
+  ],
+  "downloadSection": { "title": "开始你的智能学习之旅", "description": "免费、开源、跨平台。你的数据永远留在本地。", "github": "Star on GitHub — 开源项目，欢迎贡献" },
+  "footer": { "product": "产品", "features": "功能介绍", "changelog": "更新日志", "roadmap": "路线图", "resources": "资源", "docs": "文档", "api": "API 参考", "community": "社区", "discussion": "讨论区", "feedback": "反馈", "legal": "法律", "privacy": "隐私政策", "terms": "用户协议", "license": "开源许可", "copyright": "© 2025 Reviva. 本地优先的智能学习工作平台。" }
+}

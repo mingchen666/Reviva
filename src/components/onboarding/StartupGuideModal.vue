@@ -1,11 +1,13 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import MsModal from '@/components/MsModal/MsModal.vue'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
 import { useAgentsStore } from '@/stores/agents'
 import { parseModelRef } from '@/utils/modelRef'
+import { ensureResourceLoaded } from '@/services/routeResources'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   show: { type: Boolean, default: false },
@@ -17,6 +19,11 @@ const router = useRouter()
 const appStore = useAppStore()
 const settingsStore = useSettingsStore()
 const agentsStore = useAgentsStore()
+const { t, locale } = useI18n()
+
+watch(() => props.show, (show) => {
+  if (show) ensureResourceLoaded('agents').catch(console.error)
+}, { immediate: true })
 
 const showModal = computed({
   get: () => props.show,
@@ -67,9 +74,9 @@ function findModel(ref) {
 }
 
 const defaultModelKeys = [
-  { key: 'chat', label: '对话' },
-  { key: 'title', label: '标题' },
-  { key: 'translation', label: '翻译' },
+  { key: 'chat', label: 'onboarding.defaults.chat' },
+  { key: 'title', label: 'onboarding.defaults.titleModel' },
+  { key: 'translation', label: 'onboarding.defaults.translation' },
 ]
 
 const readyProviders = computed(() => settingsStore.providers.filter(providerReady))
@@ -83,25 +90,32 @@ const defaultModelsReady = computed(() =>
 )
 
 const modelServiceText = computed(() => {
-  if (!modelServiceReady.value) return '可填写自己的 API Key，或使用官方云端模型按积分付费'
-  if (officialProviderReady.value && readyProviders.value.length === 1) return '官方云端模型服务已可用'
-  const names = readyProviders.value.slice(0, 2).map((provider) => provider.name).join('、')
-  const more = readyProviders.value.length > 2 ? ` 等 ${readyProviders.value.length} 个服务商` : ''
-  return `已配置 ${names}${more}`
+  if (!modelServiceReady.value) return t('onboarding.models.configure')
+  if (officialProviderReady.value && readyProviders.value.length === 1) return t('onboarding.models.ready')
+  const names = readyProviders.value.slice(0, 2)
+    .map((provider) => provider.name)
+    .join(locale.value === 'en' ? ', ' : '、')
+  const more = readyProviders.value.length > 2
+    ? t('onboarding.models.moreProviders', { count: locale.value === 'en' ? readyProviders.value.length - 2 : readyProviders.value.length })
+    : ''
+  return t('onboarding.models.configured', { names, more })
 })
 
 const defaultModelText = computed(() => {
-  if (!defaultModelsReady.value) return '建议为对话、标题生成、翻译分别确认默认模型'
+  if (!defaultModelsReady.value) return t('onboarding.defaults.configure')
   return defaultModelKeys
-    .map(({ key, label }) => `${label}: ${settingsStore.getModelName(settingsStore.defaultModels[key])}`)
+    .map(({ key, label }) => t('onboarding.defaults.model', {
+      label: t(label),
+      name: settingsStore.getModelName(settingsStore.defaultModels[key]),
+    }))
     .join(' · ')
 })
 
 const agentText = computed(() => {
   const builtin = agentsStore.builtinCount || 0
   const custom = agentsStore.customCount || 0
-  if (builtin || custom) return `${builtin} 个内置 Agent · ${custom} 个自定义 Agent`
-  return '内置 Agent 可直接使用，也可以创建自己的 Agent'
+  if (builtin || custom) return t('onboarding.agents.configured', { builtin, custom })
+  return t('onboarding.agents.available')
 })
 
 const requiredProgress = computed(() => {
@@ -113,57 +127,57 @@ const steps = computed(() => [
   {
     key: 'workspace',
     index: 1,
-    title: '设置授权根目录',
-    label: '必须',
+    title: t('onboarding.workspace.title'),
+    label: t('onboarding.required'),
     icon: 'ri-folder-shield-line',
     color: 'emerald',
     ready: settingsStore.isWorkspaceReady,
-    status: settingsStore.isWorkspaceReady ? '已设置' : '未设置',
+    status: t(settingsStore.isWorkspaceReady ? 'onboarding.status.set' : 'onboarding.status.unset'),
     desc: settingsStore.isWorkspaceReady
       ? settingsStore.workDirRoot
-      : '用于保存文档、笔记、Agent 产出与技能配置，也是 Agent 文件读写的安全边界',
-    action: '设置目录',
+      : t('onboarding.workspace.description'),
+    action: t('onboarding.workspace.action'),
     path: '/settings/directory',
   },
   {
     key: 'models',
     index: 2,
-    title: '配置模型服务',
-    label: '推荐',
+    title: t('onboarding.models.title'),
+    label: t('onboarding.recommended'),
     icon: 'ri-ai-generate-3d-line',
     color: 'brand',
     ready: modelServiceReady.value,
-    status: modelServiceReady.value ? '已可用' : '待配置',
+    status: t(modelServiceReady.value ? 'onboarding.status.ready' : 'onboarding.status.pending'),
     desc: modelServiceText.value,
-    action: '配置模型',
+    action: t('onboarding.models.action'),
     path: '/settings/models',
   },
   {
     key: 'defaults',
     index: 3,
-    title: '确认默认模型',
-    label: '推荐',
+    title: t('onboarding.defaults.title'),
+    label: t('onboarding.recommended'),
     icon: 'ri-cpu-line',
     color: 'sky',
     ready: defaultModelsReady.value,
-    status: defaultModelsReady.value ? '已确认' : '建议检查',
+    status: t(defaultModelsReady.value ? 'onboarding.status.confirmed' : 'onboarding.status.check'),
     desc: defaultModelText.value,
-    action: '默认模型',
+    action: t('onboarding.defaults.action'),
     path: '/settings/default-models',
   },
   {
     key: 'agents',
     index: 4,
-    title: '使用和编辑 Agent',
-    label: '可选',
+    title: t('onboarding.agents.title'),
+    label: t('onboarding.optional'),
     icon: 'ri-sparkling-2-line',
     color: 'violet',
     ready: true,
-    status: '可开始',
+    status: t('onboarding.status.start'),
     desc: agentText.value,
-    action: '查看 Agent',
+    action: t('onboarding.agents.action'),
     path: '/agents',
-    secondaryAction: '创建 Agent',
+    secondaryAction: t('onboarding.agents.create'),
     secondaryPath: '/agents/create',
   },
 ])
@@ -220,10 +234,10 @@ function statusClass(step) {
         </div>
         <div class="min-w-0 flex-1">
           <div class="text-[14px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-            欢迎使用 Reviva
+            {{ t('onboarding.title') }}
           </div>
           <div class="text-[10.5px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            按这个顺序完成基础配置，后续对话、资料和 Agent 才能稳定工作
+            {{ t('onboarding.description') }}
           </div>
         </div>
       </div>
@@ -240,8 +254,8 @@ function statusClass(step) {
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center justify-between gap-3">
-            <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">基础准备</span>
-            <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">根目录必须设置，其余可稍后完善</span>
+          <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('onboarding.progress') }}</span>
+            <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('onboarding.progressHint') }}</span>
           </div>
           <div class="h-1.5 rounded-full mt-2 overflow-hidden" :class="isDark ? 'bg-d4' : 'bg-l4'">
             <div
@@ -262,8 +276,8 @@ function statusClass(step) {
               <i :class="[step.icon, 'text-[16px]']" />
             </div>
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="text-[12px] font-semibold truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="text-[12px] font-semibold break-words" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
                   {{ step.index }}. {{ step.title }}
                 </span>
                 <span
@@ -278,7 +292,7 @@ function statusClass(step) {
                   {{ step.status }}
                 </span>
               </div>
-              <p class="mt-2 text-[10.5px] leading-relaxed line-clamp-3" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
+              <p class="mt-2 text-[10.5px] leading-relaxed break-words" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
                 {{ step.desc }}
               </p>
               <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -308,10 +322,10 @@ function statusClass(step) {
         :class="isDark ? 'bg-d0 border border-d4 text-wt-aux' : 'bg-l2 border border-bdrL text-lt-aux'">
         <i class="ri-lightbulb-line text-amber-400 text-[14px] mt-[1px] shrink-0" />
         <div class="text-[10.5px] leading-relaxed">
-          内置 Agent 配好模型后即可使用；需要更贴合自己流程时，可以在 Agent 页面编辑工具权限、提示词、模型和执行限制。<a class="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-md text-[10px] font-medium cursor-pointer transition-all"
+          {{ t('onboarding.tip') }}<a class="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-md text-[10px] font-medium cursor-pointer transition-all"
           :class="isDark ? 'bg-brand-400/12 text-brand-300 hover:bg-brand-400/20 border border-brand-400/20' : 'bg-brand-50 text-brand-600 hover:bg-brand-100 border border-brand-100'"
           @click="openExternal('https://www.reviva.cn/tutorial')">
-          <i class="ri-graduation-cap-line text-[10px]" />新手教程<i class="ri-arrow-right-up-line text-[8px] opacity-60" />
+          <i class="ri-graduation-cap-line text-[10px]" />{{ t('onboarding.tutorial') }}<i class="ri-arrow-right-up-line text-[8px] opacity-60" />
         </a>
         </div>
       </div>
@@ -322,14 +336,14 @@ function statusClass(step) {
         class="h-8 px-4 rounded-lg text-[11px] font-medium transition-colors"
         :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'"
         @click="close">
-        稍后再说
+        {{ t('onboarding.later') }}
       </button>
       <button
         class="h-8 px-4 rounded-lg text-[11px] font-medium transition-colors flex items-center gap-1.5"
         :class="isDark ? 'bg-emerald-400 text-d0 hover:bg-emerald-500' : 'bg-emerald-500 text-white hover:bg-emerald-600'"
         @click="go('/settings/directory')">
         <i class="ri-folder-settings-line text-[11px]" />
-        先设置根目录
+        {{ t('onboarding.setRoot') }}
       </button>
     </template>
   </MsModal>

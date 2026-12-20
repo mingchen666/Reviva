@@ -2,7 +2,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useOutputsStore } from '@/stores/outputs'
-import { formatDate, formatWeekday, formatTime, getDateStr, getExtInfo, formatFileSize } from '@/utils/format'
+import { useI18n } from 'vue-i18n'
+import { getDateStr, getExtInfo } from '@/utils/format'
 import LeftPanel from '@/components/layout/LeftPanel.vue'
 import MainContent from '@/components/layout/MainContent.vue'
 import OutputList from './sections/OutputList.vue'
@@ -10,7 +11,34 @@ import OutputDetail from './sections/OutputDetail.vue'
 
 const appStore = useAppStore()
 const outputsStore = useOutputsStore()
+const { t, locale } = useI18n()
 const isDark = computed(() => appStore.isDark)
+
+function formatOutputDate(date) {
+  const today = getDateStr(new Date().toISOString())
+  const yesterday = getDateStr(new Date(Date.now() - 86400000).toISOString())
+  if (date === today) return t('outputs.today')
+  if (date === yesterday) return t('outputs.yesterday')
+  const [year, month, day] = date.split('-').map(Number)
+  if (locale.value === 'en') {
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(year, month - 1, day))
+  }
+  return t('outputs.monthDay', { month, day })
+}
+
+function formatOutputWeekday(date) {
+  const [year, month, day] = date.split('-').map(Number)
+  const weekday = new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'zh-CN', { weekday: 'short' })
+    .format(new Date(year, month - 1, day))
+  return locale.value === 'en' ? weekday : t('outputs.weekday', { day: weekday.replace(/^周/, '') })
+}
+
+function formatOutputTime(value) {
+  if (!value) return ''
+  return new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'zh-CN', {
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(value))
+}
 
 const viewMode = ref('agent')
 const searchQuery = ref('')
@@ -20,6 +48,8 @@ const selectedFile = ref(null)
 const fileContent = ref(null)
 const loadingContent = ref(false)
 const confirmDelete = ref(null)
+const deleteError = ref('')
+const isDeleting = ref(false)
 
 // ── Computed ──
 
@@ -141,6 +171,8 @@ function collapseAll() {
 
 async function doDelete() {
   if (!confirmDelete.value) return
+  deleteError.value = ''
+  isDeleting.value = true
   try {
     await window.electronAPI.deleteFile(confirmDelete.value.absolutePath)
     if (selectedFile.value?.path === confirmDelete.value.path) {
@@ -148,10 +180,19 @@ async function doDelete() {
       fileContent.value = null
     }
     await outputsStore.refreshAll()
+    confirmDelete.value = null
   } catch (e) {
     console.error('Delete failed:', e)
+    deleteError.value = e?.message || String(e)
+  } finally {
+    isDeleting.value = false
   }
+}
+
+function closeDeleteDialog() {
+  if (isDeleting.value) return
   confirmDelete.value = null
+  deleteError.value = ''
 }
 
 function openFile(file) {
@@ -175,7 +216,7 @@ function agentTotalFiles(agent) {
         <div class="px-3 pt-3 pb-2">
           <div class="relative">
             <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-            <input v-model="searchQuery" type="text" placeholder="搜索 Agent 或文件..."
+            <input v-model="searchQuery" type="text" :placeholder="t('outputs.search')"
               class="w-full h-8 text-[12px] rounded-md pl-8 pr-3 outline-none transition-colors"
               :class="isDark ? 'bg-d3 text-wt-main border border-bdr placeholder:text-wt-dim focus:border-brand-400/30' : 'bg-l3 text-lt-main border border-bdrF placeholder:text-lt-aux focus:border-brand-200'"
               @input="selectedFile = null" />
@@ -199,7 +240,7 @@ function agentTotalFiles(agent) {
                 ? (isDark ? 'bg-d0 text-wt-main shadow-sm' : 'bg-white text-lt-main shadow-sm')
                 : (isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main')"
               @click="viewMode = 'date'">
-              <i class="ri-calendar-line text-[13px]" />日期
+              <i class="ri-calendar-line text-[13px]" />{{ t('outputs.date') }}
             </button>
           </div>
         </div>
@@ -208,15 +249,15 @@ function agentTotalFiles(agent) {
 
         <!-- File count + expand/collapse -->
         <div class="px-3 flex items-center justify-between mb-1">
-          <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ totalFileCount }} 个输出</span>
-          <div class="flex items-center gap-2">
+          <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.outputs', { count: totalFileCount }) }}</span>
+          <div class="flex items-center gap-2 shrink-0">
             <button v-if="viewMode === 'agent'" class="text-[11px] font-medium cursor-pointer flex items-center gap-1"
               :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'"
               @click="expandedAgents.size ? collapseAll() : expandAllAgents()">
               <i :class="expandedAgents.size ? 'ri-arrow-right-s-line' : 'ri-arrow-down-s-line'" class="text-[14px]" />
-              {{ expandedAgents.size ? '折叠' : '展开' }}
+              {{ expandedAgents.size ? t('outputs.collapse') : t('outputs.expand') }}
             </button>
-            <button class="text-[11px] font-medium cursor-pointer"
+            <button class="text-[11px] font-medium cursor-pointer" :title="t('outputs.refresh')"
               :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'"
               @click="loadPage">
               <i class="ri-refresh-line text-[12px]" />
@@ -229,7 +270,7 @@ function agentTotalFiles(agent) {
           <!-- Empty state -->
           <div v-if="filteredAgents.length === 0" class="text-center py-10">
             <i class="ri-folder-open-line text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-            <p class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">暂无输出文件</p>
+            <p class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.emptyFiles') }}</p>
           </div>
 
           <!-- ═══ Agent-first mode ═══ -->
@@ -247,7 +288,7 @@ function agentTotalFiles(agent) {
 
               <!-- Agent's date groups -->
               <div v-show="isAgentExpanded(agent.name)" class="ml-3">
-                <div v-if="agent.dates.length === 0" class="py-2 pl-7 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">暂无输出</div>
+                <div v-if="agent.dates.length === 0" class="py-2 pl-7 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.emptyOutput') }}</div>
                 <div v-for="d in agent.dates" :key="d.date" class="mb-0.5">
                   <!-- Date folder header -->
                   <button class="w-full flex items-center gap-2 px-1.5 py-1.5 rounded-lg transition-colors"
@@ -256,8 +297,8 @@ function agentTotalFiles(agent) {
                     <i :class="isDateExpanded(`${agent.name}:${d.date}`) ? 'ri-folder-open-line' : 'ri-folder-line'"
                       class="text-[13px] text-blue-400 shrink-0" />
                     <i class="ri-calendar-line text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                    <span class="text-[12px] font-medium flex-1 text-left" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ formatDate(d.date) }}</span>
-                    <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ formatWeekday(d.date) }}</span>
+                    <span class="text-[12px] font-medium flex-1 text-left" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ formatOutputDate(d.date) }}</span>
+                    <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ formatOutputWeekday(d.date) }}</span>
                     <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ml-1" :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">{{ d.fileCount }}</span>
                   </button>
 
@@ -266,10 +307,10 @@ function agentTotalFiles(agent) {
                     <OutputList
                       v-for="f in getDateFiles(agent.name, d.date)" :key="f.path"
                       :file="f" :selected="selectedFile?.path === f.path" :is-dark="isDark"
-                      :ext-info="getExtInfo(f.extension)" :time-str="formatTime(f.mtime)"
+                      :ext-info="getExtInfo(f.extension)" :time-str="formatOutputTime(f.mtime)"
                       @select="selectFile(f)" />
                     <div v-if="getDateFiles(agent.name, d.date).length === 0"
-                      class="py-2 pl-3 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">加载中...</div>
+                      class="py-2 pl-3 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.loading') }}</div>
                   </div>
                 </div>
               </div>
@@ -286,8 +327,8 @@ function agentTotalFiles(agent) {
                 <i :class="isDateExpanded(`__all__:${group.date}`) ? 'ri-folder-open-line' : 'ri-folder-line'"
                   class="text-[14px] text-blue-400 shrink-0" />
                 <i class="ri-calendar-line text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                <span class="text-[13px] font-semibold flex-1 text-left" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ formatDate(group.date) }}</span>
-                <span class="text-[11.5px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ formatWeekday(group.date) }}</span>
+                <span class="text-[13px] font-semibold flex-1 text-left" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ formatOutputDate(group.date) }}</span>
+                <span class="text-[11.5px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ formatOutputWeekday(group.date) }}</span>
                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ml-1" :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">{{ group.fileCount }}</span>
               </button>
 
@@ -296,7 +337,7 @@ function agentTotalFiles(agent) {
                   <OutputList
                     v-for="f in getDateFiles(agent.name, group.date)" :key="f.path"
                     :file="f" :selected="selectedFile?.path === f.path" :is-dark="isDark"
-                    :ext-info="getExtInfo(f.extension)" :time-str="formatTime(f.mtime)"
+                    :ext-info="getExtInfo(f.extension)" :time-str="formatOutputTime(f.mtime)"
                     :agent-label="agent.displayName"
                     @select="selectFile(f)" />
                 </template>
@@ -313,48 +354,48 @@ function agentTotalFiles(agent) {
         <div class="h-10 flex items-center px-5 shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
           <div class="flex items-center gap-2">
             <i class="ri-export-line text-[15px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
-            <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">输出中心</span>
+            <span class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('outputs.overview') }}</span>
           </div>
         </div>
         <div class="flex-1 overflow-y-auto thin-scroll">
-          <div class="max-w-6xl mx-auto px-8 py-8 fade-up">
+          <div class="max-w-6xl mx-auto py-8 fade-up" :class="locale === 'en' ? 'px-5 sm:px-8' : 'px-8'">
             <!-- Hero -->
-            <div class="flex items-start gap-5 mb-8">
+              <div class="flex items-start gap-5 mb-8" :class="locale === 'en' ? 'flex-wrap' : ''">
               <div class="w-16 h-16 rounded-2xl flex items-center justify-center shrink-0"
                 :class="isDark ? 'bg-gradient-to-br from-brand-400/20 to-output-400/10 border border-brand-400/20' : 'bg-gradient-to-br from-brand-50 to-output-50 border border-brand-100'">
                 <i class="ri-export-line text-[30px] text-brand-400" />
               </div>
               <div class="flex-1 min-w-0">
-                <h1 class="text-[22px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-lt-main'">输出中心</h1>
-                <p class="text-[13px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">所有 Agent 的输出文件，按 Agent 和日期组织。支持搜索、分类浏览、内容预览与文件操作。</p>
+                <h1 class="text-[22px] font-bold mb-1" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('outputs.overview') }}</h1>
+                <p class="text-[13px] leading-relaxed" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('outputs.description') }}</p>
               </div>
             </div>
 
             <!-- Stats -->
             <div class="grid grid-cols-4 gap-3 mb-8">
               <div class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-                <div class="flex items-center gap-1.5 mb-2"><i class="ri-export-line text-brand-400 text-[13px]" /><span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">总输出</span></div>
+                <div class="flex items-center gap-1.5 mb-2" :class="locale === 'en' ? 'flex-wrap' : ''"><i class="ri-export-line text-brand-400 text-[13px] shrink-0" /><span class="text-[11px] font-medium" :class="[isDark ? 'text-wt-aux' : 'text-lt-aux', locale === 'en' ? 'break-words' : '']">{{ t('outputs.total') }}</span></div>
                 <div class="text-[24px] font-bold leading-none" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ outputsStore.totalFiles }}</div>
               </div>
               <div class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-                <div class="flex items-center gap-1.5 mb-2"><i class="ri-sparkling-line text-agent-400 text-[13px]" /><span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">Agent</span></div>
+                <div class="flex items-center gap-1.5 mb-2" :class="locale === 'en' ? 'flex-wrap' : ''"><i class="ri-sparkling-line text-agent-400 text-[13px] shrink-0" /><span class="text-[11px] font-medium" :class="[isDark ? 'text-wt-aux' : 'text-lt-aux', locale === 'en' ? 'break-words' : '']">Agent</span></div>
                 <div class="text-[24px] font-bold leading-none" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ outputsStore.agents.length }}</div>
               </div>
               <div class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-                <div class="flex items-center gap-1.5 mb-2"><i class="ri-calendar-line text-[13px]" style="color:#34D399" /><span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">日期</span></div>
+                <div class="flex items-center gap-1.5 mb-2" :class="locale === 'en' ? 'flex-wrap' : ''"><i class="ri-calendar-line text-[13px] shrink-0" style="color:#34D399" /><span class="text-[11px] font-medium" :class="[isDark ? 'text-wt-aux' : 'text-lt-aux', locale === 'en' ? 'break-words' : '']">{{ t('outputs.date') }}</span></div>
                 <div class="text-[24px] font-bold leading-none" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ allDates.length }}</div>
               </div>
               <div class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-                <div class="flex items-center gap-1.5 mb-2"><i class="ri-folder-line text-[13px]" style="color:#FACC15" /><span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">目录</span></div>
+                <div class="flex items-center gap-1.5 mb-2" :class="locale === 'en' ? 'flex-wrap' : ''"><i class="ri-folder-line text-[13px] shrink-0" style="color:#FACC15" /><span class="text-[11px] font-medium" :class="[isDark ? 'text-wt-aux' : 'text-lt-aux', locale === 'en' ? 'break-words' : '']">{{ t('outputs.directory') }}</span></div>
                 <div class="text-[24px] font-bold leading-none" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ outputsStore.agents.reduce((s, a) => s + a.dates.length, 0) }}</div>
               </div>
             </div>
 
             <!-- Agent list -->
             <div class="rounded-xl p-5 mb-6" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-              <div class="section-title mb-4" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">Agent 列表</div>
+              <div class="section-title mb-4" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('outputs.agentList') }}</div>
               <div v-if="outputsStore.agents.length === 0" class="py-6 text-center text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                暂无 Agent 输出目录
+                {{ t('outputs.emptyAgents') }}
               </div>
               <div v-else class="grid grid-cols-2 gap-3">
                 <div v-for="agent in outputsStore.agents" :key="agent.name"
@@ -367,7 +408,7 @@ function agentTotalFiles(agent) {
                   </div>
                   <div class="flex-1 min-w-0">
                     <div class="text-[13px] font-semibold truncate" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ agent.displayName }}</div>
-                    <div class="text-[11px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ agentTotalFiles(agent) }} 个文件 · {{ agent.dates.length }} 个日期</div>
+                    <div class="text-[11px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.filesAndDates', { files: agentTotalFiles(agent), dates: agent.dates.length }) }}</div>
                   </div>
                 </div>
               </div>
@@ -375,9 +416,9 @@ function agentTotalFiles(agent) {
 
             <!-- Recent dates -->
             <div class="rounded-xl p-5" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-              <div class="section-title mb-4" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">近期日期</div>
+              <div class="section-title mb-4" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('outputs.recentDates') }}</div>
               <div v-if="allDates.length === 0" class="py-6 text-center text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-                暂无输出
+                {{ t('outputs.emptyOutput') }}
               </div>
               <div v-else class="space-y-2">
                 <div v-for="date in allDates.slice(0, 7)" :key="date"
@@ -385,8 +426,8 @@ function agentTotalFiles(agent) {
                   :class="isDark ? 'bg-d0 hover:bg-white/4' : 'bg-l2 hover:bg-l4'"
                   @click="viewMode = 'date'; toggleDate('__all__', date)">
                   <i class="ri-calendar-line text-[14px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-                  <span class="text-[13px] font-medium flex-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ formatDate(date) }}</span>
-                  <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ formatWeekday(date) }}</span>
+                  <span class="text-[13px] font-medium flex-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ formatOutputDate(date) }}</span>
+                  <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ formatOutputWeekday(date) }}</span>
                   <span class="text-[11px] font-bold px-2 py-0.5 rounded" :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">
                     {{ outputsStore.agents.reduce((s, a) => s + (a.dates.find(d => d.date === date)?.fileCount || 0), 0) }}
                   </span>
@@ -394,7 +435,7 @@ function agentTotalFiles(agent) {
               </div>
             </div>
 
-            <div class="mt-6 text-center text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"><i class="ri-arrow-left-line text-[13px] mr-1" />从左侧选择输出文件查看详情</div>
+            <div class="mt-6 text-center text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"><i class="ri-arrow-left-line text-[13px] mr-1" />{{ t('outputs.selectHint') }}</div>
           </div>
         </div>
       </div>
@@ -414,27 +455,34 @@ function agentTotalFiles(agent) {
     <!-- Delete Modal -->
     <Teleport to="body">
       <div v-if="confirmDelete !== null" class="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="confirmDelete = null" />
-        <div class="relative rounded-2xl p-5 w-[360px]"
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="closeDeleteDialog" />
+        <div class="outputs-delete-modal relative rounded-2xl p-5 w-[360px] max-w-full"
           :class="isDark ? 'bg-d3 border border-bdr shadow-xl shadow-black/50' : 'bg-l2 border border-bdrL shadow-xl'">
-          <div class="flex items-center gap-2.5 mb-3">
+          <div class="flex items-center gap-2.5 mb-3" :class="locale === 'en' ? 'flex-wrap' : ''">
             <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-red-400/8' : 'bg-red-50'">
               <i class="ri-delete-bin-line text-[16px] text-red-400" />
             </div>
             <div>
-              <p class="text-[14px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">确认删除</p>
-              <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">将删除本地文件</p>
+              <p class="text-[14px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('outputs.confirmDelete') }}</p>
+              <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.deleteLocal') }}</p>
             </div>
           </div>
-          <p class="text-[12px] mb-4" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-            删除「{{ confirmDelete?.name || '' }}」？此操作不可撤销。
+          <p class="text-[12px] mb-4 break-words" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
+            {{ t('outputs.deleteMessage', { name: confirmDelete?.name || '' }) }}
           </p>
-          <div class="flex items-center gap-2 justify-end">
-            <button class="px-3 py-1.5 rounded-lg text-[12px] font-medium"
+          <div v-if="deleteError" class="rounded-lg p-3 mb-4 text-[12px] space-y-2" :class="isDark ? 'bg-red-500/10 text-red-300' : 'bg-red-50 text-red-700'">
+            <p>{{ t('outputs.deleteFailed') }}</p>
+            <details class="text-[11px]">
+              <summary class="cursor-pointer">{{ t('outputs.errorDetails') }}</summary>
+              <pre class="mt-2 whitespace-pre-wrap break-all">{{ deleteError }}</pre>
+            </details>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 justify-end">
+            <button class="px-3 py-1.5 rounded-lg text-[12px] font-medium disabled:opacity-50" :disabled="isDeleting"
               :class="isDark ? 'bg-d4 text-wt-sub border border-bdr hover:bg-d0' : 'bg-l3 text-lt-sub border border-bdrF hover:bg-l4'"
-              @click="confirmDelete = null">取消</button>
-            <button class="px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-red-500 text-white hover:bg-red-600"
-              @click="doDelete">确认删除</button>
+              @click="closeDeleteDialog">{{ t('outputs.cancel') }}</button>
+            <button class="px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-red-500 text-white hover:bg-red-600 disabled:opacity-50" :disabled="isDeleting"
+              @click="doDelete">{{ isDeleting ? t('outputs.deleting') : t('outputs.delete') }}</button>
           </div>
         </div>
       </div>

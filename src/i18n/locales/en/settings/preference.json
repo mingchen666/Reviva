@@ -1,0 +1,61 @@
+{
+  "language": {
+    "title": "语言 / Language",
+    "system": "System Default ({language})",
+    "zh-CN": "简体中文",
+    "en": "English",
+    "notice": "English is available on some screens. Other screens still use Chinese.",
+    "failed": "Couldn’t switch languages. Your setting hasn’t changed. Try again."
+  },
+  "layout": {
+    "title": "Navigation Bar", "hint": "Choose a position.",
+    "left": { "label": "Left sidebar", "desc": "Pin navigation icons to the left." },
+    "right": { "label": "Right sidebar", "desc": "Pin navigation icons to the right." },
+    "top": { "label": "Top", "desc": "Center shortcuts in the title bar." },
+    "bottom": { "label": "Bottom", "desc": "Show shortcuts along the bottom." }
+  },
+  "window": {
+    "title": "Window Controls", "hint": "Applies instantly in any layout.",
+    "system": { "label": "Windows", "desc": "Minimize, maximize and close on the right." },
+    "macos": { "label": "macOS", "desc": "Red, yellow and green buttons on the left." },
+    "current": "In use", "note": "macOS style changes only the look and position of the controls. The green button still maximizes or restores the window.",
+    "failed": "Couldn’t save the window controls. Try again."
+  },
+  "answer": {
+    "title": "AI Response Style", "hint": "Set the tone for the workspace and agents.", "choose": "Choose a style",
+    "preview": "Preview", "source": "Materialist Dialectics Library", "question": "What is materialist dialectics?", "current": "Current style: {style}",
+    "default": { "label": "Default", "desc": "A natural teaching tone.", "heading": "Materialist dialectics", "body": "It studies how things are connected and how internal contradictions drive change." },
+    "study_partner": { "label": "Study partner", "desc": "Works through ideas with you.", "heading": "Let’s break it down", "body": "Things change all the time. What drives that change? Contradictions. Let’s start there." },
+    "best_friend": { "label": "Best friend", "desc": "Teases you and cheers you on.", "heading": "Big name, simple idea", "body": "Sounds like heavy philosophy, right? Here’s the trick. Look for the contradiction behind a change and you’re halfway there." },
+    "humorous": { "label": "Humorous", "desc": "Uses jokes and playful analogies.", "heading": "In plain English", "body": "Picture a radar for change. Every contradiction is a blip. Enough little changes and you’ve got a plot twist." },
+    "gentle_tutor": { "label": "Gentle tutor", "desc": "Explains patiently, step by step.", "heading": "One step at a time", "body": "It’s an abstract idea, so let’s start small. Think about how connections and contradictions help things change." },
+    "strict_mentor": { "label": "Strict mentor", "desc": "Calls out mistakes and expects practice.", "heading": "Get the basics right", "body": "Explain connection, contradiction and development in your own words. Then move on to the exercises." },
+    "big_sister": { "label": "Big sister", "desc": "Confident, reliable and direct.", "heading": "Start with the main idea", "body": "Focus on how contradictions drive change. Once you’ve got that, we’ll cover the three laws." },
+    "tsundere": { "label": "Reluctant coach", "desc": "Sounds gruff but cares about your progress.", "heading": "Stuck on the name already?", "body": "Fine, I’ll help. It’s about how things change. Remember that contradictions drive change. The definition can wait." },
+    "exam_trainer": { "label": "Exam coach", "desc": "Focuses on exam questions and scoring.", "heading": "What earns marks", "body": "Cover connection, development and contradiction. Then explain the unity of opposites. That’s the most common exam topic." }
+  },
+  "chat": {
+    "title": "Chat Navigation", "hint": "Jump to any question.", "toggle": "Show chat navigation",
+    "enable": "Turn on chat navigation", "disable": "Turn off chat navigation",
+    "on": "Navigate on the right. Messages and agent context stay unchanged.",
+    "off": "Both views are hidden. Your choice is saved.",
+    "choose": "Choose a view", "recommended": "Recommended", "current": "In use", "restore": "Turning navigation back on restores the {style} view.",
+    "directory": { "label": "Outline", "desc": "Open the top-right panel for questions and AI summaries. Click an entry to jump to it.", "visibility": "On demand", "detail": "Detailed", "use": "Long chats" },
+    "minimap": { "label": "Minimap", "desc": "Each line on the right marks a turn. Hover to preview or click to jump.", "visibility": "Always visible", "detail": "At a glance", "use": "Quick jumps" }
+  },
+  "toolbar": {
+    "title": "Chat Toolbar", "hint": "Choose what appears below your message.",
+    "chatToolbarAttach": { "label": "Attachments", "desc": "Add files and images to the chat." },
+    "chatToolbarWiki": { "label": "Wiki", "desc": "Choose a knowledge base for reference." },
+    "chatToolbarContext": { "label": "Context", "desc": "Manage context length and compression." },
+    "chatToolbarVoice": { "label": "Voice input", "desc": "Dictate messages." },
+    "chatToolbarTokenCounter": { "label": "Token count", "desc": "Show input and output tokens." },
+    "chatToolbarLatency": { "label": "Response time", "desc": "Show time per reply." }
+  },
+  "approval": {
+    "title": "Tool Approval", "hint": "Choose when agents ask first.", "policy": "Approval policy",
+    "auto": { "label": "Approve automatically", "desc": "Run permitted actions without asking.", "summary": "Agents act without confirmation. Existing permission limits still apply. Use only with trusted agents." },
+    "sensitive": { "label": "Ask before sensitive actions", "desc": "Run other permitted actions automatically.", "summary": "Agents ask only for certain actions, like deleting files or running rm -rf, git push --force or npm publish. Other permitted actions run automatically." }
+  },
+  "manage": { "title": "Reviva Settings", "hint": "Manage app settings from chat.", "label": "Let agents manage Reviva settings", "desc": "All agents can then view usage, switch themes and manage preferences and creation tools." }
+}

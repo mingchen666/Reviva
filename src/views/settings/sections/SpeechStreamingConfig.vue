@@ -1,5 +1,8 @@
 ﻿<script setup>
 import { computed } from 'vue'
+import { t } from '@/i18n'
+
+const copy = key => t(`settings.speechModels.${key}`)
 
 const props = defineProps({
   form: { type: Object, required: true },
@@ -35,30 +38,30 @@ const inputCls = computed(() => props.isDark ? 'si si--d' : 'si si--l')
     <!-- streaming toggle -->
     <div class="sc-row">
       <i class="ri-pulse-line" :style="{ color: accentHex }" />
-      <span class="sc-label" :class="isDark ? 'sl--d' : 'sl--l'">支持流式</span>
+      <span class="sc-label" :class="isDark ? 'sl--d' : 'sl--l'">{{ copy('messages.streamingLabel') }}</span>
       <button type="button" class="sw" :class="{ on: streaming.enabled }"
         :style="streaming.enabled ? { '--sw': accentHex } : null" @click="toggleEnabled">
         <span />
       </button>
-      <span v-if="streaming.enabled" class="badge badge-on">已开启</span>
-      <span v-else class="badge badge-off">关闭</span>
+      <span v-if="streaming.enabled" class="badge badge-on">{{ copy('messages.streamingOn') }}</span>
+      <span v-else class="badge badge-off">{{ copy('messages.streamingOff') }}</span>
     </div>
 
     <!-- general custom params (always visible, applies to both streaming and non-streaming) -->
     <div class="params" :class="isDark ? 'params--d' : 'params--l'">
       <div class="params-head">
-        <span :class="isDark ? 'fl--d' : 'fl--l'">额外参数</span>
+        <span :class="isDark ? 'fl--d' : 'fl--l'">{{ copy('fields.extraParams') }}</span>
         <button class="add-btn" :style="{ color: accentHex }" @click="addParam">
-          <i class="ri-add-line" />添加
+          <i class="ri-add-line" />{{ copy('actions.addParam') }}
         </button>
       </div>
       <div v-for="(pv, pk) in customParams" :key="pk" class="param-row">
-        <input :value="pk" @change="e => renParam(pk, e)" class="si si-key" :class="inputCls" placeholder="key 如 language" />
-        <input v-model="props.form.customParams[pk]" class="si si-val" :class="inputCls" placeholder="value 如 zh" />
+        <input :value="pk" @change="e => renParam(pk, e)" class="si si-key" :class="inputCls" :placeholder="copy('hints.parameterKey')" />
+        <input v-model="props.form.customParams[pk]" class="si si-val" :class="inputCls" :placeholder="copy('hints.parameterValue')" />
         <button class="del-btn" @click="delParam(pk)"><i class="ri-delete-bin-line" /></button>
       </div>
       <p v-if="!Object.keys(customParams).length" class="empty" :class="isDark ? 'fl--d' : 'fl--l'">
-        暂无。额外参数会附加到所有 ASR 请求（流式与非流式共用）
+        {{ copy('hints.streamingExtra') }}
       </p>
     </div>
   </div>

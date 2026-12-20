@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MediaStatusBadge from '@/components/media/MediaStatusBadge.vue'
 
 const props = defineProps({
@@ -8,6 +9,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['preview', 'media-detail'])
+const { t } = useI18n()
 
 const ext = computed(() => (props.file.name || '').split('.').pop().toLowerCase())
 
@@ -89,9 +91,9 @@ const stripeColor = computed(() => ({
 }[fileCategory.value](props.isDark)))
 
 const typeLabel = computed(() => ({
-  kb: '知识源',
-  pdf: 'PDF', image: '图片', audio: '音频', video: '视频',
-  code: '代码', text: '文档', other: '文件',
+  kb: t('workchat.file.knowledgeSource'),
+  pdf: 'PDF', image: t('workchat.file.image'), audio: t('workchat.file.audio'), video: t('workchat.file.video'),
+  code: t('workchat.file.code'), text: t('workchat.file.document'), other: t('workchat.file.generic'),
 }[fileCategory.value]))
 
 function formatSize(bytes) {
@@ -125,19 +127,19 @@ function formatSize(bytes) {
     <!-- Hover actions -->
     <div class="self-center opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
       <button v-if="fileCategory === 'audio' || fileCategory === 'video'" @click.stop="emit('media-detail')" class="h-5 w-5 rounded flex items-center justify-center transition-colors"
-        :class="isDark ? 'text-violet-300 hover:bg-violet-400/10' : 'text-violet-600 hover:bg-violet-50'" title="媒体解析详情">
+        :class="isDark ? 'text-violet-300 hover:bg-violet-400/10' : 'text-violet-600 hover:bg-violet-50'" :title="$t('workchat.file.mediaDetails')">
         <i class="ri-file-list-3-line text-[12px]" />
       </button>
       <button v-if="file.path" @click.stop="openExternally" class="h-5 w-5 rounded flex items-center justify-center transition-colors"
-        :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" title="打开">
+        :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" :title="$t('workchat.file.open')">
         <i class="ri-external-link-line text-[12px]" />
       </button>
       <button v-if="file.path" @click.stop="copyPath" class="h-5 w-5 rounded flex items-center justify-center transition-colors"
-        :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" title="复制路径">
+        :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" :title="$t('workchat.file.copyPath')">
         <i class="ri-clipboard-line text-[12px]" />
       </button>
       <button v-if="file.path" @click.stop="showInFolder" class="h-5 w-5 rounded flex items-center justify-center transition-colors"
-        :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" title="在文件夹中显示">
+        :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" :title="$t('workchat.file.showInFolder')">
         <i class="ri-folder-open-line text-[12px]" />
       </button>
     </div>

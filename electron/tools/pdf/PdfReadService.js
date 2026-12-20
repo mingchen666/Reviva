@@ -71,6 +71,7 @@ export class PdfReadService {
 
   async read(input = {}) {
     const mode = input.mode || 'overview'
+    if (mode === 'outline') return this._textExtractor.readPages(input.inputPath, { outlineOnly: true })
     const maxChars = clampInt(input.maxChars, PDF_DEFAULT_MAX_CHARS, 1000, PDF_MAX_CHARS)
     const maxPages = clampInt(input.maxPages, PDF_DEFAULT_MAX_PAGES, 1, PDF_MAX_PAGES)
     const startPage = clampInt(input.startPage, 1, 1, Number.MAX_SAFE_INTEGER)
@@ -216,7 +217,9 @@ export class PdfReadService {
         cacheHit: true,
       }
     }
-    const extracted = await this._textExtractor.readPages(doc.realPath, { startPage: 1, maxPages: 1 })
+    const cachedText = input.useTextCache ? await this._cache.readTextPages(doc) : null
+    if (cachedText?.pageCount) return { success: true, pageCount: cachedText.pageCount }
+    const extracted = await this._textExtractor.readPages(doc.realPath, { startPage: input.probePage || 1, maxPages: 1 })
     if (!extracted.success) {
       return pdfError(this._mapTextError(extracted.code), extracted.message || 'PDF 元数据读取失败。', {
         detail: extracted.detail,
@@ -242,8 +245,10 @@ export class PdfReadService {
     }
   }
 
-  async text(doc, { startPage, maxPages, maxChars }) {
-    const overview = await this.ensureOverview(doc, { maxChars })
+  async text(doc, { startPage, maxPages, maxChars, skipOverview = false }) {
+    const overview = skipOverview
+      ? await this.metadata(doc, { useTextCache: true, probePage: startPage })
+      : await this.ensureOverview(doc, { maxChars })
     if (!overview.success) return overview
 
     const requested = pageRangePages({ startPage, maxPages, pageCount: overview.pageCount })
@@ -282,6 +287,7 @@ export class PdfReadService {
         pdfId: doc.id,
         startPage,
         endPage,
+        ...(skipOverview ? { pageCount: overview.pageCount || 0 } : {}),
         stats,
         nextAction: '调用 pdf_read(mode="ocr") 处理相关页面，或让用户确认是否进行 OCR。',
       })
@@ -303,7 +309,7 @@ export class PdfReadService {
     }
   }
 
-  async ocr(doc, { pages = [], startPage, maxPages, provider = 'auto', confirmFull = false, fullDocument = false, explicitPageSelection = false, sourceInfo = {} }) {
+  async ocr(doc, { pages = [], startPage, maxPages, provider = 'auto', confirmFull = false, fullDocument = false, explicitPageSelection = false, rangeOnly = false, sourceInfo = {} }) {
     if (this._settings.pdfEngine === 'local_fast' && !confirmFull && !fullDocument) {
       return {
         success: true,
@@ -319,10 +325,12 @@ export class PdfReadService {
         },
       }
     }
-    const shouldFullDocument = !!fullDocument || (this._settings.largePdfMode === 'full_document' && !explicitPageSelection)
+    const shouldFullDocument = !rangeOnly && (!!fullDocument || (this._settings.largePdfMode === 'full_document' && !explicitPageSelection))
     const serviceFirst = this._settings.pdfEngine === 'document_intelligent'
     const canSkipTextProbe = shouldFullDocument && serviceFirst && !pages?.length
-    const overview = canSkipTextProbe
+    const overview = rangeOnly
+      ? await this.metadata(doc, { useTextCache: true, probePage: pages[0] })
+      : canSkipTextProbe
       ? {
           success: true,
           pageCount: 0,
@@ -385,6 +393,9 @@ export class PdfReadService {
     }
 
     const selected = safeOcrPages(effectiveOverview, { startPage, maxPages, pages, confirmFull, fullDocument: shouldFullDocument })
+    if (rangeOnly && (!selected.explicit || !selected.pages.length)) {
+      return pdfError(PDF_ERROR_CODES.PAGE_RANGE_INVALID, '请指定有效的 OCR 页码。')
+    }
     if (selected.requiresConfirmation && !confirmFull) {
       return {
         success: true,
@@ -408,6 +419,7 @@ export class PdfReadService {
       providerId: explicitProvider ? provider : (this._settings.defaultOcrProvider || 'auto'),
       allowProviderFallback: !explicitProvider,
       pages: selected.pages,
+      ...(rangeOnly ? { exportSubset: outputPath => this._textExtractor.readPages(doc.realPath, { selectedPages: selected.pages, outputPath }) } : {}),
       sourceInfo,
     })
     if (!result.success) return result
@@ -429,18 +441,24 @@ export class PdfReadService {
     }
   }
 
-  async layout(doc, { ocrProfileKey = '', startPage = 1, maxPages = PDF_DEFAULT_MAX_PAGES, maxChars }) {
-    const manifests = await this._cache.listOcrManifests(doc)
+  async layout(doc, { ocrProfileKey = '', startPage = 1, maxPages = PDF_DEFAULT_MAX_PAGES, maxChars, exactPages = false, pageCount }) {
+    let manifests = await this._cache.listOcrManifests(doc, { includePageIndexed: exactPages })
+    if (exactPages) {
+      manifests = manifests.filter(item => item.status === 'complete' && (
+        item.pageIndexed || item.providerType !== 'mineru' || item.pages?.length > 1 || pageCount === 1
+        || (item.ranges?.length === 1 && item.ranges[0].startPage === item.ranges[0].endPage)
+      ))
+    }
     const requestedPages = pageRangePages({ startPage, maxPages })
     const matchingManifest = !ocrProfileKey
       ? manifests.find(manifest => {
-          const manifestPages = new Set((manifest.pages || []).map(page => Number(page.page)))
+          const manifestPages = new Set((manifest.pages || []).filter(page => !exactPages || page.charCount > 0).map(page => Number(page.page)))
           return requestedPages.some(page => manifestPages.has(page))
         })
       : null
     const profileKey = ocrProfileKey || matchingManifest?.ocrProfileKey || manifests[0]?.ocrProfileKey || ''
     if (!profileKey) {
-      const overview = await this.ensureOverview(doc, {})
+      const overview = exactPages ? {} : await this.ensureOverview(doc, {})
       return pdfError(PDF_ERROR_CODES.NEEDS_OCR, '尚未找到 OCR/layout 缓存。', {
         path: doc.virtualPath,
         pdfId: doc.id,

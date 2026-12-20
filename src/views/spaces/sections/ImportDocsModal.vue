@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, ref, watch } from 'vue'
 import { fmtBytes } from './kbFormat'
 
@@ -53,8 +54,8 @@ watch(() => props.targetId, (id) => {
         :class="isDark ? 'bg-d2 border border-bdr shadow-black/50' : 'bg-l2 border border-bdrF'">
         <div class="px-5 py-4 border-b flex items-center justify-between" :class="isDark ? 'border-d4 bg-d1/60' : 'border-bdrF bg-l3/50'">
           <div>
-            <h3 class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">导入文档</h3>
-            <p class="mt-1 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">支持多文件上传，重复文件会自动重命名</p>
+            <h3 class="text-[14px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.spaces.sections.import-docs-modal.import-documents') }}</h3>
+            <p class="mt-1 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.import-docs-modal.upload-multiple-files-duplicate-file-names-are-renamed') }}</p>
           </div>
           <button
             class="w-7 h-7 rounded-lg flex items-center justify-center"
@@ -66,7 +67,7 @@ watch(() => props.targetId, (id) => {
 
         <div class="p-5 space-y-4">
           <label class="block">
-            <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">目标知识库</span>
+            <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ $t('knowledge.spaces.sections.import-docs-modal.target-knowledge-base') }}</span>
             <select
               v-model="selectedKbId"
               class="mt-1.5 w-full h-9 rounded-lg px-3 text-[12px] outline-none transition-colors"
@@ -88,10 +89,10 @@ watch(() => props.targetId, (id) => {
               <i class="ri-upload-cloud-line text-[26px]" :class="isDark ? 'text-brand-300' : 'text-brand-500'" />
             </div>
             <p class="text-[12px] font-medium" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-              {{ files.length ? `已选择 ${files.length} 个文件` : '选择要上传的文件' }}
+              {{ files.length ? t('knowledge.spaces.sections.import-docs-modal.value-files-selected', { value1: (files.length) }) : t('knowledge.spaces.sections.import-docs-modal.choose-files-to-upload') }}
             </p>
             <p class="mt-1 text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              {{ files.length ? `总大小 ${fmtBytes(totalSize)}` : '点击此处打开文件选择器' }}
+              {{ files.length ? t('knowledge.spaces.sections.import-docs-modal.total-size-value', { value1: (fmtBytes(totalSize)) }) : t('knowledge.spaces.sections.import-docs-modal.click-here-to-choose-files') }}
             </p>
           </div>
 
@@ -111,7 +112,7 @@ watch(() => props.targetId, (id) => {
             v-if="targetOptions.length === 0"
             class="rounded-lg border px-3 py-2 text-[11px]"
             :class="isDark ? 'text-wt-aux bg-d1 border-d4' : 'text-lt-aux bg-l3 border-bdrF'">
-            当前没有可写的用户知识库。系统知识库为只读，不能上传文档。
+            {{ $t('knowledge.spaces.sections.import-docs-modal.no-writable-personal-knowledge-base-is-available-syste') }}
           </div>
 
           <div
@@ -119,7 +120,7 @@ watch(() => props.targetId, (id) => {
             class="rounded-lg border px-3 py-2 text-[11px] flex items-center gap-2"
             :class="isDark ? 'text-wt-aux bg-d1 border-d4' : 'text-lt-aux bg-l3 border-bdrF'">
             <i :class="[selectedKb.icon || 'ri-folder-3-line', 'text-[13px]']" :style="`color:${selectedKb.color || '#6C8AFF'}`" />
-            上传到 {{ selectedKb.name }}
+            {{ $t('knowledge.spaces.sections.import-docs-modal.upload-to') }} {{ selectedKb.name }}
           </div>
         </div>
 
@@ -128,7 +129,7 @@ watch(() => props.targetId, (id) => {
             class="h-8 px-3 rounded-lg text-[12px] font-medium"
             :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
             @click="emit('close')">
-            取消
+            {{ $t('knowledge.spaces.sections.import-docs-modal.cancel') }}
           </button>
           <button
             class="h-8 px-3 rounded-lg text-[12px] font-medium flex items-center gap-1.5 disabled:opacity-60"
@@ -136,7 +137,7 @@ watch(() => props.targetId, (id) => {
             :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'"
             @click="submit">
             <i :class="busy ? 'ri-loader-4-line animate-spin' : 'ri-upload-cloud-line'" class="text-[13px]" />
-            上传
+            {{ $t('knowledge.spaces.sections.import-docs-modal.upload') }}
           </button>
         </div>
       </div>

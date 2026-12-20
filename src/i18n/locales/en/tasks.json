@@ -1,0 +1,79 @@
+{
+  "title": "Task Center",
+  "subtitle": "View background task status, progress, and execution details",
+  "refresh": "Refresh",
+  "search": "Search task name or ID...",
+  "all": "All",
+  "total": "Total tasks",
+  "active": "Active",
+  "allTypes": "All types",
+  "taskName": "Task name",
+  "type": "Type",
+  "status": "Status",
+  "progress": "Progress",
+  "startTime": "Start time",
+  "actions": "Actions",
+  "noMatch": "No matching tasks",
+  "unnamed": "Untitled task",
+  "unknown": "Unknown",
+  "duration": "Duration {value}",
+  "durationLabel": "Duration",
+  "cancel": "Cancel task",
+  "delete": "Delete record",
+  "detail": "Task details",
+  "startBeijing": "Start time (Beijing)",
+  "endBeijing": "End time (Beijing)",
+  "output": "Output",
+  "params": "Task parameters",
+  "logs": "Execution log",
+  "step": "Step",
+  "statuses": {
+    "pending": "Pending",
+    "running": "Running",
+    "completed": "Completed",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  },
+  "types": {
+    "upload": "Upload",
+    "parse": "Import",
+    "skill": "Skill",
+    "agent": "Agent",
+    "generation": "Generation"
+  },
+  "tools": {
+    "mindmap": "Mind map",
+    "graph": "Knowledge graph",
+    "flashcard": "Flashcards",
+    "qa": "Q&A",
+    "glossary": "Glossary",
+    "cheatsheet": "Cheat sheet",
+    "quiz": "Quiz",
+    "chart": "Chart",
+    "podcast": "Podcast",
+    "research": "Deep research",
+    "ppt": "PPT"
+  },
+  "summary": {
+    "cloud": "Cloud",
+    "local": "Local"
+  },
+  "messages": {
+    "cancelled": "Task cancelled",
+    "cancelFailed": "Cancellation failed",
+    "deleteTitle": "Delete task record",
+    "deleteSubtitle": "Move it to the recycle bin; you can restore it later",
+    "deleteMessage": "Delete “{name}”?",
+    "moveToTrash": "Move to recycle bin",
+    "cancel": "Cancel",
+    "deleted": "Record deleted",
+    "deleteFailed": "Deletion failed"
+  },
+  "units": {
+    "seconds": "{value}s",
+    "minutes": "{value}m",
+    "hours": "{value}h",
+    "minutesSeconds": "{minutes}m {seconds}s",
+    "hoursMinutes": "{hours}h {minutes}m"
+  }
+}

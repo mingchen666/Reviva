@@ -1,0 +1,34 @@
+{
+  "profile": {
+    "center": "Account center",
+    "knowledgeQuota": "Knowledge base quota",
+    "documentsCapacity": "Document storage",
+    "monthlyTokens": "Tokens this month",
+    "items": "/ {count} items",
+    "registeredOn": "Joined {date}"
+  },
+  "connection": {
+    "title": "Cloud connection",
+    "knowledgeService": "Cloud knowledge-base service",
+    "knowledgeDescription": "For parsing, vectorization, and search",
+    "status": {
+      "connected": "Connected",
+      "degraded": "Partially degraded",
+      "offline": "Service unavailable",
+      "error": "Connection error",
+      "connecting": "Connecting...",
+      "disconnected": "Not connected"
+    },
+    "check": "Check",
+    "searchAgent": "Web search Agent",
+    "searchDescription": "Provides web search for Agents",
+    "available": "Available",
+    "requestFailed": "Network request failed"
+  },
+  "actions": {
+    "title": "Account actions",
+    "changePassword": "Change password",
+    "privacy": "Privacy & data",
+    "logout": "Sign out"
+  }
+}

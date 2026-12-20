@@ -1,0 +1,27 @@
+{
+  "notice": {
+    "title": "网络代理",
+    "description": "访问 Anthropic / OpenAI 等国外 API 时需要配置代理。国内服务商可直连。"
+  },
+  "mode": {
+    "title": "代理模式",
+    "description": "选择代理工作模式",
+    "system": { "label": "系统代理", "description": "跟随操作系统设置" },
+    "custom": { "label": "自定义代理", "description": "手动指定主机端口" },
+    "direct": { "label": "直连", "description": "不使用任何代理" }
+  },
+  "custom": {
+    "title": "自定义代理",
+    "protocol": "协议类型",
+    "host": "主机",
+    "port": "端口",
+    "authRequired": "需要身份验证",
+    "authDescription": "代理服务器需要用户名密码",
+    "username": "用户名",
+    "password": "密码"
+  },
+  "actions": {
+    "test": "测试代理",
+    "reset": "恢复默认"
+  }
+}

@@ -33,7 +33,7 @@ const canSubmit = computed(
   () => topic.value.trim().length > 0 || usableCtxItems.value.length > 0 || hasWikiSource.value
 );
 const hint = computed(() => {
-  if (!canSubmit.value) return '请输入主题，或勾选具体文件、知识库或 Wiki';
+  if (!canSubmit.value) return t('workchat.extras.generation.forms.noTitleHint');
   return '';
 });
 
@@ -75,12 +75,8 @@ function handleSubmit() {
           <i class="ri-node-tree text-[14px] text-amber-500" />
         </div>
         <div>
-          <div class="fs-body font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-            生成知识图谱
-          </div>
-          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            从资料中抽取实体与关系
-          </div>
+          <div class="fs-body font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'"> {{ $t('workchat.generation.modal.graphTitle') }} </div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"> {{ $t('workchat.generation.modal.graphIntro') }} </div>
         </div>
       </div>
     </template>
@@ -94,7 +90,7 @@ function handleSubmit() {
         <div class="flex items-center gap-2 mb-2">
           <i class="ri-cloud-line text-[12px] text-amber-400" />
           <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'"
-            >生成方式</span
+            >{{ $t('workchat.generation.form.mode') }}</span
           >
         </div>
         <div class="grid grid-cols-2 gap-1.5">
@@ -135,7 +131,7 @@ function handleSubmit() {
                       ? 'text-wt-sub'
                       : 'text-lt-sub'
                 "
-                >本地生成</span
+                >{{ $t('workchat.generation.modal.graphLocal') }}</span
               >
               <span
                 class="ctx-pill text-[8px] ml-auto"
@@ -144,12 +140,10 @@ function handleSubmit() {
                     ? 'bg-emerald-400/8 text-emerald-400 border border-emerald-400/20'
                     : 'bg-emerald-50 text-emerald-600 border border-emerald-100'
                 "
-                >免费</span
+                >{{ $t('workchat.generation.form.free') }}</span
               >
             </div>
-            <p class="text-[9px] leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              本机模型单次抽取 JSON
-            </p>
+            <p class="text-[9px] leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"> {{ $t('workchat.generation.modal.graphLocalHint') }} </p>
           </button>
           <button
             @click="pickMode('cloud')"
@@ -188,7 +182,7 @@ function handleSubmit() {
                       ? 'text-wt-sub'
                       : 'text-lt-sub'
                 "
-                >云端生成</span
+                >{{ $t('workchat.generation.modal.graphCloud') }}</span
               >
               <span
                 class="ctx-pill text-[8px] ml-auto"
@@ -197,12 +191,10 @@ function handleSubmit() {
                     ? 'bg-amber-400/8 text-amber-400 border border-amber-400/20'
                     : 'bg-amber-50 text-amber-500 border border-amber-100'
                 "
-                >即将开放</span
+                >{{ $t('workchat.generation.form.comingSoon') }}</span
               >
             </div>
-            <p class="text-[9px] leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              多文档融合 + 关系推理
-            </p>
+            <p class="text-[9px] leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"> {{ $t('workchat.generation.modal.graphCloudHint') }} </p>
           </button>
         </div>
       </div>
@@ -215,16 +207,16 @@ function handleSubmit() {
         <div class="flex items-center gap-2 mb-2">
           <i class="ri-edit-line text-[12px] text-amber-400" />
           <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'"
-            >主题 / 抽取需求</span
+            >{{ $t('workchat.generation.modal.graphTopic') }}</span
           >
           <div class="flex-1" />
           <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"
-            >{{ topic.length }} 字</span
+            >{{ topic.length }} {{ $t('workchat.input.characters') }}</span
           >
         </div>
         <textarea
           v-model="topic"
-          placeholder="例如：从这些论文中抽取核心概念与引用关系，或直接给出主题"
+          :placeholder="$t('workchat.generation.modal.graphPlaceholder')"
           rows="3"
           class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none leading-relaxed transition-colors"
           :class="
@@ -258,9 +250,7 @@ function handleSubmit() {
           @click="close()"
           class="h-8 px-4 rounded-lg text-[11px] font-medium transition-colors"
           :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'"
-        >
-          取消
-        </button>
+        > {{ $t('workchat.common.cancel') }} </button>
         <button
           :disabled="!canSubmit"
           @click="handleSubmit"
@@ -272,9 +262,7 @@ function handleSubmit() {
                 ? 'bg-d4 text-wt-dim cursor-not-allowed'
                 : 'bg-l4 text-lt-aux cursor-not-allowed'
           "
-        >
-          开始抽取
-          <i class="ri-arrow-right-line text-[12px]" />
+        > {{ $t('workchat.generation.form.extract') }} <i class="ri-arrow-right-line text-[12px]" />
         </button>
       </div>
     </template>

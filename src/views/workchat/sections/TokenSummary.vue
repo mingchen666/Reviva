@@ -38,25 +38,25 @@ const costDisplay = computed(() => {
     <!-- Input -->
     <div class="flex items-center gap-1">
       <i class="ri-arrow-down-line text-[10px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-      <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">输入</span>
+      <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.status.input') }}</span>
       <span class="font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ msg.inputTokens || 0 }}</span>
     </div>
     <!-- Output -->
     <div class="flex items-center gap-1">
       <i class="ri-arrow-up-line text-[10px]" :class="isDark ? 'text-output-400' : 'text-output-500'" />
-      <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">输出</span>
+      <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.status.output') }}</span>
       <span class="font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ msg.outputTokens || 0 }}</span>
     </div>
     <!-- Cache -->
     <div v-if="msg.cacheReadTokens" class="flex items-center gap-1">
       <i class="ri-flashlight-line text-[10px]" :class="isDark ? 'text-amber-400' : 'text-amber-500'" />
-      <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">缓存</span>
+      <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.status.cache') }}</span>
       <span class="font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ msg.cacheReadTokens }}</span>
     </div>
     <!-- Iterations -->
     <div v-if="iterations > 1" class="flex items-center gap-1">
       <i class="ri-loop-left-line text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-      <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ iterations }} 步</span>
+      <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.status.steps', { count: iterations }) }}</span>
     </div>
     <!-- Latency -->
     <div v-if="msg.latencyMs" class="flex items-center gap-1">
@@ -78,12 +78,12 @@ const costDisplay = computed(() => {
     <template v-if="showDetail">
       <div v-if="msg.thinkingTokens" class="flex items-center gap-1 w-full">
         <i class="ri-brain-line text-[10px]" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-        <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">思考</span>
+        <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.status.thinking') }}</span>
         <span class="font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ msg.thinkingTokens }}</span>
       </div>
       <div v-if="msg.cacheWriteTokens" class="flex items-center gap-1 w-full">
         <i class="ri-database-2-line text-[10px]" :class="isDark ? 'text-sky-400' : 'text-sky-500'" />
-        <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">缓存写入</span>
+        <span :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.status.cacheWrite') }}</span>
         <span class="font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ msg.cacheWriteTokens }}</span>
       </div>
     </template>

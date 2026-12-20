@@ -1,7 +1,8 @@
 <script setup>
 import MarkdownView from '@/components/MarkdownView.vue'
 import { getErrorInfo } from '@/utils/errorCodes'
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAgentsStore } from '@/stores/agents'
 import { useSettingsStore } from '@/stores/settings'
 import MessageDeleteConfirm from './MessageDeleteConfirm.vue'
@@ -31,12 +32,15 @@ const props = defineProps({
   branching: { type: Boolean, default: false },
   exporting: { type: Boolean, default: false },
 })
+const { t } = useI18n()
 
 const emit = defineEmits([
   'preview-file', 'retry', 'copy', 'copy-error', 'edit', 'save-edit', 'delete',
   'branch', 'export-markdown', 'export-word', 'save-to-note', 'media-detail',
-  'compress-context', 'auth-approve', 'auth-deny',
+  'compress-context', 'auth-approve', 'auth-deny', 'ready',
 ])
+
+onMounted(() => emit('ready'))
 
 const agentsStore = useAgentsStore()
 const settingsStore = useSettingsStore()
@@ -191,19 +195,35 @@ const displayTodos = computed(() => props.isStreaming ? props.streamingTodos : (
 
 const showLoading = computed(() =>
   (isPending.value && !props.isStreaming) ||
-  (props.isStreaming && !displayContent.value && !activeToolCalls.value.length && !activeSubAgents.value.length && !displayTodos.value.length && !displaySteps.value.length)
+  (props.isStreaming && !displayContent.value && !props.streamingThinking && !activeToolCalls.value.length && !activeSubAgents.value.length && !displayTodos.value.length && !displaySteps.value.length)
+)
+const isMinimalLoading = computed(() =>
+  showLoading.value &&
+  !displayContent.value &&
+  !timelineBlocks.value.length &&
+  !activeToolCalls.value.length &&
+  !activeSubAgents.value.length &&
+  !displayTodos.value.length
 )
 
 const showThinking = computed(() => {
   if (displaySteps.value.length) return false
-  if (props.isStreaming && props.streamingThinking) return true
+  if (props.isStreaming) return !!props.streamingThinking
   return !!props.msg.thinkingContent
 })
 
 const thinkingContent = computed(() => {
-  if (props.isStreaming && props.streamingThinking) return props.streamingThinking
+  if (props.isStreaming) return props.streamingThinking || ''
   return props.msg.thinkingContent || ''
 })
+const isThinkingOnly = computed(() => {
+  if (!props.isStreaming || displayContent.value || activeToolCalls.value.length || activeSubAgents.value.length || displayTodos.value.length) return false
+  if (displaySteps.value.length) {
+    return displaySteps.value.every(step => !!step.thinking && !step.content?.trim() && !step.toolCalls?.length)
+  }
+  return !!thinkingContent.value
+})
+const isTransparentProgress = computed(() => isMinimalLoading.value || isThinkingOnly.value)
 
 watch([
   () => props.isStreaming,
@@ -231,10 +251,10 @@ const errorInfo = computed(() => getErrorInfo(props.msg.errorCode))
 const displayErrorMessage = computed(() => {
   const message = props.msg.errorMessage || ''
   const match = message.match(/invoked agent of type\s+([^,\s]+).*only allowed types are\s+(.+)$/i)
-  if (!match) return message || '未知错误'
+  if (!match) return message || t('workchat.messages.unknownError')
   const requested = match[1]
   const allowed = match[2]
-  return `Agent 调用了不存在的子任务类型 ${requested}。当前可用类型只有 ${allowed}，请重试，系统会自动改用通用子任务。`
+  return t('workchat.errors.unknownToolType', { requested, allowed })
 })
 const flatToolCalls = computed(() => props.msg.meta?.toolCalls || [])
 
@@ -263,7 +283,7 @@ const imageAttachments = computed(() => attachments.value.filter(isImageAttachme
 const fileAttachments = computed(() => attachments.value.filter((a) => !isImageAttachment(a)))
 
 const iterationDisplay = computed(() => {
-  if (props.isStreaming && props.streamingIteration > 1) return '步骤 ' + props.streamingIteration
+  if (props.isStreaming && props.streamingIteration > 1) return t('workchat.messages.steps', { count: props.streamingIteration })
   return ''
 })
 
@@ -336,7 +356,8 @@ function onMarkdownLinkClick({ href }) {
       </div>
 
       <!-- ══ Message body bubble ══ -->
-      <div class="rounded-xl overflow-hidden" :class="isDark ? 'bg-d3' : 'bg-l3'">
+      <div class="rounded-xl overflow-hidden"
+        :class="isTransparentProgress ? 'w-fit max-w-full bg-transparent' : (isDark ? 'bg-d3' : 'bg-l3')">
         <!-- ── Timeline blocks ── -->
         <template v-if="timelineBlocks.length">
           <template v-for="(block, bi) in timelineBlocks" :key="bi">
@@ -347,15 +368,20 @@ function onMarkdownLinkClick({ href }) {
                 :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/4' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">
                 <i :class="processBlockOpen['thinking-' + bi] ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" class="text-[14px] leading-none transition-transform" />
                 <i class="ri-brain-line text-[12px] leading-none" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-                <span class="leading-none" v-if="isStreaming && block.stepIndex === displaySteps.length - 1">思考中...</span>
-                <span class="leading-none" v-else>思考过程</span>
+                <span v-if="isStreaming && block.stepIndex === displaySteps.length - 1"
+                  class="loading-dots inline-flex items-center gap-1 ml-0.5" role="status" :aria-label="$t('workchat.messages.thinking')">
+                  <span class="dot w-[3px] h-[3px] rounded-full" :class="isDark ? 'bg-agent-400' : 'bg-agent-500'" />
+                  <span class="dot w-[3px] h-[3px] rounded-full" :class="isDark ? 'bg-agent-400' : 'bg-agent-500'" />
+                  <span class="dot w-[3px] h-[3px] rounded-full" :class="isDark ? 'bg-agent-400' : 'bg-agent-500'" />
+                </span>
+                <span class="leading-none" v-else>{{ $t('workchat.messages.thinkingProcess') }}</span>
                 <span v-if="!isStreaming" class="ml-0.5 text-[10px] leading-none tabular-nums px-1.5 py-[3px] rounded"
                   :class="isDark ? 'bg-white/5 text-wt-dim' : 'bg-l4 text-lt-aux'">{{ Math.max(1, Math.round(block.content.length / 40)) }}s</span>
               </button>
               <Transition name="thinking-slide">
                 <div v-if="processBlockOpen['thinking-' + bi]"
-                  class="mt-1.5 px-3 py-2.5 rounded-lg text-[0.8125rem] leading-relaxed overflow-auto max-h-[320px] thin-scroll"
-                  :class="isDark ? 'bg-d4/60 border border-d4 border-l-2 border-l-agent-400/40 text-wt-dim' : 'bg-l4/80 border border-bdrF border-l-2 border-l-agent-300 text-lt-aux'">
+                  class="mt-1.5 w-fit max-w-full px-1 py-1 text-[0.8125rem] leading-relaxed overflow-auto max-h-[320px] thin-scroll"
+                  :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
                   <MarkdownView :content="block.content" :is-dark="isDark" :is-streaming="isStreaming" :work-root="workRoot" @file-click="onMarkdownFileClick" />
                 </div>
               </Transition>
@@ -367,7 +393,7 @@ function onMarkdownLinkClick({ href }) {
                 :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'">
                 <i :class="processBlockOpen['tools-' + bi] ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" class="text-[14px]" />
                 <i class="ri-tools-line text-[12px]" :class="isDark ? 'text-sky-400' : 'text-sky-500'" />
-                <span>工具调用 ({{ block.toolCalls.length }})</span>
+                <span>{{ $t('workchat.messages.toolCalls') }} ({{ block.toolCalls.length }})</span>
               </button>
               <Transition name="thinking-slide">
                 <div v-if="processBlockOpen['tools-' + bi]" class="mt-1.5 space-y-1.5 pb-1">
@@ -387,7 +413,7 @@ function onMarkdownLinkClick({ href }) {
           <div v-if="activeToolCalls.length && isStreaming" class="px-4 py-1.5">
             <div class="flex items-center gap-1.5 text-[12px] font-medium py-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
               <i class="ri-loader-4-line text-[13px]" :class="isDark ? 'text-sky-400' : 'text-sky-500'" style="animation: spin 1s linear infinite" />
-              <span>工具调用中...</span>
+              <span>{{ $t('workchat.messages.toolCalling') }}</span>
             </div>
             <div class="mt-1.5 space-y-1.5">
               <ToolCallCard v-for="tc in activeToolCalls" :key="tc.id" :tool-call="tc" :is-dark="isDark" />
@@ -437,28 +463,29 @@ function onMarkdownLinkClick({ href }) {
               :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/4' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">
               <i :class="thinkingOpen ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" class="text-[12px] leading-none transition-transform" />
               <i class="ri-brain-line text-[12px] leading-none" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-              <span class="leading-none" v-if="isStreaming">思考中...</span>
-              <span class="leading-none" v-else-if="thinkingDuration">已思考 {{ thinkingDuration }}</span>
-              <span class="leading-none" v-else>思考过程</span>
+              <span v-if="isStreaming" class="loading-dots inline-flex items-center gap-1 ml-0.5" role="status" :aria-label="$t('workchat.messages.thinking')">
+                <span class="dot w-[3px] h-[3px] rounded-full" :class="isDark ? 'bg-agent-400' : 'bg-agent-500'" />
+                <span class="dot w-[3px] h-[3px] rounded-full" :class="isDark ? 'bg-agent-400' : 'bg-agent-500'" />
+                <span class="dot w-[3px] h-[3px] rounded-full" :class="isDark ? 'bg-agent-400' : 'bg-agent-500'" />
+              </span>
+              <span class="leading-none" v-else-if="thinkingDuration">{{ $t('workchat.messages.thoughtFor', { duration: thinkingDuration }) }}</span>
+              <span class="leading-none" v-else>{{ $t('workchat.messages.thinkingProcess') }}</span>
               <span v-if="msg.thinkingTokens" class="ml-0.5 text-[10px] leading-none tabular-nums px-1.5 py-[3px] rounded"
                 :class="isDark ? 'bg-white/5 text-wt-dim' : 'bg-l4 text-lt-aux'">{{ fmtTokens(msg.thinkingTokens) }} tokens</span>
             </button>
             <Transition name="thinking-slide">
               <div v-if="thinkingOpen"
-                class="mt-1.5 px-3 py-2.5 rounded-lg text-[0.8125rem] leading-relaxed overflow-auto max-h-[320px] thin-scroll"
-                :class="isDark ? 'bg-d4/60 border border-d4 border-l-2 border-l-agent-400/40 text-wt-dim' : 'bg-l4/80 border border-bdrF border-l-2 border-l-agent-300 text-lt-aux'">
+                class="mt-1.5 w-fit max-w-full px-1 py-1 text-[0.8125rem] leading-relaxed overflow-auto max-h-[320px] thin-scroll"
+                :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
                 <MarkdownView :content="thinkingContent" :is-dark="isDark" :is-streaming="isStreaming" :work-root="workRoot" @file-click="onMarkdownFileClick" />
               </div>
             </Transition>
           </div>
           <div v-if="showLoading" class="px-4 py-3">
-            <div class="flex items-center gap-2">
-              <div class="loading-dots flex items-center gap-1">
-                <span class="dot w-[6px] h-[6px] rounded-full" :class="isDark ? 'bg-brand-400' : 'bg-brand-500'" />
-                <span class="dot w-[6px] h-[6px] rounded-full" :class="isDark ? 'bg-brand-400' : 'bg-brand-500'" />
-                <span class="dot w-[6px] h-[6px] rounded-full" :class="isDark ? 'bg-brand-400' : 'bg-brand-500'" />
-              </div>
-              <span class="text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">思考中...</span>
+            <div class="loading-dots flex items-center gap-1.5" role="status" :aria-label="$t('workchat.messages.thinking')">
+              <span class="dot w-[5px] h-[5px] rounded-full" :class="isDark ? 'bg-brand-400' : 'bg-brand-500'" />
+              <span class="dot w-[5px] h-[5px] rounded-full" :class="isDark ? 'bg-brand-400' : 'bg-brand-500'" />
+              <span class="dot w-[5px] h-[5px] rounded-full" :class="isDark ? 'bg-brand-400' : 'bg-brand-500'" />
             </div>
           </div>
           <div v-if="displayContent && !isError" class="px-4 py-3">
@@ -467,7 +494,7 @@ function onMarkdownLinkClick({ href }) {
               <MarkdownView :content="mdContent" :is-dark="isDark" :is-streaming="isStreaming" :work-root="workRoot" @file-click="onMarkdownFileClick" @link-click="onMarkdownLinkClick" />
             </div>
             <span v-if="isCancelled" class="inline-flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded text-[10px] font-medium" :class="isDark ? 'bg-amber-400/12 text-amber-400' : 'bg-amber-50 text-amber-500'">
-              <i class="ri-stop-circle-line text-[10px]" /> 已停止
+              <i class="ri-stop-circle-line text-[10px]" /> {{ $t('workchat.messages.stopped') }}
             </span>
             <span v-if="isStreaming" class="loading-dots inline-flex items-center gap-1.5 ml-1">
               <span class="dot w-[4px] h-[4px] rounded-full" :class="isDark ? 'bg-brand-400' : 'bg-brand-500'" />
@@ -492,14 +519,14 @@ function onMarkdownLinkClick({ href }) {
           <p class="text-[0.8125rem] opacity-80" :class="isDark ? 'text-red-400' : 'text-red-600'">{{ displayErrorMessage }}</p>
           <p class="text-[12px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'"><i class="ri-lightbulb-line text-[11px]" /> {{ errorInfo.suggestion }}</p>
           <button @click="emit('retry')" class="mt-2 h-7 px-3 rounded-lg text-[12px] font-medium transition-colors flex items-center gap-1.5" :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-            <i class="ri-refresh-line text-[12px]" /> 重试
+            <i class="ri-refresh-line text-[12px]" /> {{ $t('workchat.common.retry') }}
           </button>
         </div>
         <!-- Cancelled no content -->
         <div v-if="isCancelled && !displayContent && !hasSteps" class="px-4 py-3">
           <div class="flex items-center gap-1.5 text-[13px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
             <i class="ri-stop-circle-line text-[12px]" :class="isDark ? 'text-amber-400' : 'text-amber-500'" />
-            <span>已停止生成</span>
+            <span>{{ $t('workchat.messages.stoppedGenerating') }}</span>
           </div>
         </div>
       </div>
@@ -523,17 +550,17 @@ function onMarkdownLinkClick({ href }) {
           <SourceRefBar v-if="kbSources.length" :kb-sources="kbSources" :is-dark="isDark" />
         </template>
         <template #copy-btn>
-          <button @click="copyContent" title="复制"
-            aria-label="复制消息"
+          <button @click="copyContent" :title="$t('workchat.messages.copy')"
+            :aria-label="$t('workchat.messages.copyMessage')"
             class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
             :class="plainCopied ? (isDark ? 'text-brand-400 bg-brand-400/8' : 'text-brand-500 bg-brand-50') : (isDark ? 'text-white/65 hover:text-white hover:bg-white/6' : 'text-lt-aux hover:text-lt-main hover:bg-l4')">
             <i :class="plainCopied ? 'ri-check-line' : 'ri-file-copy-line'" class="text-[14px]" />
-            <span v-if="plainCopied">已复制</span>
+            <span v-if="plainCopied">{{ $t('workchat.messages.copied') }}</span>
           </button>
         </template>
         <template #delete-btn>
-          <button @click="showDeleteConfirm = true" title="删除"
-            aria-label="删除消息"
+          <button @click="showDeleteConfirm = true" :title="$t('workchat.messages.delete')"
+            :aria-label="$t('workchat.messages.deleteMessage')"
             class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
             :class="isDark ? 'text-white/65 hover:text-red-400 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'">
             <i class="ri-delete-bin-line text-[14px]" />

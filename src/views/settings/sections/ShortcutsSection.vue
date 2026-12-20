@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import {
@@ -19,6 +20,7 @@ import {
 const appStore = useAppStore()
 const isDark = computed(() => appStore.isDark)
 const msg = useMessage()
+const { t } = useI18n({ useScope: 'global' })
 
 const editingKey = ref(null)
 const recording = ref(false)
@@ -29,7 +31,25 @@ const failedGlobalKeys = ref([])
 const pendingCombo = ref(null)
 const validationError = ref('')
 
-const shortcutGroups = SHORTCUT_GROUPS
+const shortcutGroups = computed(() => SHORTCUT_GROUPS.map(group => {
+  const groupKey = {
+    global_invoke: 'global',
+    app_new: 'app',
+    input_send: 'input',
+  }[group.items[0]?.key]
+  return {
+    ...group,
+    label: t(`settings.shortcuts.groups.${groupKey}`),
+    items: group.items.map(item => ({
+      ...item,
+      name: t(`settings.shortcuts.actions.${item.key}.name`),
+      desc: t(`settings.shortcuts.actions.${item.key}.description`),
+    })),
+  }
+}))
+const failedGlobalWarning = computed(() => t('settings.shortcuts.hints.globalFailure', {
+  items: failedGlobalKeys.value.map(key => shortcutGroups.value.flatMap(group => group.items).find(item => item.key === key)?.name || key).join(', '),
+}))
 const defaultBindings = DEFAULT_SHORTCUT_BINDINGS
 const bindings = shortcutBindings
 const persistedBindings = ref(Object.fromEntries(Object.entries(defaultBindings).map(([key, value]) => [key, [...value]])))
@@ -62,14 +82,14 @@ async function saveBindings(nextBindings = bindings.value) {
   try {
     if (window.electronAPI?.shortcuts?.register) {
       registrationResult = await window.electronAPI.shortcuts.register(normalized)
-      if (registrationResult?.ok === false) throw new Error(registrationResult.error || '快捷键注册失败')
+      if (registrationResult?.ok === false) throw new Error(t('settings.shortcuts.errors.registration'))
       if (registrationResult?.failed?.length) {
         failedGlobalKeys.value = registrationResult.failed.map(f => f.key)
         if (globalChanged) {
           bindings.value = cloneBindings(previous)
           setShortcutBindings(previous)
           failedGlobalKeys.value = []
-          throw new Error('全局快捷键与其他应用冲突，已保留原快捷键')
+          throw new Error(t('settings.shortcuts.errors.globalConflict'))
         }
       } else {
         failedGlobalKeys.value = []
@@ -88,7 +108,7 @@ async function saveBindings(nextBindings = bindings.value) {
     bindings.value = cloneBindings(previous)
     setShortcutBindings(previous)
     console.error('saveBindings error:', e)
-    msg.error(e.message || '快捷键保存失败', { title: '保存失败', duration: 4200 })
+    msg.error(t('settings.shortcuts.errors.save'), { title: t('settings.shortcuts.actionsText.saveFailedTitle'), duration: 4200 })
     return { success: false, error: e }
   }
 }
@@ -155,8 +175,8 @@ function onKeydown(e) {
     conflictKey.value = editingKey.value
     conflictName.value = ''
     validationError.value = combo
-      ? '应用级快捷键需要包含 Ctrl、Shift 或 Alt 修饰键'
-      : '快捷键必须包含一个有效按键，不能只按修饰键'
+      ? t('settings.shortcuts.errors.needsModifier')
+      : t('settings.shortcuts.errors.invalidKey')
     pendingCombo.value = null
     return
   }
@@ -201,7 +221,7 @@ function findConflictInBindings(excludeKey, combo, source) {
   for (const [key, val] of Object.entries(source || {})) {
     if (key === excludeKey) continue
     if (shortcutComboKey(val) === str) {
-      const item = shortcutGroups.flatMap(g => g.items).find(i => i.key === key)
+      const item = shortcutGroups.value.flatMap(g => g.items).find(i => i.key === key)
       return item?.name || key
     }
   }
@@ -215,9 +235,13 @@ function findAnyConflict(source) {
     if (!combo) continue
     const previousKey = seen.get(combo)
     if (previousKey) {
-      const item = shortcutGroups.flatMap(group => group.items).find(entry => entry.key === key)
-      const previousItem = shortcutGroups.flatMap(group => group.items).find(entry => entry.key === previousKey)
-      return `${previousItem?.name || previousKey} 与 ${item?.name || key}`
+      const items = shortcutGroups.value.flatMap(group => group.items)
+      const item = items.find(entry => entry.key === key)
+      const previousItem = items.find(entry => entry.key === previousKey)
+      return t('settings.shortcuts.hints.conflictPair', {
+        first: previousItem?.name || previousKey,
+        second: item?.name || key,
+      })
     }
     seen.set(combo, key)
   }
@@ -290,16 +314,21 @@ function importConfig() {
     try {
       const payload = JSON.parse(await file.text())
       const imported = extractImportedBindings(payload)
-      if (!imported) throw new Error('文件中没有找到快捷键配置')
+      if (!imported) throw Object.assign(new Error(), { code: 'SHORTCUT_IMPORT_EMPTY' })
       const normalized = Object.fromEntries(Object.entries(normalizeShortcutComboMap(imported)))
       const conflict = findAnyConflict(normalized)
-      if (conflict) throw new Error(`导入配置存在快捷键冲突：${conflict}`)
+      if (conflict) throw Object.assign(new Error(), { code: 'SHORTCUT_IMPORT_CONFLICT', conflict })
       bindings.value = normalized
       const result = await saveBindings(normalized)
       if (!result.success) return
-      msg.success('快捷键配置已导入', { title: '导入完成', duration: 3200 })
+      msg.success(t('settings.shortcuts.actionsText.imported'), { title: t('settings.shortcuts.actionsText.importComplete'), duration: 3200 })
     } catch (error) {
-      msg.error(error.message || '导入快捷键配置失败', { title: '导入失败', duration: 4500 })
+      const message = error.code === 'SHORTCUT_IMPORT_EMPTY'
+        ? t('settings.shortcuts.errors.importEmpty')
+        : error.code === 'SHORTCUT_IMPORT_CONFLICT'
+          ? t('settings.shortcuts.errors.importConflict', { keys: error.conflict })
+          : t('settings.shortcuts.errors.importInvalid')
+      msg.error(message, { title: t('settings.shortcuts.actionsText.importFailedTitle'), duration: 4500 })
     }
   }
   input.click()
@@ -340,7 +369,7 @@ onBeforeUnmount(() => {
     <div class="flex items-center gap-2.5 rounded-lg px-3 py-2.5" :class="isDark ? 'bg-blue-400/8 border border-blue-400/15' : 'bg-blue-50 border border-blue-200'">
       <i class="ri-information-line text-[13px] shrink-0" :class="isDark ? 'text-blue-400' : 'text-blue-500'" />
       <span class="text-[11.5px] leading-relaxed" :class="isDark ? 'text-blue-300/80' : 'text-blue-600/80'">
-        点击快捷键进行编辑，按下新的组合键后自动保存，按 <kbd class="kbd-inline">Esc</kbd> 取消。全局快捷键在应用外也可使用；输入框中的 <kbd class="kbd-inline">@</kbd> 和 <kbd class="kbd-inline">/</kbd> 是固定触发符。
+        {{ t('settings.shortcuts.hints.editBeforeEsc') }} <kbd class="kbd-inline">Esc</kbd> {{ t('settings.shortcuts.hints.editBetweenTriggers') }} <kbd class="kbd-inline">@</kbd> {{ t('settings.shortcuts.hints.editAfterTriggers') }} <kbd class="kbd-inline">/</kbd> {{ t('settings.shortcuts.hints.editEnd') }}
       </span>
     </div>
 
@@ -350,19 +379,14 @@ onBeforeUnmount(() => {
       :class="isDark ? 'bg-amber-400/8 border border-amber-400/15' : 'bg-amber-50 border border-amber-200'">
       <i class="ri-error-warning-line text-[13px] shrink-0 mt-0.5" :class="isDark ? 'text-amber-400' : 'text-amber-500'" />
       <div class="text-[11.5px] leading-relaxed" :class="isDark ? 'text-amber-300/80' : 'text-amber-600/80'">
-        全局快捷键注册失败，可能与其他应用冲突：
-        <span v-for="(fk, idx) in failedGlobalKeys" :key="fk">
-          <template v-if="idx > 0">、</template>
-          <span class="font-medium">{{ shortcutGroups.flatMap(g => g.items).find(i => i.key === fk)?.name || fk }}</span>
-        </span>
-        。请更换组合键或关闭占用该快捷键的其他应用。
+        {{ failedGlobalWarning }}
       </div>
     </div>
 
     <!-- Shortcut Groups -->
     <section
       v-for="group in shortcutGroups"
-      :key="group.label"
+      :key="group.items[0].key"
       class="rounded-xl overflow-hidden"
       :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'"
     >
@@ -390,15 +414,15 @@ onBeforeUnmount(() => {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1.5">
               <span class="text-[12.5px] font-medium leading-tight" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ item.name }}</span>
-              <i v-if="isGlobalFailed(item.key)" class="ri-error-warning-line text-[11px] text-amber-400" :title="'注册失败：可能与其他应用冲突'" />
+              <i v-if="isGlobalFailed(item.key)" class="ri-error-warning-line text-[11px] text-amber-400" :title="t('settings.shortcuts.hints.registrationFailure')" />
             </div>
             <div class="text-[11px] mt-0.5 leading-tight" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ item.desc }}</div>
             
             <!-- Inline Conflict Warning -->
             <div v-if="conflictKey === item.key && conflictName" class="flex items-center gap-1.5 mt-1.5">
               <i class="ri-alert-line text-[11px] text-amber-400" />
-              <span class="text-[11px] text-amber-400">与「{{ conflictName }}」冲突</span>
-              <button class="text-[11px] text-brand-400 hover:text-brand-300 ml-1 font-medium" @click="confirmConflict">仍然使用</button>
+              <span class="text-[11px] text-amber-400">{{ t('settings.shortcuts.hints.conflict', { name: conflictName }) }}</span>
+              <button class="text-[11px] text-brand-400 hover:text-brand-300 ml-1 font-medium" @click="confirmConflict">{{ t('settings.shortcuts.hints.useAnyway') }}</button>
             </div>
             <div v-if="conflictKey === item.key && validationError" class="flex items-center gap-1.5 mt-1.5">
               <i class="ri-alert-line text-[11px] text-amber-400" />
@@ -410,7 +434,7 @@ onBeforeUnmount(() => {
           <div
             role="button"
             tabindex="0"
-            :aria-label="`${item.name}：${getCurrentKeys(item.key).join(' + ')}，点击编辑`"
+            :aria-label="t('settings.shortcuts.hints.shortcutAria', { name: item.name, keys: getCurrentKeys(item.key).join(' + '), action: t('settings.shortcuts.hints.editShortcut') })"
             :aria-pressed="isEditing(item.key)"
             class="flex items-center gap-1 rounded-md px-2 py-1.5 cursor-pointer transition-all group/kbd"
             :class="[
@@ -437,7 +461,7 @@ onBeforeUnmount(() => {
                 </kbd>
               </template>
               <template v-else>
-                <span class="text-[11px] font-medium animate-pulse" :class="isDark ? 'text-brand-400' : 'text-brand-600'">按下组合键...</span>
+                <span class="text-[11px] font-medium animate-pulse" :class="isDark ? 'text-brand-400' : 'text-brand-600'">{{ t('settings.shortcuts.hints.recording') }}</span>
               </template>
             </template>
 
@@ -467,21 +491,21 @@ onBeforeUnmount(() => {
         :class="isDark ? 'bg-d3 text-wt-aux hover:bg-d4 hover:text-wt-sub' : 'bg-l3 text-lt-aux hover:bg-l4 hover:text-lt-sub'"
         @click="resetDefaults">
         <i class="ri-refresh-line text-[11px] mr-1.5" />
-        恢复默认
+        {{ t('settings.shortcuts.actionsText.reset') }}
       </button>
       <button
         class="px-3.5 py-1.5 rounded-lg text-[11.5px] font-medium transition-all"
         :class="isDark ? 'bg-brand-400/10 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-600 hover:bg-brand-100'"
         @click="exportConfig">
         <i class="ri-download-line text-[11px] mr-1.5" />
-        导出配置
+        {{ t('settings.shortcuts.actionsText.export') }}
       </button>
       <button
         class="px-3.5 py-1.5 rounded-lg text-[11.5px] font-medium transition-all"
         :class="isDark ? 'bg-d3 text-wt-aux hover:bg-d4 hover:text-wt-sub' : 'bg-l3 text-lt-aux hover:bg-l4 hover:text-lt-sub'"
         @click="importConfig">
         <i class="ri-upload-line text-[11px] mr-1.5" />
-        导入配置
+        {{ t('settings.shortcuts.actionsText.import') }}
       </button>
     </div>
   </div>

@@ -1,0 +1,49 @@
+{
+  "groups": {
+    "global": "Global",
+    "app": "In the app",
+    "input": "Message input"
+  },
+  "actions": {
+    "global_invoke": { "name": "Show Reviva", "description": "Open the main Reviva window from anywhere" },
+    "app_new": { "name": "New conversation", "description": "Start a conversation quickly" },
+    "app_search": { "name": "Command palette", "description": "Search pages, settings, and conversations" },
+    "app_switch": { "name": "Switch conversation", "description": "Cycle through recently opened conversations" },
+    "input_send": { "name": "Send message", "description": "Send the current message" },
+    "input_newline": { "name": "Insert line break", "description": "Add a new line in the message input" }
+  },
+  "hints": {
+    "editBeforeEsc": "Select a shortcut and press a new key combination to save it. Press",
+    "editBetweenTriggers": "to cancel. Global shortcuts also work outside Reviva. In the message input,",
+    "editAfterTriggers": "and",
+    "editEnd": "are fixed triggers, not keyboard shortcuts.",
+    "globalFailure": "Couldn't register the global shortcut. Another app may be using it: {items}. Choose a different combination or close the app that uses it.",
+    "conflict": "Conflicts with “{name}”",
+    "conflictPair": "{first} and {second}",
+    "registrationFailure": "Registration failed; another app may be using this shortcut",
+    "useAnyway": "Use anyway",
+    "recording": "Press a key combination...",
+    "shortcutAria": "{name}: {keys}. {action}",
+    "editShortcut": "Select to edit"
+  },
+  "errors": {
+    "registration": "Couldn't register the shortcut",
+    "globalConflict": "The global shortcut conflicts with another app. Your previous shortcut is still active.",
+    "save": "Couldn't save shortcuts. The last saved configuration has been restored.",
+    "needsModifier": "In-app shortcuts must include Ctrl, Shift, or Alt",
+    "invalidKey": "Use a valid key with at least one non-modifier key",
+    "importEmpty": "No shortcut configuration was found in the file",
+    "importConflict": "The imported configuration has conflicting shortcuts: {keys}",
+    "importInvalid": "Couldn't read the shortcut configuration. Check the JSON format and shortcut values.",
+    "importFailed": "Couldn't import the shortcut configuration"
+  },
+  "actionsText": {
+    "reset": "Restore defaults",
+    "export": "Export config",
+    "import": "Import config",
+    "saveFailedTitle": "Couldn't save",
+    "importComplete": "Import complete",
+    "imported": "Shortcut configuration imported",
+    "importFailedTitle": "Import failed"
+  }
+}

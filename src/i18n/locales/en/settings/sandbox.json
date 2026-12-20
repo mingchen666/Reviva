@@ -1,0 +1,50 @@
+{
+  "title": "Sandbox protection",
+  "intro": "These defaults apply to agent tasks. The runtime enforces settings marked {enforced}. Individual agents can override some defaults.",
+  "enforced": "Enforced",
+  "stored": "Saved only",
+  "wiki": {
+    "title": "LLM-Wiki web verification",
+    "global": "Global default",
+    "allow": "Search the web when evidence is insufficient",
+    "description": "Off by default. When enabled, Wiki can send queries to external services. You can still turn this off for individual wikis. The default search order is Exa → Bing → SearXNG → Tavily. Pages can cite only registered sources.",
+    "strategy": "Search budget",
+    "adaptive": "Adaptive · {simple} / {normal} / {complex}",
+    "hardLimit": "Provider call limit (1–10)",
+    "unit": "calls",
+    "privacy": "Privacy filter",
+    "always": "Always on"
+  },
+  "execution": "Execution limits",
+  "resources": "Resource limits",
+  "maxIter": { "label": "Max iterations", "hint": "Stops the task at the limit. Set to 0 for no limit.", "unit": "steps" },
+  "maxTaskMin": { "label": "Task timeout", "hint": "Saved for reference. The agent runtime controls timeouts.", "unit": "min" },
+  "toolCallLimit": { "label": "Tool call limit", "hint": "Per chat turn. Set to 0 for no limit.", "unit": "calls/turn" },
+  "modelCallLimit": { "label": "Model call limit", "hint": "Per chat turn. Set to 0 for no limit.", "unit": "calls/turn" },
+  "searchLimit": { "label": "Web searches", "hint": "Maximum searches per task.", "unit": "searches" },
+  "fileOpLimit": { "label": "File operations", "hint": "Local tool calls per task, including deletes, Office file reads and PowerPoint exports.", "unit": "calls" },
+  "security": "Agent security",
+  "delete": {
+    "label": "Allow file deletion",
+    "hint": "Turn off to block delete_file for all agents. When enabled, deleted files and folders bypass the Recycle Bin.",
+    "scope": "Deletion scope",
+    "scopeHint": "Even with “Entire workspace” selected, agents can delete files and folders only within their own output and temporary folders.",
+    "outputs": "Only outputs/ and tmp/",
+    "workspace": "Entire workspace",
+    "protected": "Protected paths",
+    "protectedHint": "Agents can never use delete_file to remove content from these paths."
+  },
+  "commands": {
+    "title": "Command execution",
+    "allow": "Allow command execution",
+    "hint": "Turn off to block exec_command for all agents. Pipes, redirection and command chaining remain blocked when it’s on.",
+    "blocklist": "Blocklist",
+    "prefixes": "Always blocked command prefixes",
+    "description": "Commands starting with a listed prefix are blocked. Removing a prefix lifts that restriction. Other security checks and approval rules still apply.",
+    "empty": "No blocked prefixes",
+    "placeholder": "Command prefix, e.g. rm -rf",
+    "add": "Block command prefix",
+    "remove": "Remove {prefix} from the blocklist"
+  },
+  "saveFailed": "Couldn’t save this setting to disk. Try again."
+}

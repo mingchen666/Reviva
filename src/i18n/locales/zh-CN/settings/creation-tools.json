@@ -1,0 +1,41 @@
+{
+  "title": "创作工具",
+  "description": "管理工作台右侧“创作工具”和“Agent 技能”面板的显示。此处设置不会影响 Agent 的工具权限。",
+  "tools": {
+    "heading": "创作工具",
+    "visibleCount": "已显示 {visible} / {total}",
+    "reset": "恢复默认",
+    "collapse": "折叠工具列表",
+    "expand": "展开工具列表",
+    "drag": "拖动排序",
+    "show": "显示工具",
+    "hide": "隐藏工具",
+    "reorderHint": "拖动左侧手柄调整顺序；使用开关可立即隐藏或显示工具。",
+    "items": {
+      "quiz": { "name": "测验", "description": "生成练习测验" },
+      "flashcard": { "name": "闪卡", "description": "生成学习闪卡" },
+      "studycard": { "name": "知识卡片", "description": "围绕考点生成四种交互卡" },
+      "qa": { "name": "Q&A", "description": "生成 FAQ 与思考问答" },
+      "glossary": { "name": "术语表", "description": "整理专业术语与定义" },
+      "cheatsheet": { "name": "速查表", "description": "浓缩公式、步骤与易错点" },
+      "mindmap": { "name": "导图", "description": "生成思维导图" },
+      "graph": { "name": "图谱", "description": "生成知识图谱" },
+      "chart": { "name": "图表", "description": "生成 SVG 图表" },
+      "podcast": { "name": "播客", "description": "生成播客音频" },
+      "research": { "name": "深度研究", "description": "深度研究分析" },
+      "studyguide": { "name": "学习指南", "description": "结构化学习材料与综合摘要" },
+      "ppt": { "name": "PPT", "description": "生成演示文稿" }
+    }
+  },
+  "agentSkills": {
+    "heading": "Agent 技能",
+    "title": "Agent 技能面板",
+    "description": "在工作台右侧显示所选 Agent 的技能列表",
+    "show": "显示面板",
+    "hide": "隐藏面板"
+  },
+  "errors": {
+    "save": "保存失败",
+    "saveRetry": "保存失败，请重试"
+  }
+}

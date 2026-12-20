@@ -32,6 +32,7 @@ export class WorkDirService {
     await fs.promises.mkdir(path.join(metaDir, 'trash'), { recursive: true })
     await fs.promises.mkdir(path.join(metaDir, 'logs'), { recursive: true })
     await fs.promises.mkdir(path.join(absRoot, 'docs'), { recursive: true })
+    await fs.promises.mkdir(path.join(absRoot, 'learning-space'), { recursive: true })
     await fs.promises.mkdir(path.join(absRoot, 'notes'), { recursive: true })
     await fs.promises.mkdir(path.join(absRoot, 'wikis'), { recursive: true })
     await fs.promises.mkdir(path.join(absRoot, 'context'), { recursive: true })
@@ -95,6 +96,7 @@ export class WorkDirService {
 
     const prefixes = {
       docs: path.resolve(this._rootPath, 'docs').toLowerCase(),
+      learningSpace: path.resolve(this._rootPath, 'learning-space').toLowerCase(),
       notes: path.resolve(this._rootPath, 'notes').toLowerCase(),
       wiki: path.resolve(this._rootPath, 'wikis').toLowerCase(),
       legacyWiki: path.resolve(this._rootPath, 'wiki').toLowerCase(),
@@ -107,9 +109,10 @@ export class WorkDirService {
     const isWithin = (dir) => normalized === dir || normalized.startsWith(dir + path.sep)
 
     if (scope === 'docs' && !isWithin(prefixes.docs)) throw new Error(`Path outside docs scope: ${inputPath}`)
+    if (scope === 'learning-space' && !isWithin(prefixes.learningSpace)) throw new Error(`Path outside learning-space scope: ${inputPath}`)
     if (scope === 'notes' && !isWithin(prefixes.notes)) throw new Error(`Path outside notes scope: ${inputPath}`)
     if (scope === 'wiki' && !isWithin(prefixes.wiki) && !isWithin(prefixes.legacyWiki)) throw new Error(`Path outside wiki scope: ${inputPath}`)
-    if (scope === 'any' && !isWithin(prefixes.docs) && !isWithin(prefixes.notes) && !isWithin(prefixes.wiki) && !isWithin(prefixes.legacyWiki) && !isWithin(prefixes.agents) && !isWithin(prefixes.skills) && !isWithin(prefixes.context) && !isWithin(prefixes.reviva)) {
+    if (scope === 'any' && !isWithin(prefixes.docs) && !isWithin(prefixes.learningSpace) && !isWithin(prefixes.notes) && !isWithin(prefixes.wiki) && !isWithin(prefixes.legacyWiki) && !isWithin(prefixes.agents) && !isWithin(prefixes.skills) && !isWithin(prefixes.context) && !isWithin(prefixes.reviva)) {
       throw new Error(`Path outside authorized scope: ${inputPath}`)
     }
 
@@ -120,7 +123,7 @@ export class WorkDirService {
     if (typeof inputPath !== 'string') return inputPath
 
     const slashPath = inputPath.replace(/\\/g, '/')
-    const match = slashPath.match(/^\/*(docs|notes|wiki|wikis|agents|skills|context|\.reviva)(?:\/(.*))?$/i)
+    const match = slashPath.match(/^\/*(docs|learning-space|notes|wiki|wikis|agents|skills|context|\.reviva)(?:\/(.*))?$/i)
     if (!match) return inputPath
 
     const topLevel = match[1].toLowerCase()

@@ -1,22 +1,16 @@
 <script setup>
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
-import { useSpacesStore } from '@/stores/spaces'
-import { useAgentsStore } from '@/stores/agents'
-import { useTasksStore } from '@/stores/tasks'
-import { useOutputsStore } from '@/stores/outputs'
-import { useConversationsStore } from '@/stores/conversations'
-import { useRecycleBinStore } from '@/stores/recycleBin'
-import { useNotesStore } from '@/stores/notes'
-import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, watch, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import CommandPalette from '@/components/CommandPalette.vue'
-import StartupGuideModal from '@/components/onboarding/StartupGuideModal.vue'
-import AppUpdateModal from '@/components/update/AppUpdateModal.vue'
 import { useAppShortcuts } from '@/composables/useAppShortcuts'
 import { useAutoUpdate } from '@/composables/useAutoUpdate'
 import { useMessage } from '@/components/MsMessage/useMessage'
+
+const CommandPalette = defineAsyncComponent(() => import('@/components/CommandPalette.vue'))
+const StartupGuideModal = defineAsyncComponent(() => import('@/components/onboarding/StartupGuideModal.vue'))
+const AppUpdateModal = defineAsyncComponent(() => import('@/components/update/AppUpdateModal.vue'))
 
 const appStore = useAppStore()
 const route = useRoute()
@@ -117,23 +111,7 @@ function onPlaySound(name) {
 onMounted(async () => {
   window.addEventListener('keydown', onEmergencyCustomCssReset, true)
   if (!window.electronAPI?.db) return
-  const spaces = useSpacesStore()
-  const agents = useAgentsStore()
-  const tasks = useTasksStore()
-  const outputs = useOutputsStore()
-  const conversations = useConversationsStore()
-  const recycleBin = useRecycleBinStore()
-  const notes = useNotesStore()
-  await Promise.all([
-    settingsStore.loadFromDb(),
-    spaces.loadFromDb(),
-    agents.loadFromDb(),
-    tasks.loadFromDb(),
-    outputs.scanAll(),
-    conversations.loadFromDb(),
-    recycleBin.loadFromDb(),
-    notes.loadFromDb(),
-  ])
+  await settingsStore.loadFromDb()
   await settingsStore.loadThemes()
   const themeResult = await settingsStore.applyTheme()
   if (!themeResult?.success) await settingsStore.applyTheme('default')
@@ -183,10 +161,11 @@ onBeforeUnmount(() => {
       <router-view />
     </AppLayout>
     <MsMessageContainer />
-    <CommandPalette :visible="commandPaletteVisible" @close="commandPaletteVisible = false" />
-    <StartupGuideModal v-model:show="showStartupGuide" />
+    <CommandPalette v-if="commandPaletteVisible" :visible="commandPaletteVisible" @close="commandPaletteVisible = false" />
+    <StartupGuideModal v-if="showStartupGuide" v-model:show="showStartupGuide" />
 
     <AppUpdateModal
+      v-if="showUpdateModal"
       v-model:show="showUpdateModal"
       :is-dark="isDark"
       :checking="checking"

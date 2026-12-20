@@ -1,0 +1,14 @@
+{
+  "intro": {"title": "Reviva Agent Memory", "description": "Agents learn from conversations and keep memories across sessions. Semantic memories are injected into the shared memory file at the start of each run. Procedural memories are loaded on demand, while episodic memories preserve conversation history. You can also add memories manually."},
+  "types": {
+    "semantic": {"label": "Semantic", "description": "Facts and preferences, loaded in every conversation"},
+    "procedural": {"label": "Procedural", "description": "Skills and instructions, used by agents on demand"},
+    "episodic": {"label": "Episodic", "description": "Conversation summaries that preserve past context"}
+  },
+  "filters": {"all": "All", "semantic": "Semantic", "procedural": "Procedural", "episodic": "Episodic"},
+  "actions": {"add": "Add memory", "search": "Search memories...", "loading": "Loading...", "save": "Save", "cancel": "Cancel", "edit": "Edit", "delete": "Delete", "empty": "No matching memories", "emptyHint": "Agents collect memories during conversations"},
+  "source": {"agent": "Added by agent", "manual": "Added manually"},
+  "modal": {
+    "title": "Add a memory", "type": "Memory type", "content": "Memory content", "placeholder": "Enter a memory to add, e.g. This project uses pnpm to manage its monorepo...", "tooLong": "Memory exceeds the character limit", "add": "Add"
+  }
+}

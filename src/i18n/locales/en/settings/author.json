@@ -1,0 +1,73 @@
+{
+  "author": {
+    "name": "明辰",
+    "role": "Designed and built Reviva",
+    "bio": "AI should help people learn better, not just get answers faster.",
+    "bioExtra": "Reviva is a local learning workspace built around Agents—not a chat window packed with tools. Agents understand your materials, use tools within their permissions, and turn results into reusable learning outputs. Materials, conversations, knowledge bases, notes, and creative work come together in one local space to form a continuous learning loop.",
+    "badge": "Author"
+  },
+  "focus": {
+    "agentDriven": "Agent-driven",
+    "localFirst": "Local-first",
+    "visualLearning": "Visual learning",
+    "knowledgeOverTime": "Knowledge built over time"
+  },
+  "social": {
+    "feedback": "Feedback",
+    "github": "GitHub",
+    "qq": "QQ group",
+    "douyin": "Douyin",
+    "bilibili": "Bilibili",
+    "values": {
+      "feedback": "GitHub Issues",
+      "github": "mingchen666/Reviva",
+      "douyin": "Reviva on Douyin",
+      "bilibili": "Bilibili account"
+    },
+    "copyGroup": "Copy group number",
+    "groupNumber": "Group {number}"
+  },
+  "intent": {
+    "title": "Design intent",
+    "journey": "Import → Practice → Create → Keep",
+    "materials": {
+      "title": "Your materials are your context",
+      "description": "Import documents, folders, or a Wiki knowledge base, then choose an Agent to start chatting. Use {'@'} to reference content and / to call skills, so AI stays focused on what you're learning."
+    },
+    "mastery": {
+      "title": "From reading to mastery",
+      "description": "Turn materials into quizzes, flashcards, mind maps, knowledge graphs, and charts. Active recall and clear structure help knowledge stick."
+    },
+    "outputs": {
+      "title": "Learn, then make something",
+      "description": "Create deliverables such as presentations, podcasts, and in-depth research reports, then save them to Notes or Wiki as part of your ongoing learning."
+    }
+  },
+  "sections": {
+    "status": "Product status",
+    "contact": "Feedback & contact",
+    "contactDescription": "Questions, ideas, or partnership inquiries? Get in touch.",
+    "focusAreas": "Areas of focus",
+    "milestones": "Development timeline"
+  },
+  "stats": {
+    "releaseStatus": "Release status",
+    "mobile": "Mobile",
+    "version": "Current version",
+    "platforms": "Platforms",
+    "license": "License",
+    "stable": "Stable release",
+    "mobileValue": "Android Beta",
+    "licenseValue": "AGPL-3.0 · Separate authorization required for multi-user or commercial use"
+  },
+  "areas": {
+    "agents": { "title": "Agent collaboration", "items": ["Switch between Agents", "Shared context", "Global memory"] },
+    "knowledge": { "title": "Materials & knowledge bases", "items": ["Multi-format imports", "Wiki knowledge management", "Context-aware retrieval"] },
+    "learning": { "title": "Learning & creation", "items": ["Quizzes / flashcards / mind maps", "Presentations / podcasts / charts", "In-depth research reports"] }
+  },
+  "milestones": {
+    "start": { "phase": "Beginning", "title": "Project kickoff", "description": "Started with familiar frustrations: forgetting what you learn, scattered materials, and starting every chat from scratch. The idea was a local learning workspace built around Agents." },
+    "release": { "phase": "Milestone", "title": "Version 1.0 released", "description": "An end-to-end workflow for Agent-assisted study, material Q&A, Wiki knowledge bases, review, and creative outputs, with support for Windows and macOS." },
+    "ongoing": { "phase": "In progress", "title": "Ongoing development", "description": "Improving learning analytics and profiles, adding Agent skills and MCP tools, and gradually supporting more learning scenarios." }
+  }
+}

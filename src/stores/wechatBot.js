@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { useConversationsStore } from '@/stores/conversations'
+import { t } from '@/i18n'
 
 /**
  * 微信 Bot 模块渲染进程状态。
@@ -64,11 +65,11 @@ export const useWechatBotStore = defineStore('wechatBot', {
     statusText(s) {
       return (
         {
-          connected: '已连接',
-          scanning: '扫码中',
-          expired: '已过期',
-          disconnected: '未连接',
-        }[s.connectionStatus] || '未连接'
+          connected: t('wechat.status.connected'),
+          scanning: t('wechat.status.scanning'),
+          expired: t('wechat.status.expired'),
+          disconnected: t('wechat.status.disconnected'),
+        }[s.connectionStatus] || t('wechat.status.disconnected')
       )
     },
     available() {
@@ -342,7 +343,7 @@ export const useWechatBotStore = defineStore('wechatBot', {
         this.qrUrl = null
       })
       b.onError?.((d) => {
-        this.lastError = d?.message || '未知错误'
+        this.lastError = d?.message || t('wechat.error.unknown')
       })
       b.onMessage?.((d) => {
         if (!d) return

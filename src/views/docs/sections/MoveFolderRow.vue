@@ -62,7 +62,7 @@ function onArrowClick(e) {
       <!-- Marker -->
       <i v-if="selected" class="ri-check-line text-[12px] shrink-0"
         :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-      <span v-else-if="disabled" class="text-[9px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">不可用</span>
+      <span v-else-if="disabled" class="text-[9px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.move-folder-row.unavailable') }}</span>
     </div>
 
     <!-- Recursive children -->

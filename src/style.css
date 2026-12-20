@@ -66,22 +66,22 @@ textarea{
 .fs-dialog { font-size: var(--ui-size-dialog, 16px); }
 .fs-content { font-size: var(--ui-size-content, 14px); }
 
-/* Naive UI theme overrides for dark mode */
+/* Naive UI theme overrides for dark mode, resolved from the active theme. */
 .theme-dark .n-input {
-  --n-border: 1px solid #353542 !important;
+  --n-border: 1px solid var(--ui-border-card) !important;
   --n-border-hover: 1px solid var(--brand) !important;
   --n-border-focus: 1px solid var(--brand) !important;
-  --n-color: #252530 !important;
-  --n-color-focus: #252530 !important;
-  --n-text-color: #e8e8ed !important;
-  --n-placeholder-color: #555568 !important;
+  --n-color: var(--ui-bg-3) !important;
+  --n-color-focus: var(--ui-bg-3) !important;
+  --n-text-color: var(--ui-text-main) !important;
+  --n-placeholder-color: var(--ui-text-dim) !important;
   --n-box-shadow-focus: 0 0 0 2px rgba(var(--brand-rgb), 0.1) !important;
   --n-border-radius: 12px !important;
 }
 
 .theme-dark .n-card {
-  --n-color: #1c1c26 !important;
-  --n-border-color: #353542 !important;
+  --n-color: var(--ui-bg-2) !important;
+  --n-border-color: var(--ui-border-card) !important;
   --n-border-radius: 12px !important;
 }
 
@@ -96,32 +96,32 @@ textarea{
 }
 
 .theme-dark .n-menu {
-  --n-color: #171720 !important;
-  --n-item-text-color: #78788a !important;
-  --n-item-text-color-hover: #b0b0ba !important;
-  --n-item-text-color-active: var(--brand) !important;
+  --n-color: var(--ui-bg-1) !important;
+  --n-item-text-color: var(--ui-text-aux) !important;
+  --n-item-text-color-hover: var(--ui-text-sub) !important;
+  --n-item-text-color-active: var(--ui-accent-text) !important;
   --n-item-color-active: rgba(var(--brand-rgb), 0.1) !important;
-  --n-item-color-hover: rgba(255, 255, 255, 0.04) !important;
-  --n-border-color-horizontal: #2e2e3a !important;
+  --n-item-color-hover: var(--ui-fill-subtle) !important;
+  --n-border-color-horizontal: var(--ui-border-panel) !important;
 }
 
 .theme-dark .n-data-table {
-  --n-td-color: #1c1c26 !important;
-  --n-th-color: #171720 !important;
-  --n-border-color: #353542 !important;
-  --n-td-text-color: #e8e8ed !important;
-  --n-th-text-color: #b0b0ba !important;
+  --n-td-color: var(--ui-bg-2) !important;
+  --n-th-color: var(--ui-bg-1) !important;
+  --n-border-color: var(--ui-border-card) !important;
+  --n-td-text-color: var(--ui-text-main) !important;
+  --n-th-text-color: var(--ui-text-sub) !important;
 }
 
 .theme-dark .n-dialog {
-  --n-color: #252530 !important;
-  --n-title-text-color: #e8e8ed !important;
+  --n-color: var(--ui-bg-3) !important;
+  --n-title-text-color: var(--ui-text-main) !important;
 }
 
 .theme-dark .n-tabs {
-  --n-tab-text-color: #78788a !important;
-  --n-tab-text-color-active: #e8e8ed !important;
-  --n-tab-text-color-hover: #b0b0ba !important;
+  --n-tab-text-color: var(--ui-text-aux) !important;
+  --n-tab-text-color-active: var(--ui-text-main) !important;
+  --n-tab-text-color-hover: var(--ui-text-sub) !important;
   --n-bar-color: var(--brand) !important;
 }
 
@@ -430,12 +430,12 @@ textarea{
 .item-row:hover .item-actions { opacity: 1; }
 
 /* Chat message Markdown wrapper compatibility */
-.md-content .highlight-tag { background: rgba(108,138,255,.12); color: #6C8AFF; padding: 1px 4px; border-radius: 2px; font-size: 13px; }
-.md-content code:not(pre code) { background: rgba(108,138,255,.08); color: #6C8AFF; }
-.theme-dark .md-content pre { background: #1c1c26; }
-.theme-light .md-content pre { background: #f5f4f3; }
-.theme-dark .md-content th, .theme-dark .md-content td { border-color: #353542; }
-.theme-light .md-content th, .theme-light .md-content td { border-color: #e2e1de; }
+.md-content .highlight-tag { background: var(--ui-accent-soft); color: var(--ui-accent-soft-text); padding: 1px 4px; border-radius: 2px; font-size: 13px; }
+.md-content code:not(pre code) { background: var(--ui-accent-soft); color: var(--ui-accent-soft-text); }
+.theme-dark .md-content pre { background: var(--ui-bg-2); }
+.theme-light .md-content pre { background: var(--ui-bg-3); }
+.theme-light .md-content th, .theme-light .md-content td,
+.theme-dark .md-content th, .theme-dark .md-content td { border-color: var(--ui-border-card); }
 
 /* Hide number input spinner for font size controls */
 .fs-num-input::-webkit-inner-spin-button,

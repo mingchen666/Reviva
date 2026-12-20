@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import colorMap from './colorMap'
 
@@ -20,6 +21,7 @@ const emit = defineEmits([
   'dismiss-task',
   'refresh',
 ])
+const { t: translate, locale } = useI18n()
 
 const dropdown = ref(null)
 const scrollRef = ref(null)
@@ -28,21 +30,21 @@ const deferredSearch = ref('')
 let searchTimer = null
 
 const taskTools = {
-  mindmap: { name: '思维导图', icon: 'ri-mind-map', color: 'emerald' },
-  graph: { name: '知识图谱', icon: 'ri-node-tree', color: 'amber' },
-  flashcard: { name: '闪卡', icon: 'ri-stack-line', color: 'pink' },
-  studycard: { name: '知识卡片', icon: 'ri-coupon-line', color: 'amber' },
-  quiz: { name: '测验', icon: 'ri-questionnaire-line', color: 'emerald' },
-  chart: { name: '图表', icon: 'ri-bar-chart-box-line', color: 'sky' },
-  qa: { name: 'Q&A 问答卡', icon: 'ri-question-answer-line', color: 'brand' },
-  glossary: { name: '术语表', icon: 'ri-book-2-line', color: 'agent' },
-  cheatsheet: { name: '速查表', icon: 'ri-file-list-3-line', color: 'amber' },
-  podcast: { name: '播客', icon: 'ri-mic-2-line', color: 'agent' },
- research: { name: '深度研究', icon: 'ri-search-eye-line', color: 'sky' },
- ppt: { name: 'PPT', icon: 'ri-slideshow-line', color: 'brand' },
-  studyguide: { name: '学习指南', icon: 'ri-book-open-line', color: 'emerald' },
+  mindmap: { nameKey: 'mindmap', icon: 'ri-mind-map', color: 'emerald' },
+  graph: { nameKey: 'graph', icon: 'ri-node-tree', color: 'amber' },
+  flashcard: { nameKey: 'flashcard', icon: 'ri-stack-line', color: 'pink' },
+  studycard: { nameKey: 'studycard', icon: 'ri-coupon-line', color: 'amber' },
+  quiz: { nameKey: 'quiz', icon: 'ri-questionnaire-line', color: 'emerald' },
+  chart: { nameKey: 'chart', icon: 'ri-bar-chart-box-line', color: 'sky' },
+  qa: { nameKey: 'qa', icon: 'ri-question-answer-line', color: 'brand' },
+  glossary: { nameKey: 'glossary', icon: 'ri-book-2-line', color: 'agent' },
+  cheatsheet: { nameKey: 'cheatsheet', icon: 'ri-file-list-3-line', color: 'amber' },
+  podcast: { nameKey: 'podcast', icon: 'ri-mic-2-line', color: 'agent' },
+  research: { nameKey: 'research', icon: 'ri-search-eye-line', color: 'sky' },
+  ppt: { nameKey: 'ppt', icon: 'ri-slideshow-line', color: 'brand' },
+  studyguide: { nameKey: 'studyguide', icon: 'ri-book-open-line', color: 'emerald' },
 }
-const defaultTool = { name: '任务', icon: 'ri-magic-line', color: 'brand' }
+const defaultTool = { nameKey: 'task', icon: 'ri-magic-line', color: 'brand' }
 const taskBarClass = {
   brand: 'bg-brand-400',
   agent: 'bg-agent-400',
@@ -51,24 +53,7 @@ const taskBarClass = {
   pink: 'bg-pink-400',
   sky: 'bg-sky-400',
 }
-const artifactTypeLabels = {
-  summary: '摘要',
-  mindmap: '思维导图',
-  flashcard: '闪卡',
-  studycard: '知识卡片',
-  quiz: '测验',
-  chart: '图表',
-  qa: 'Q&A 问答卡',
-  glossary: '术语表',
-  cheatsheet: '速查表',
-  ppt: 'PPT',
-  presentation: 'PPT',
-  podcast: '播客',
-  graph: '知识图谱',
- research: '深度研究',
- custom: '自定义',
-  studyguide: '学习指南',
-}
+const artifactTypeLabels = new Set(['summary', 'mindmap', 'flashcard', 'studycard', 'quiz', 'chart', 'qa', 'glossary', 'cheatsheet', 'ppt', 'presentation', 'podcast', 'graph', 'research', 'custom', 'studyguide'])
 
 const visibleTaskStatuses = new Set(['pending', 'running', 'completed', 'failed', 'cancelled'])
 const excludedSearchParamKeys = new Set([
@@ -91,8 +76,9 @@ function colorClasses(color, light = false) {
   return light ? `${c.lightBg} ${c.lightText}` : `${c.bg} ${c.text}`
 }
 
-function taskMeta(t) {
-  return taskTools[t?.tool_id] || defaultTool
+function taskMeta(task) {
+  const metadata = taskTools[task?.tool_id] || defaultTool
+  return { ...metadata, name: translate('workchat.artifacts.types.' + metadata.nameKey) }
 }
 
 function taskArtifactIds(t) {
@@ -264,24 +250,24 @@ watch(() => filteredResultEntries.value.map(entry => entry.id).join('|'), () => 
   })
 }, { flush: 'post' })
 
-function statusText(t) {
-  if (t.status === 'running') return t.result || '处理中...'
-  if (t.status === 'pending') return t.mode === 'cloud' ? '云端排队中' : '准备中'
-  if (t.status === 'completed') {
-    const count = artifactCount(t)
-    return t.result || (count ? `已生成 ${count} 个成果` : '已完成')
+function statusText(task) {
+  if (task.status === 'running') return task.result || translate('workchat.artifacts.processing')
+  if (task.status === 'pending') return task.mode === 'cloud' ? translate('workchat.artifacts.cloudQueued') : translate('workchat.artifacts.preparing')
+  if (task.status === 'completed') {
+    const count = artifactCount(task)
+    return task.result || (count ? translate('workchat.artifacts.generated', { count }) : translate('workchat.artifacts.completed'))
   }
-  if (t.status === 'failed') return t.error || '生成失败'
-  if (t.status === 'cancelled') return t.error || '已取消'
-  return t.status || '未知状态'
+  if (task.status === 'failed') return task.error || translate('workchat.artifacts.failed')
+  if (task.status === 'cancelled') return task.error || translate('workchat.artifacts.cancelled')
+  return task.status || translate('workchat.artifacts.unknown')
 }
 
-function statusBadgeText(t) {
-  if (t.status === 'running') return '进行中'
-  if (t.status === 'pending') return t.mode === 'cloud' ? '云端排队' : '准备中'
-  if (t.status === 'failed') return '失败'
-  if (t.status === 'cancelled') return '已取消'
-  return t.status && t.status !== 'completed' ? t.status : ''
+function statusBadgeText(task) {
+  if (task.status === 'running') return translate('workchat.artifacts.inProgress')
+  if (task.status === 'pending') return task.mode === 'cloud' ? translate('workchat.artifacts.queued') : translate('workchat.artifacts.preparing')
+  if (task.status === 'failed') return translate('workchat.status.failed')
+  if (task.status === 'cancelled') return translate('workchat.status.cancelled')
+  return task.status && task.status !== 'completed' ? task.status : ''
 }
 
 function statusBadgeClass(t) {
@@ -309,11 +295,12 @@ function progressBarClass(t) {
 }
 
 function artifactTypeLabel(a) {
-  return artifactTypeLabels[a?.type] || a?.type || '成果'
+  if (artifactTypeLabels.has(a?.type)) return translate('workchat.artifacts.types.' + (a.type === 'presentation' ? 'ppt' : a.type))
+  return a?.type || translate('workchat.artifacts.results')
 }
 
 function displayArtifactTitle(a) {
-  const raw = (a?.title || artifactTypeLabel(a) || '成果').trim()
+  const raw = (a?.title || artifactTypeLabel(a) || translate('workchat.artifacts.results')).trim()
   return raw.replace(/\.[^.]+$/, '') || artifactTypeLabel(a)
 }
 
@@ -439,14 +426,14 @@ function menuCanRename() {
 </script>
 
 <template>
-  <div class="flex-1 min-h-0 flex flex-col px-3 pt-.5" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
+  <div class="artifact-list flex-1 min-h-0 flex flex-col px-3 pt-.5" :class="[isDark ? 'border-b border-d4' : 'border-b border-bdrL', { 'artifact-list--en': locale === 'en' }]">
     <div class="flex items-center justify-between mb-2 shrink-0">
   <div class="flex items-center gap-2">
     <i class="ri-sparkling-2-fill text-[14px] shrink-0"
       :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
     <span class="text-[12.5px] font-bold uppercase tracking-wider"
       :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-      生成结果
+      {{ $t('workchat.artifacts.results') }}
     </span>
   </div>
       <div class="flex items-center gap-1.5">
@@ -454,7 +441,7 @@ function menuCanRename() {
           role="status" aria-live="polite">
           <template v-if="isSearching">
             <i class="ri-loader-4-line animate-spin text-[11px]" />
-            正在搜索...
+            {{ $t('workchat.artifacts.searching') }}
           </template>
           <template v-else>
             {{ filteredResultEntries.length }}<template v-if="normalizedSearch"> / {{ resultEntries.length }}</template>
@@ -463,7 +450,7 @@ function menuCanRename() {
         <button type="button" @click="emit('refresh')" :disabled="refreshing"
           class="h-6 w-6 rounded-md flex items-center justify-center transition-colors disabled:opacity-50"
           :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-          title="刷新生成结果" aria-label="刷新生成结果">
+          :title="$t('workchat.artifacts.refresh')" :aria-label="$t('workchat.artifacts.refresh')">
           <i class="ri-refresh-line text-[13px]" :class="refreshing ? 'animate-spin' : ''" />
         </button>
       </div>
@@ -475,7 +462,7 @@ function menuCanRename() {
       !isSearching && (isDark ? 'text-wt-dim' : 'text-lt-aux')
     ]"
    class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px] pointer-events-none" />
-      <input v-model="searchQuery" type="text" placeholder="搜索标题、摘要或请求参数"
+      <input v-model="searchQuery" type="text" :placeholder="$t('workchat.artifacts.searchPlaceholder')"
         class="w-full h-7 rounded-lg pl-8 pr-8 text-[12px] outline-none transition-colors"
         :class="isDark
           ? 'bg-d0 border border-d4 text-wt-sub placeholder:text-wt-dim focus:border-brand-400/50'
@@ -483,7 +470,7 @@ function menuCanRename() {
       <button v-if="searchQuery" type="button" @click="searchQuery = ''"
         class="absolute right-1.5 top-1/2 -translate-y-1/2 h-5 w-5 rounded flex items-center justify-center"
         :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-        aria-label="清空搜索">
+        :aria-label="$t('workchat.artifacts.clearSearch')">
         <i class="ri-close-line text-[14px]" />
       </button>
     </div>
@@ -535,7 +522,7 @@ function menuCanRename() {
                   ? 'text-wt-aux hover:text-red-400 hover:bg-white/4'
                   : 'text-lt-aux hover:text-red-500 hover:bg-l4'
               "
-              title="取消">
+              :title="$t('workchat.common.cancel')">
               <i class="ri-close-line text-[14px]" />
             </button>
             <button
@@ -545,7 +532,7 @@ function menuCanRename() {
               :class="
                 isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/4' : 'text-lt-sub hover:text-lt-main hover:bg-l4'
               "
-              title="更多">
+              :title="$t('workchat.artifacts.more')">
               <i class="ri-more-2-fill text-[14px]" />
             </button>
           </div>
@@ -610,7 +597,7 @@ function menuCanRename() {
               :class="
                 isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/4' : 'text-lt-sub hover:text-lt-main hover:bg-l4'
               "
-              title="更多">
+              :title="$t('workchat.artifacts.more')">
               <i class="ri-more-2-fill text-[12px]" />
             </button>
           </div>
@@ -621,7 +608,7 @@ function menuCanRename() {
 
     <div v-else class="flex-1 min-h-0 py-4 text-center" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
       <i :class="normalizedSearch ? 'ri-search-eye-line' : 'ri-inbox-line'" class="text-[20px] mb-1" />
-      <p class="text-[12px]">{{ normalizedSearch ? '未找到相关生成结果' : '生成结果会显示在这里' }}</p>
+      <p class="text-[12px]">{{ $t(normalizedSearch ? 'workchat.artifacts.emptySearch' : 'workchat.artifacts.empty') }}</p>
     </div>
   </div>
 
@@ -638,7 +625,7 @@ function menuCanRename() {
         class="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors"
         :class="isDark ? 'text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:bg-l4'">
         <i class="ri-eye-line text-[13px]" />
-        <span>查看</span>
+        <span>{{ $t('workchat.artifacts.view') }}</span>
       </button>
       <button
         v-if="menuCanRename()"
@@ -646,20 +633,21 @@ function menuCanRename() {
         class="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors"
         :class="isDark ? 'text-wt-sub hover:bg-white/5' : 'text-lt-sub hover:bg-l4'">
         <i class="ri-edit-line text-[13px]" />
-        <span>重命名</span>
+        <span>{{ $t('workchat.artifacts.rename') }}</span>
       </button>
       <button
         @click="handleMenuDelete"
         class="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors"
         :class="isDark ? 'text-red-400 hover:bg-red-400/8' : 'text-red-500 hover:bg-red-50'">
         <i class="ri-delete-bin-line text-[13px]" />
-        <span>删除</span>
+        <span>{{ $t('workchat.artifacts.delete') }}</span>
       </button>
     </div>
   </Teleport>
 </template>
 
 <style scoped>
+.artifact-list--en .fs-body { line-height: 1.35; }
 .progress-indeterminate {
   width: 40%;
   animation: progress-slide 1.3s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;

@@ -1,4 +1,8 @@
 <script setup>
+import { t } from '@/i18n'
+
+const copy = key => t(`settings.models.${key}`)
+
 defineProps({
   isDark: { type: Boolean, default: false },
   userLoggedIn: { type: Boolean, default: false },
@@ -15,8 +19,8 @@ defineProps({
 defineEmits(['reload', 'load-more', 'update:statusFilter', 'update:modelFilter'])
 
 function statusLabel(status) {
-  const map = { pending: '进行中', succeeded: '成功', failed: '失败', partial_failed: '部分失败' }
-  return map[status] || status || '-'
+  const map = { pending: 'pending', succeeded: 'succeeded', failed: 'failed', partial_failed: 'partialFailed' }
+  return map[status] ? copy(`official.usage.${map[status]}`) : (status || '-')
 }
 
 function statusTone(status, isDark) {
@@ -29,13 +33,13 @@ function formatDateTime(value) {
   if (!value) return '-'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return date.toLocaleString(document.documentElement.lang, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
 function formatNumber(value) {
   const n = Number(value)
   if (!Number.isFinite(n)) return '0'
-  return n.toLocaleString('zh-CN')
+  return n.toLocaleString(document.documentElement.lang)
 }
 
 function formatCost(value) {
@@ -70,12 +74,12 @@ function usageTokenParts(record) {
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <i class="ri-history-line text-[14px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
-            <span class="section-title" :class="isDark ? 'text-wt-main' : 'text-lt-main'">云端调用记录</span>
+            <span class="section-title" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('official.usage.title') }}</span>
             <span class="ctx-pill" :class="isDark ? 'bg-d0 text-wt-dim border border-bdr' : 'bg-l3 text-lt-aux border border-bdrF'">
               {{ formatNumber(total) }}
             </span>
           </div>
-          <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">只展示必要运营字段，不包含请求正文和消息内容。</p>
+          <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('official.usage.privacy') }}</p>
         </div>
         <button
           class="h-8 px-3 rounded-lg text-[11px] font-medium transition-colors flex items-center gap-1 shrink-0"
@@ -85,25 +89,25 @@ function usageTokenParts(record) {
           :disabled="!userLoggedIn || loading"
           @click="$emit('reload')"
         >
-          <i class="ri-refresh-line text-[12px]" :class="loading ? 'animate-spin' : ''" />{{ loading ? '刷新中' : '刷新' }}
+          <i class="ri-refresh-line text-[12px]" :class="loading ? 'animate-spin' : ''" />{{ copy(loading ? 'official.usage.refreshing' : 'official.usage.refresh') }}
         </button>
       </div>
 
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
         <div class="rounded-lg px-3 py-2" :class="isDark ? 'bg-d0 border border-bdr' : 'bg-l1 border border-bdrF'">
-          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">本页消耗</div>
-          <div class="text-[14px] font-semibold mt-0.5" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ formatCost(summary.totalPoints) }} 积分</div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('official.usage.pageCost') }}</div>
+          <div class="text-[14px] font-semibold mt-0.5" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ formatCost(summary.totalPoints) }} {{ copy('official.usage.credits') }}</div>
         </div>
         <div class="rounded-lg px-3 py-2" :class="isDark ? 'bg-d0 border border-bdr' : 'bg-l1 border border-bdrF'">
-          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">本页 Tokens</div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('official.usage.pageTokens') }}</div>
           <div class="text-[14px] font-semibold mt-0.5" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ formatNumber(summary.totalTokens) }}</div>
         </div>
         <div class="rounded-lg px-3 py-2" :class="isDark ? 'bg-d0 border border-bdr' : 'bg-l1 border border-bdrF'">
-          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">成功请求</div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('official.usage.successfulRequests') }}</div>
           <div class="text-[14px] font-semibold mt-0.5" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ summary.successCount }}</div>
         </div>
         <div class="rounded-lg px-3 py-2" :class="isDark ? 'bg-d0 border border-bdr' : 'bg-l1 border border-bdrF'">
-          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">平均延迟</div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('official.usage.averageLatency') }}</div>
           <div class="text-[14px] font-semibold mt-0.5" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ formatLatency(summary.avgLatency) }}</div>
         </div>
       </div>
@@ -115,18 +119,18 @@ function usageTokenParts(record) {
           :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub focus:border-brand-400'"
           @change="$emit('update:statusFilter', $event.target.value); $emit('reload')"
         >
-          <option value="">全部状态</option>
-          <option value="succeeded">成功</option>
-          <option value="failed">失败</option>
-          <option value="partial_failed">部分失败</option>
-          <option value="pending">进行中</option>
+          <option value="">{{ copy('official.usage.allStatuses') }}</option>
+          <option value="succeeded">{{ copy('official.usage.succeeded') }}</option>
+          <option value="failed">{{ copy('official.usage.failed') }}</option>
+          <option value="partial_failed">{{ copy('official.usage.partialFailed') }}</option>
+          <option value="pending">{{ copy('official.usage.pending') }}</option>
         </select>
         <div class="relative">
           <i class="ri-search-line absolute left-2.5 top-[8px] text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           <input
             :value="modelFilter"
             type="text"
-            placeholder="按模型 ID 过滤，回车查询"
+            :placeholder="copy('official.usage.modelFilter')"
             class="w-full h-8 rounded-lg py-0 pl-7 pr-2 text-[12px] outline-none transition-colors"
             :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'"
             @input="$emit('update:modelFilter', $event.target.value)"
@@ -136,7 +140,7 @@ function usageTokenParts(record) {
         <button class="h-8 px-3 rounded-lg text-[11px] font-medium transition-colors"
           :class="isDark ? 'text-wt-sub bg-d0 border border-bdr hover:bg-d3' : 'text-lt-sub bg-l1 border border-bdrF hover:bg-l3'"
           @click="$emit('reload')">
-          查询
+          {{ copy('official.usage.query') }}
         </button>
       </div>
       <p v-if="error" class="text-[10px] mt-2" :class="isDark ? 'text-red-400' : 'text-red-500'">{{ error }}</p>
@@ -144,22 +148,22 @@ function usageTokenParts(record) {
 
     <div v-if="loading && records.length === 0" class="flex items-center gap-2 py-8 justify-center">
       <div class="w-4 h-4 border-2 rounded-full animate-spin" :class="isDark ? 'border-brand-400 border-t-transparent' : 'border-brand-500 border-t-transparent'" />
-      <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">正在获取调用记录...</span>
+      <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('official.usage.loading') }}</span>
     </div>
     <div v-else-if="records.length === 0" class="flex flex-col items-center justify-center py-9 gap-2">
       <i class="ri-file-list-3-line text-[24px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-      <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">暂无云端模型调用记录</span>
+      <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('official.usage.empty') }}</span>
     </div>
     <div v-else class="overflow-x-auto">
       <div class="min-w-[760px]">
         <div class="grid grid-cols-[minmax(150px,1.3fr)_84px_112px_96px_82px_110px] gap-3 px-4 py-2 text-[10px] border-0 border-b border-solid"
           :class="isDark ? 'text-wt-dim border-bdr bg-d0/50' : 'text-lt-aux border-bdrF bg-l1'">
-          <span>模型 / 请求</span>
-          <span>状态</span>
-          <span>输入 / 输出</span>
-          <span>积分</span>
-          <span>延迟</span>
-          <span>时间</span>
+          <span>{{ copy('official.usage.modelRequest') }}</span>
+          <span>{{ copy('official.usage.status') }}</span>
+          <span>{{ copy('official.usage.inputOutput') }}</span>
+          <span>{{ copy('official.usage.credits') }}</span>
+          <span>{{ copy('official.usage.latency') }}</span>
+          <span>{{ copy('official.usage.time') }}</span>
         </div>
         <div class="divide-y" :class="isDark ? 'divide-bdr' : 'divide-bdrF'">
           <div v-for="record in records" :key="record.id || record.request_id"
@@ -169,7 +173,7 @@ function usageTokenParts(record) {
               <div class="text-[12px] font-medium truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ record.model_alias || '-' }}</div>
               <div class="flex items-center gap-1 mt-0.5 min-w-0">
                 <span class="truncate font-mono" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ shortId(record.request_id || record.id) }}</span>
-                <span v-if="record.stream" class="ctx-pill shrink-0" :class="isDark ? 'text-sky-400 bg-sky-400/8 border border-sky-400/20' : 'text-sky-600 bg-sky-50 border border-sky-100'" style="font-size:9px;padding:1px 4px">流式</span>
+                <span v-if="record.stream" class="ctx-pill shrink-0" :class="isDark ? 'text-sky-400 bg-sky-400/8 border border-sky-400/20' : 'text-sky-600 bg-sky-50 border border-sky-100'" style="font-size:9px;padding:1px 4px">{{ copy('official.usage.streaming') }}</span>
               </div>
             </div>
             <span class="ctx-pill w-fit" :class="statusTone(record.status, isDark)">{{ statusLabel(record.status) }}</span>
@@ -189,7 +193,7 @@ function usageTokenParts(record) {
           :disabled="loading"
           @click="$emit('load-more')"
         >
-          {{ loading ? '加载中...' : '加载更多' }}
+          {{ copy(loading ? 'official.usage.loadMoreLoading' : 'official.usage.loadMore') }}
         </button>
       </div>
     </div>

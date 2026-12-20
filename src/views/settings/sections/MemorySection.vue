@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useAppStore } from '@/stores/app'
+import { t, resolvedLocale } from '@/i18n'
 
 const appStore = useAppStore()
 const isDark = computed(() => appStore.isDark)
@@ -20,12 +21,10 @@ const memories = ref([])
 // semantic: facts/preferences → always loaded into system prompt (AGENTS.md)
 // procedural: skills/instructions → on-demand loading (SKILL.md)
 // episodic: conversation summaries → preserved history
-const filterOptions = [
-  { value: 'all', label: '全部' },
-  { value: 'semantic', label: '语义' },
-  { value: 'procedural', label: '程序' },
-  { value: 'episodic', label: '情节' },
-]
+const filterOptions = computed(() => ['all', 'semantic', 'procedural', 'episodic'].map(value => ({
+  value,
+  label: t(`settings.memory.filters.${value}`),
+})))
 
 const filterCounts = computed(() => ({
   all: memories.value.length,
@@ -39,15 +38,8 @@ const typeIconMap = {
   procedural: 'ri-compass-3-line',
   episodic: 'ri-history-line',
 }
-const typeLabelMap = {
-  semantic: '语义',
-  procedural: '程序',
-  episodic: '情节',
-}
-const typeDescMap = {
-  semantic: '事实与偏好，每次对话自动加载',
-  procedural: '技能与指令，Agent按需调用',
-  episodic: '对话摘要，保留历史经验',
+function typeLabel(type) {
+  return t(`settings.memory.types.${type}.label`)
 }
 
 const filteredMemories = computed(() => {
@@ -55,7 +47,7 @@ const filteredMemories = computed(() => {
   if (memFilter.value !== 'all') list = list.filter(m => m.type === memFilter.value)
   if (memSearch.value.trim()) {
     const q = memSearch.value.trim().toLowerCase()
-    list = list.filter(m => m.content.toLowerCase().includes(q) || (m.source || '').toLowerCase().includes(q) || typeLabelMap[m.type].includes(q))
+    list = list.filter(m => m.content.toLowerCase().includes(q) || (m.source || '').toLowerCase().includes(q) || typeLabel(m.type).toLowerCase().includes(q))
   }
   return list
 })
@@ -80,12 +72,16 @@ function typeIconBg(type) {
 
 function fmtTime(dateStr) {
   if (!dateStr) return ''
-  return dateStr.slice(0, 10)
+  if (resolvedLocale.value === 'zh-CN') return dateStr.slice(0, 10)
+  const date = new Date(`${dateStr.slice(0, 10)}T00:00:00Z`)
+  return Number.isNaN(date.getTime())
+    ? dateStr.slice(0, 10)
+    : new Intl.DateTimeFormat(resolvedLocale.value, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date)
 }
 
 function sourceLabel(source) {
-  if (!source) return 'Agent自动'
-  if (source === '手动添加') return '手动添加'
+  if (!source) return t('settings.memory.source.agent')
+  if (source === '手动添加') return t('settings.memory.source.manual')
   return source
 }
 
@@ -147,26 +143,30 @@ async function deleteMem(id) {
   memories.value = memories.value.filter(m => m.id !== id)
 }
 
-const typeOptions = [
-  { value: 'semantic', label: '语义', icon: 'ri-lightbulb-line', desc: '事实与偏好，每次对话自动加载', color: 'brand' },
-  { value: 'procedural', label: '程序', icon: 'ri-compass-3-line', desc: '技能与指令，Agent按需调用', color: 'agent' },
-  { value: 'episodic', label: '情节', icon: 'ri-history-line', desc: '对话摘要，保留历史经验', color: 'amber' },
-]
+const typeOptions = computed(() => [
+  { value: 'semantic', icon: 'ri-lightbulb-line', color: 'brand' },
+  { value: 'procedural', icon: 'ri-compass-3-line', color: 'agent' },
+  { value: 'episodic', icon: 'ri-history-line', color: 'amber' },
+].map(option => ({
+  ...option,
+  label: t(`settings.memory.types.${option.value}.label`),
+  desc: t(`settings.memory.types.${option.value}.description`),
+})))
 
 onMounted(loadMemories)
 </script>
 
 <template>
-  <div class="max-w-6xl mx-auto px-6 lg:px-8 py-6 space-y-5">
+  <div class="memory-page max-w-6xl mx-auto px-6 lg:px-8 py-6 space-y-5">
     <!-- Info Banner -->
     <div class="rounded-xl p-4 flex items-start gap-3" :class="isDark ? 'bg-brand-400/6 border border-brand-400/15' : 'bg-brand-50 border border-brand-100'">
       <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" :class="isDark ? 'bg-brand-400/15' : 'bg-brand-100'">
         <i class="ri-brain-line text-[15px]" :class="isDark ? 'text-brand-400' : 'text-brand-600'" />
       </div>
       <div>
-        <div class="text-[13px] font-semibold" :class="isDark ? 'text-brand-400' : 'text-brand-600'">Reviva Agents长期记忆</div>
+        <div class="text-[13px] font-semibold" :class="isDark ? 'text-brand-400' : 'text-brand-600'">{{ t('settings.memory.intro.title') }}</div>
         <div class="text-[12px] mt-1 leading-relaxed" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-          Agent 在对话中自动学习并写入记忆，跨对话持久保留。语义记忆在每次 Agent 运行时自动注入到全局记忆文件，程序记忆按需调用，情节记忆保留对话历史。你也可以手动添加记忆条目。
+          {{ t('settings.memory.intro.description') }}
         </div>
       </div>
     </div>
@@ -176,7 +176,7 @@ onMounted(loadMemories)
       <button @click="openAddModal"
         class="flex items-center gap-1.5 h-8 px-3.5 rounded-lg text-[12px] font-medium transition-all"
         :class="isDark ? 'bg-agent-400/15 text-agent-400 hover:bg-agent-400/25 border border-agent-400/20' : 'bg-agent-50 text-agent-600 hover:bg-agent-100 border border-agent-100'">
-        <i class="ri-add-line text-[13px]" /> 手动添加
+        <i class="ri-add-line text-[13px]" /> {{ t('settings.memory.actions.add') }}
       </button>
       <div class="flex items-center gap-1.5">
         <button v-for="opt in filterOptions" :key="opt.value"
@@ -189,7 +189,7 @@ onMounted(loadMemories)
         </button>
       </div>
       
-      <!-- 优化后的搜索框  -->
+      <!-- Search input -->
       <div class="flex-1 min-w-[180px]">
         <div class="flex items-center gap-2 rounded-lg px-2 h-8 transition-colors" 
              :class="[
@@ -197,7 +197,7 @@ onMounted(loadMemories)
                isDark ? 'focus-within:border-agent-400/40' : 'focus-within:border-agent-400'
              ]">
           <i class="ri-search-line text-[13px] shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <input v-model="memSearch" type="text" placeholder="搜索记忆内容..."
+          <input v-model="memSearch" type="text" :placeholder="t('settings.memory.actions.search')"
             class="search-input flex-1 min-w-0"
             :class="isDark ? 'text-wt-sub placeholder:text-wt-dim' : 'text-lt-sub placeholder:text-lt-aux'" />
           <button 
@@ -209,14 +209,14 @@ onMounted(loadMemories)
           </button>
         </div>
       </div>
-      <!--  优化后的搜索框  -->
+      <!-- Search input end -->
 
     </div>
 
     <!-- Memory List -->
     <div v-if="loading" class="text-center py-8">
       <i class="ri-loader-4-line text-[20px] animate-spin" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-      <div class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">加载中...</div>
+            <div class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.memory.actions.loading') }}</div>
     </div>
     <div v-else class="space-y-2">
       <div v-for="mem in filteredMemories" :key="mem.id"
@@ -228,7 +228,7 @@ onMounted(loadMemories)
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap mb-1.5">
-              <span class="ctx-pill" :class="typeBadgeClass(mem.type)">{{ typeLabelMap[mem.type] || mem.type }}</span>
+              <span class="ctx-pill" :class="typeBadgeClass(mem.type)">{{ typeLabel(mem.type) }}</span>
               <span class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
                 <i class="ri-link text-[10px] mr-0.5" />{{ sourceLabel(mem.source) }}
               </span>
@@ -243,10 +243,10 @@ onMounted(loadMemories)
               <div class="flex items-center gap-2 mt-2">
                 <button class="flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium"
                   :class="isDark ? 'bg-agent-400/15 text-agent-400 hover:bg-agent-400/25' : 'bg-agent-50 text-agent-600 hover:bg-agent-100'"
-                  @click="saveEditMem"><i class="ri-check-line text-[12px]" /> 保存</button>
+                  @click="saveEditMem"><i class="ri-check-line text-[12px]" /> {{ t('settings.memory.actions.save') }}</button>
                 <button class="flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium"
                   :class="isDark ? 'bg-d3 text-wt-sub hover:text-wt-main' : 'bg-l4 text-lt-sub hover:text-lt-main'"
-                  @click="cancelEditMem"><i class="ri-close-line text-[12px]" /> 取消</button>
+                  @click="cancelEditMem"><i class="ri-close-line text-[12px]" /> {{ t('settings.memory.actions.cancel') }}</button>
               </div>
             </div>
             <div v-else class="text-[12px] leading-relaxed" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ mem.content }}</div>
@@ -254,10 +254,10 @@ onMounted(loadMemories)
           <div v-if="memEditId !== mem.id" class="item-actions flex items-center gap-1 shrink-0">
             <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors"
               :class="isDark ? 'hover:bg-d4 text-wt-dim hover:text-wt-aux' : 'hover:bg-l4 text-lt-sub hover:text-lt-main'"
-              title="编辑" @click="startEditMem(mem)"><i class="ri-edit-line text-[13px]" /></button>
+              :title="t('settings.memory.actions.edit')" @click="startEditMem(mem)"><i class="ri-edit-line text-[13px]" /></button>
             <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors"
               :class="isDark ? 'hover:bg-red-400/10 text-wt-dim hover:text-red-400' : 'hover:bg-red-50 text-lt-aux hover:text-red-500'"
-              title="删除" @click="deleteMem(mem.id)"><i class="ri-delete-bin-6-line text-[13px]" /></button>
+              :title="t('settings.memory.actions.delete')" @click="deleteMem(mem.id)"><i class="ri-delete-bin-6-line text-[13px]" /></button>
           </div>
         </div>
       </div>
@@ -265,8 +265,8 @@ onMounted(loadMemories)
       <div v-if="filteredMemories.length === 0 && !loading"
         class="rounded-xl p-8 flex flex-col items-center justify-center">
         <i class="ri-inbox-line text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <span class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">没有匹配的记忆</span>
-        <span class="text-[10px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">Agent 在对话中会自动积累记忆</span>
+        <span class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.memory.actions.empty') }}</span>
+        <span class="text-[10px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.memory.actions.emptyHint') }}</span>
       </div>
     </div>
   </div>
@@ -275,7 +275,7 @@ onMounted(loadMemories)
   <Teleport to="body">
     <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="showModal = false" />
-      <div class="relative rounded-2xl overflow-hidden w-full max-w-[480px] max-h-[80vh] flex flex-col"
+      <div class="memory-add-modal relative rounded-2xl overflow-hidden w-full max-w-[480px] max-h-[80vh] flex flex-col"
         :class="isDark ? 'bg-d3 border border-bdr shadow-xl shadow-black/50' : 'bg-l2 border border-bdrL shadow-xl'">
 
         <!-- Header -->
@@ -283,7 +283,7 @@ onMounted(loadMemories)
           :class="isDark ? 'border-b border-d4 bg-d4/30' : 'border-b border-bdrL bg-l4/30'">
           <div class="flex items-center gap-2">
             <i class="ri-brain-line text-agent-400 text-[16px]" />
-            <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">手动添加记忆</span>
+            <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.memory.modal.title') }}</span>
           </div>
           <button @click="showModal = false" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'"><i class="ri-close-line text-[14px]" /></button>
         </div>
@@ -293,7 +293,7 @@ onMounted(loadMemories)
           <div class="p-5 space-y-4">
             <!-- Type selection -->
             <div>
-              <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">记忆类型</label>
+              <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.memory.modal.type') }}</label>
               <div class="flex gap-2">
                 <button v-for="opt in typeOptions" :key="opt.value" @click="memNewType = opt.value"
                   class="flex-1 rounded-lg p-3 text-center cursor-pointer transition-all border-2"
@@ -309,14 +309,14 @@ onMounted(loadMemories)
 
             <!-- Content input -->
             <div>
-              <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">记忆内容</label>
+              <label class="block text-[11px] font-medium mb-1.5" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">{{ t('settings.memory.modal.content') }}</label>
               <textarea v-model="memNewDraft" rows="5"
-                placeholder="输入要添加的记忆内容，例如：项目使用 pnpm 管理 monorepo..."
+                :placeholder="t('settings.memory.modal.placeholder')"
                 class="w-full px-3 py-2.5 rounded-lg text-[12px] outline-none resize-none transition-colors"
                 :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-agent-400/40' : 'bg-l2 border border-bdrF text-lt-sub placeholder-lt-aux focus:border-agent-400'" />
               <div class="flex justify-between mt-1">
                 <span class="text-[10px]" :class="memNewDraft.length > 450 ? 'text-red-400' : (isDark ? 'text-wt-dim' : 'text-lt-aux')">{{ memNewDraft.length }} / 500</span>
-                <span v-if="memNewDraft.length > 450" class="text-[10px] text-red-400">超出字数限制</span>
+                <span v-if="memNewDraft.length > 450" class="text-[10px] text-red-400">{{ t('settings.memory.modal.tooLong') }}</span>
               </div>
             </div>
           </div>
@@ -327,11 +327,11 @@ onMounted(loadMemories)
           :class="isDark ? 'border-t border-d4 bg-d4/30' : 'border-t border-bdrL bg-l4/30'">
           <button @click="showModal = false"
             class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-            :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+            :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ t('settings.memory.actions.cancel') }}</button>
           <button :disabled="!memNewDraft.trim() || memNewDraft.length > 500" @click="addMem"
             class="px-4 py-2 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors disabled:opacity-50"
             :class="isDark ? 'bg-agent-400 text-d0 hover:bg-agent-500' : 'bg-agent-500 text-white hover:bg-agent-600'">
-            <i class="ri-add-line text-[12px]" /> 添加
+            <i class="ri-add-line text-[12px]" /> {{ t('settings.memory.modal.add') }}
           </button>
         </div>
       </div>
@@ -343,7 +343,7 @@ onMounted(loadMemories)
 .item-actions { opacity: 0; transition: opacity .12s }
 .item-row:hover .item-actions { opacity: 1 }
 
-/* 🔽 彻底重置搜索框默认样式 🔽 */
+/* Reset search input styling */
 .search-input {
   appearance: none !important;
   -webkit-appearance: none !important;
@@ -360,7 +360,7 @@ onMounted(loadMemories)
   font-family: inherit;
 }
 
-/* 移除 Safari/Chrome 默认的搜索清除按钮和装饰 */
+/* Hide browser search decorations */
 .search-input::-webkit-search-decoration,
 .search-input::-webkit-search-cancel-button,
 .search-input::-webkit-search-results-button,
@@ -369,7 +369,7 @@ onMounted(loadMemories)
   display: none !important;
 }
 
-/* 移除 IE/Edge 默认的清除按钮 */
+/* Hide legacy browser search decorations */
 .search-input::-ms-clear,
 .search-input::-ms-reveal {
   display: none !important;

@@ -1,0 +1,88 @@
+{
+  "hero": {
+    "title": "Getting Started",
+    "description": "Complete the basics in order to get chats, files, and Agents working reliably. Each step checks your current setup, marks completed items, and links to unfinished settings."
+  },
+  "progress": {
+    "title": "Setup progress {progress}/3",
+    "complete": "You're all set. Start a conversation.",
+    "incomplete": "A workspace folder is required; you can finish the rest later."
+  },
+  "sections": {
+    "quickSetup": "Quick setup",
+    "faqs": "Common questions",
+    "moreHelp": "Need more help?",
+    "moreHelpDescription": "Send feedback from Version & Updates, or join the user community."
+  },
+  "actions": {
+    "viewSettings": "View settings",
+    "goToSettings": "Set up",
+    "troubleshoot": "Troubleshoot",
+    "feedback": "Send feedback"
+  },
+  "modelUses": {
+    "chat": "Chat",
+    "title": "Title",
+    "translation": "Translation"
+  },
+  "steps": {
+    "workspace": {
+      "title": "Choose an authorized folder",
+      "complete": "Complete",
+      "incomplete": "Not set",
+      "summary": "Choose a folder for your workspace. Documents, notes, and Agent outputs are stored here; it also defines where Agents can read and write files.",
+      "detail": "Once set, file operations by Agents are confined to this folder, reducing the risk of touching other system locations. Imported materials and generated content are saved here by default.",
+      "tip": "Create a dedicated folder (for example, D:\\Reviva) for study materials and outputs to keep them easy to manage and back up."
+    },
+    "models": {
+      "title": "Connect a model provider",
+      "complete": "Ready",
+      "incomplete": "Needs setup",
+      "summary": "Connect a language model to Reviva with your own API key, or use Reviva's hosted models with credits.",
+      "detail": "Add a provider, such as an OpenAI-compatible API, Reviva's hosted service, or a local model. Enter its API key and base URL, then enable the models you want. Disabled models won't appear in pickers.",
+      "tip": "Not sure which model to use? Enable one chat model first; you can change it later. Embedding models are only needed for knowledge-base search."
+    },
+    "defaults": {
+      "title": "Choose default models",
+      "complete": "Confirmed",
+      "incomplete": "Review suggested",
+      "summary": "Choose defaults for chat, title generation, and translation so you don't have to pick a model for each new conversation.",
+      "detail": "Choose an enabled model for chat. Smaller, less expensive models can handle titles and translation. If either is blank, that feature falls back to the chat model.",
+      "tip": "Use a capable model for chat and smaller, faster models for titles and translation to reduce cost."
+    },
+    "agents": {
+      "title": "Explore Agents",
+      "complete": "Ready to use",
+      "incomplete": "Ready to use",
+      "summary": "Agents are central to Reviva: they understand your materials, use tools within their permissions, and turn results into reusable learning outputs.",
+      "detail": "Built-in Agents, such as course tutors, review coaches, and document assistants, are ready to chat once a model is configured. To fit your workflow, edit an Agent's prompts, tool permissions, model, and execution limits, or create a custom Agent.",
+      "tip": "Start with a built-in Agent to learn the full workflow, then customize it when you're ready."
+    }
+  },
+  "faqs": {
+    "chat": {
+      "question": "Chats don't respond or return an error",
+      "answer": "In Model Providers, make sure a provider is enabled, its API key is valid, and the model is enabled. Then choose a default chat model under Default Models. If you're using an overseas API, check your proxy settings. Long contexts can also cause errors; try shorter materials or a model with a larger context window."
+    },
+    "import": {
+      "question": "A document won't import or displays garbled text",
+      "answer": "Make sure the file is inside the authorized folder and uses a supported format (PDF, DOCX, MD, TXT, and more). Scanned PDFs need OCR configured first. Split very large files before importing. Garbled text is often an encoding issue; save the file as UTF-8 and try again."
+    },
+    "agent": {
+      "question": "An Agent skips a tool or blocks a command",
+      "answer": "Check that Sandbox & Rate Limits allow the tool and that the Agent has it enabled. File writes and command execution are restricted by the authorized workspace folder and security sandbox. Requests outside those limits are blocked with a reason."
+    },
+    "knowledge": {
+      "question": "Knowledge-base search returns no results",
+      "answer": "Wiki knowledge bases need an enabled embedding model and a completed index before they can be searched. Check that the model is enabled and the materials have been processed. If you just imported files, wait for indexing to finish before asking."
+    },
+    "connection": {
+      "question": "A model connection times out or fails",
+      "answer": "This is often a network issue. Connecting directly to overseas APIs from China may time out; configure a proxy. For a self-hosted local model, confirm the service is running and the base URL points to the right port. Use Test Connection on the Model Providers page to troubleshoot."
+    },
+    "update": {
+      "question": "Automatic updates fail",
+      "answer": "Automatic updates use the system update channel and can fail when the network is unreachable. In the update dialog, use the Quark Drive fallback to download and install the package manually. Installing over the current version won't erase your data."
+    }
+  }
+}

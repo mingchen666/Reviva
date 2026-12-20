@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MarkdownImagePreview from '@/components/MarkdownImagePreview.vue'
 import { toFileUrl } from '@/utils/fileUrl'
 import { useAgentsStore } from '@/stores/agents'
@@ -22,6 +23,7 @@ const props = defineProps({
   imageAttachments: { type: Array, default: () => [] },
   fileAttachments: { type: Array, default: () => [] },
 })
+const { t } = useI18n()
 
 const emit = defineEmits(['preview-file', 'media-detail', 'copy', 'edit', 'save-edit', 'retry', 'delete'])
 
@@ -51,7 +53,7 @@ const normalizedImageAttachments = computed(() =>
     ...img,
     _key: img.path || img.dataUrl || `${img.name || 'image'}_${index}`,
     _src: img.dataUrl || toFileUrl(img.path),
-    _name: img.name || (img.path ? img.path.split(/[\\/]/).pop() : '图片'),
+    _name: img.name || (img.path ? img.path.split(/[\\/]/).pop() : t('workchat.file.image')),
   })),
 )
 const localFileAttachments = computed(() =>
@@ -157,7 +159,7 @@ onMounted(() => quickInputsStore.ensureLoaded().catch(() => {}))
               <span class="text-[11px] font-medium truncate" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ img._name }}</span>
             </div>
             <div class="mt-0.5 text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              {{ formatSize(img.size) || (img.path ? '图片附件' : '粘贴图片') }}
+              {{ formatSize(img.size) || $t(img.path ? 'workchat.input.imageAttachment' : 'workchat.input.pastedImage') }}
             </div>
           </div>
         </button>
@@ -193,7 +195,7 @@ onMounted(() => quickInputsStore.ensureLoaded().catch(() => {}))
             :slash-items="slashItems"
             :quick-items="quickInputsStore.enabledItems"
             :quick-enabled="settingsStore.quickInputEnabled"
-            placeholder="编辑这条消息..."
+            :placeholder="$t('workchat.messages.editPlaceholder')"
             menu-direction="down"
             @submit="saveEdit" />
         </div>
@@ -202,13 +204,13 @@ onMounted(() => quickInputsStore.ensureLoaded().catch(() => {}))
           :class="isDark ? 'bg-d2/80 border-t border-brand-400/15' : 'bg-white/72 border-t border-brand-100/80'">
           <span class="inline-flex items-center gap-1.5 text-[11px] font-medium" :class="isDark ? 'text-brand-200' : 'text-brand-600'">
             <i class="ri-edit-line text-[12px]" />
-            编辑消息
+            {{ $t('workchat.messages.editMessage') }}
           </span>
           <div class="flex items-center gap-2">
             <button @click="cancelEdit"
               class="h-7 px-3 rounded-lg text-[12px] font-medium transition-colors"
               :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/6' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">
-              取消
+              {{ $t('workchat.messages.cancelEdit') }}
             </button>
             <button
               @click="saveEdit"
@@ -217,7 +219,7 @@ onMounted(() => quickInputsStore.ensureLoaded().catch(() => {}))
               :class="canSaveEdit
                 ? (isDark ? 'bg-brand-500 text-white hover:bg-brand-400 active:bg-brand-600' : 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800')
                 : (isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux')">
-              保存并发送
+              {{ $t('workchat.messages.saveAndSend') }}
             </button>
           </div>
         </div>
@@ -231,7 +233,7 @@ onMounted(() => quickInputsStore.ensureLoaded().catch(() => {}))
             type="button"
             class="message-inline-token"
             :class="segment.type === 'skill' ? 'message-inline-token-skill' : 'message-inline-token-quick'"
-            :title="segment.type === 'skill' ? segment.label : '查看快捷输入内容'"
+            :title="segment.type === 'skill' ? segment.label : $t('workchat.messages.quickInputContent')"
             @click.stop="activeToken = activeToken === segment ? null : segment">
             {{ segment.label }}
           </button>
@@ -242,29 +244,29 @@ onMounted(() => quickInputsStore.ensureLoaded().catch(() => {}))
       </div>
       <div v-if="!isEditing"
         class="flex items-center justify-end gap-0 mt-1 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-150">
-        <button @click="copyContent" title="复制"
-          aria-label="复制消息"
+        <button @click="copyContent" :title="$t('workchat.messages.copy')"
+          :aria-label="$t('workchat.messages.copyMessage')"
           class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
           :class="copied ? (isDark ? 'text-brand-400 bg-brand-400/8' : 'text-brand-500 bg-brand-50') : (isDark ? 'text-white/65 hover:text-white hover:bg-white/6' : 'text-lt-aux hover:text-lt-main hover:bg-l4')">
           <i :class="copied ? 'ri-check-line' : 'ri-file-copy-line'" class="text-[14px]" />
-          <span v-if="copied">已复制</span>
+          <span v-if="copied">{{ $t('workchat.messages.copied') }}</span>
         </button>
-        <button @click="startEdit" title="编辑"
-          aria-label="编辑消息"
+        <button @click="startEdit" :title="$t('workchat.messages.edit')"
+          :aria-label="$t('workchat.messages.editMessage')"
           class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
           :class="isDark ? 'text-white/65 hover:text-white hover:bg-white/6' : 'text-lt-aux hover:text-lt-main hover:bg-l4'">
           <i class="ri-edit-line text-[14px]" />
         </button>
-        <button @click="emit('retry')" title="重试" :disabled="chatBusy"
-          aria-label="重试消息"
+        <button @click="emit('retry')" :title="$t('workchat.messages.retry')" :disabled="chatBusy"
+          :aria-label="$t('workchat.messages.retryMessage')"
           class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
           :class="chatBusy
             ? (isDark ? 'text-white/30 cursor-not-allowed' : 'text-lt-aux/60 cursor-not-allowed')
             : (isDark ? 'text-white/65 hover:text-brand-400 hover:bg-white/6' : 'text-lt-aux hover:text-brand-500 hover:bg-l4')">
           <i class="ri-refresh-line text-[14px]" />
         </button>
-        <button @click="showDeleteConfirm = true" title="删除"
-          aria-label="删除消息"
+        <button @click="showDeleteConfirm = true" :title="$t('workchat.messages.delete')"
+          :aria-label="$t('workchat.messages.deleteMessage')"
           class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
           :class="isDark ? 'text-white/65 hover:text-red-400 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'">
           <i class="ri-delete-bin-line text-[14px]" />

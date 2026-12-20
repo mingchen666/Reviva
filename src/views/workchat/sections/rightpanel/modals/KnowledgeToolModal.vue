@@ -1,44 +1,46 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, ref, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
 import MsModal from '@/components/MsModal/MsModal.vue'
 import { readableGenerationContexts } from '@/utils/generationContext'
 import ReferenceContextList from './ReferenceContextList.vue'
 
-const TOOL_CONFIGS = {
+const TOOL_CONFIGS = computed(() => ({
   qa: {
-    id: 'qa', name: 'Q&A 问答卡', icon: 'ri-question-answer-line',
-    desc: '把主题或资料整理成可查询、可思考的问答对',
-    topicLabel: '问答主题', placeholder: '例如：操作系统进程调度 / 可留空让 AI 从资料中推断',
+    id: 'qa', name: t('workchat.artifacts.types.qa'), icon: 'ri-question-answer-line',
+    desc: t('workchat.generation.modal.qaIntro'),
+    topicLabel: t('workchat.generation.modal.qaTopic'), placeholder: t('workchat.generation.modal.flashcardPlaceholder'),
     count: 12, min: 6, max: 24,
     accent: 'brand',
   },
   glossary: {
-    id: 'glossary', name: '术语表', icon: 'ri-book-2-line',
-    desc: '从资料中提取专业术语、缩写和易混概念',
-    topicLabel: '术语主题', placeholder: '例如：机器学习基础概念 / 可留空让 AI 从资料中推断',
+    id: 'glossary', name: t('workchat.artifacts.types.glossary'), icon: 'ri-book-2-line',
+    desc: t('workchat.generation.modal.glossaryIntro'),
+    topicLabel: t('workchat.generation.modal.glossaryTopic'), placeholder: t('workchat.generation.modal.glossaryPlaceholder'),
     count: 20, min: 8, max: 40,
     accent: 'agent',
   },
   cheatsheet: {
-    id: 'cheatsheet', name: '速查表', icon: 'ri-file-list-3-line',
-    desc: '将公式、关键数据、步骤和易错点浓缩成一页',
-    topicLabel: '速查主题', placeholder: '例如：SQL 常用查询 / 可留空让 AI 从资料中推断',
+    id: 'cheatsheet', name: t('workchat.artifacts.types.cheatsheet'), icon: 'ri-file-list-3-line',
+    desc: t('workchat.generation.modal.cheatsheetIntro'),
+    topicLabel: t('workchat.generation.modal.cheatsheetTopic'), placeholder: t('workchat.generation.modal.cheatsheetPlaceholder'),
     accent: 'amber',
   },
-}
+}))
 
-const MODE_OPTIONS = [
-  { value: 'faq', label: 'FAQ 速查', icon: 'ri-question-answer-line', desc: '直接回答高频问题' },
-  { value: 'thinking', label: '启发思考', icon: 'ri-lightbulb-flash-line', desc: '先思考，再查看答案' },
-]
+const MODE_OPTIONS = computed(() => [
+  { value: 'faq', label: t('workchat.generation.modal.faq'), icon: 'ri-question-answer-line', desc: t('workchat.generation.modal.directAnswer') },
+  { value: 'thinking', label: t('workchat.generation.modal.reflect'), icon: 'ri-lightbulb-flash-line', desc: t('workchat.generation.modal.thinkThenAnswer') },
+])
 
-const FOCUS_OPTIONS = [
-  { value: 'balanced', label: '均衡', icon: 'ri-layout-grid-line' },
-  { value: 'formulas', label: '公式数据', icon: 'ri-function-line' },
-  { value: 'workflow', label: '步骤规则', icon: 'ri-route-line' },
-  { value: 'pitfalls', label: '易错点', icon: 'ri-error-warning-line' },
-]
+const FOCUS_OPTIONS = computed(() => [
+  { value: 'balanced', label: t('workchat.generation.modal.balanced'), icon: 'ri-layout-grid-line' },
+  { value: 'formulas', label: t('workchat.generation.modal.formulaFacts'), icon: 'ri-function-line' },
+  { value: 'workflow', label: t('workchat.generation.modal.stepsRules'), icon: 'ri-route-line' },
+  { value: 'pitfalls', label: t('workchat.generation.modal.commonMistakes'), icon: 'ri-error-warning-line' },
+])
 
 const appStore = useAppStore()
 const isDark = computed(() => appStore.isDark)
@@ -54,7 +56,7 @@ const showModal = computed({
   get: () => props.show,
   set: value => emit('update:show', value),
 })
-const config = computed(() => TOOL_CONFIGS[props.toolId] || TOOL_CONFIGS.qa)
+const config = computed(() => TOOL_CONFIGS.value[props.toolId] || TOOL_CONFIGS.value.qa)
 const topic = ref('')
 const count = ref(12)
 const qaMode = ref('faq')
@@ -72,7 +74,7 @@ const usableWikiItems = computed(() => (props.wikiItems || [])
   })))
 const sourceItems = computed(() => [...usableCtxItems.value, ...usableWikiItems.value])
 const canSubmit = computed(() => topic.value.trim().length > 0 || sourceItems.value.length > 0)
-const hint = computed(() => canSubmit.value ? '' : '请输入主题，或选择具体文件、知识库或 Wiki')
+const hint = computed(() => canSubmit.value ? '' : t('workchat.extras.generation.forms.knowledgeTopic'))
 
 const theme = computed(() => ({
   brand: {
@@ -147,7 +149,7 @@ function handleSubmit() {
           <i :class="config.icon + ' text-[14px]'" />
         </div>
         <div>
-          <div class="fs-body font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">生成{{ config.name }}</div>
+          <div class="fs-body font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('workchat.extras.messages.generatePrefix') }}{{ config.name }}</div>
           <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ config.desc }}</div>
         </div>
       </div>
@@ -159,7 +161,7 @@ function handleSubmit() {
           <i class="ri-edit-line text-[12px]" :class="theme.text" />
           <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ config.topicLabel }}</span>
           <div class="flex-1" />
-          <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ topic.length }} 字</span>
+          <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ topic.length }} {{ $t('workchat.input.characters') }}</span>
         </div>
         <textarea v-model="topic" :placeholder="config.placeholder" rows="3"
           class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none leading-relaxed transition-colors"
@@ -172,7 +174,7 @@ function handleSubmit() {
         <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
           <div class="flex items-center gap-2 mb-2">
             <i class="ri-hashtag text-[12px]" :class="theme.text" />
-            <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">问答数量</span>
+            <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.questionCount') }}</span>
             <div class="flex-1" />
             <span class="text-[13px] font-mono font-bold rounded-md px-1.5 py-0.5 min-w-[36px] text-center" :class="isDark ? 'text-brand-300 bg-d0' : 'text-brand-600 bg-white'">{{ count }}</span>
           </div>
@@ -181,7 +183,7 @@ function handleSubmit() {
         <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
           <div class="flex items-center gap-2 mb-2">
             <i class="ri-compass-3-line text-[12px]" :class="theme.text" />
-            <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">问答模式</span>
+            <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.questionMode') }}</span>
           </div>
           <div class="grid grid-cols-2 gap-1.5">
             <button v-for="option in MODE_OPTIONS" :key="option.value" @click="qaMode = option.value"
@@ -197,7 +199,7 @@ function handleSubmit() {
       <div v-else-if="config.id === 'glossary'" class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2">
           <i class="ri-hashtag text-[12px]" :class="theme.text" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">术语数量</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.termCount') }}</span>
           <div class="flex-1" />
           <span class="text-[13px] font-mono font-bold rounded-md px-1.5 py-0.5 min-w-[36px] text-center" :class="isDark ? 'text-agent-300 bg-d0' : 'text-agent-600 bg-white'">{{ count }}</span>
         </div>
@@ -207,7 +209,7 @@ function handleSubmit() {
       <div v-else class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2">
           <i class="ri-focus-3-line text-[12px]" :class="theme.text" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">内容侧重点</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.contentFocus') }}</span>
         </div>
         <div class="grid grid-cols-4 gap-1.5">
           <button v-for="option in FOCUS_OPTIONS" :key="option.value" @click="focus = option.value"
@@ -227,8 +229,8 @@ function handleSubmit() {
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-3">
               <div>
-                <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">联网补充</div>
-                <div class="mt-0.5 text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">按需开启；当前资料优先，开启后调用 Agent 已绑定的联网搜索工具补充。</div>
+                <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.form.webSupplementShort') }}</div>
+                <div class="mt-0.5 text-[10px] leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.extras.generation.forms.knowledgeWebHint') }}</div>
               </div>
               <button @click="webEnabled = !webEnabled" class="w-8 h-[18px] rounded-full p-[2px] transition-colors shrink-0" :class="webEnabled ? (config.accent === 'amber' ? 'bg-amber-500' : config.accent === 'agent' ? 'bg-agent-500' : 'bg-brand-500') : (isDark ? 'bg-d4' : 'bg-l4')">
                 <span class="block w-3.5 h-3.5 rounded-full bg-white transition-transform" :style="{ transform: webEnabled ? 'translateX(14px)' : 'translateX(0)' }" />
@@ -238,8 +240,8 @@ function handleSubmit() {
         </div>
       </div>
 
-      <ReferenceContextList :items="sourceItems" :is-dark="isDark" title="参考资料（可选）"
-        empty-text="未选择资料；也可以只填写主题生成" :accent-class="theme.text" />
+  <ReferenceContextList :items="sourceItems" :is-dark="isDark" :title="$t('workchat.generation.form.sourcesOptional')"
+        :empty-text="$t('workchat.extras.generation.forms.knowledgeSourcePlaceholder')" :accent-class="theme.text" />
     </div>
 
     <template #footer="{ close }">
@@ -247,10 +249,9 @@ function handleSubmit() {
         <span v-if="hint" class="text-[10px] mr-auto" :class="isDark ? 'text-amber-400' : 'text-amber-500'">
           <i class="ri-information-line" /> {{ hint }}
         </span>
-        <button @click="close()" class="h-8 px-4 rounded-lg text-[11px] font-medium transition-colors" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+        <button @click="close()" class="h-8 px-4 rounded-lg text-[11px] font-medium transition-colors" :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ $t('workchat.common.cancel') }}</button>
         <button :disabled="!canSubmit" @click="handleSubmit" class="h-8 px-5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all text-white"
-          :class="canSubmit ? theme.button : (isDark ? 'bg-d4 text-wt-dim cursor-not-allowed shadow-none' : 'bg-l4 text-lt-aux cursor-not-allowed shadow-none')">
-          开始生成 <i class="ri-arrow-right-line text-[12px]" />
+          :class="canSubmit ? theme.button : (isDark ? 'bg-d4 text-wt-dim cursor-not-allowed shadow-none' : 'bg-l4 text-lt-aux cursor-not-allowed shadow-none')"> {{ $t('workchat.generation.form.start') }} <i class="ri-arrow-right-line text-[12px]" />
         </button>
       </div>
     </template>

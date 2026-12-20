@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   subAgent: Object,
@@ -8,19 +9,20 @@ const props = defineProps({
 })
 
 const showDetails = ref(false)
+const { t } = useI18n()
 
 const displayName = computed(() => {
   const name = String(props.subAgent?.name || '').trim()
-  if (name === 'general-purpose') return '通用子任务'
-  if (name === 'subagent') return '子任务'
-  return name || '子智能体'
+  if (name === 'general-purpose') return t('workchat.agent.generalSubtask')
+  if (name === 'subagent') return t('workchat.agent.subtask')
+  return name || t('workchat.agent.subagent')
 })
 
 const statusLabel = computed(() => {
-  if (props.subAgent.status === 'running') return '执行中'
-  if (props.subAgent.status === 'completed') return '已完成'
-  if (props.subAgent.status === 'error') return '失败'
-  return '待执行'
+  if (props.subAgent.status === 'running') return t('workchat.status.running')
+  if (props.subAgent.status === 'completed') return t('workchat.status.completed')
+  if (props.subAgent.status === 'error') return t('workchat.status.failed')
+  return t('workchat.status.pending')
 })
 
 const statusBadge = computed(() => {
@@ -73,7 +75,7 @@ const canToggleDetails = computed(() =>
       class="mt-1 text-[10px] transition-colors"
       :class="isDark ? 'text-wt-dim hover:text-wt-sub' : 'text-lt-sub hover:text-lt-main'">
       <i :class="showDetails ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" class="text-[10px]" />
-      {{ showDetails ? '收起详情' : '展开详情' }}
+      {{ $t(showDetails ? 'workchat.agent.collapseDetails' : 'workchat.agent.expandDetails') }}
     </button>
   </div>
 </template>

@@ -1,6 +1,9 @@
 <script setup>
 import { computed } from 'vue'
-import { formatFileSize, formatDate, formatWeekday, formatTime, getDateStr } from '@/utils/format'
+import { useI18n } from 'vue-i18n'
+import { formatFileSize, getDateStr } from '@/utils/format'
+
+const { t, locale } = useI18n()
 
 const props = defineProps({
   file: Object,
@@ -16,10 +19,10 @@ const emit = defineEmits(['openFile', 'openFolder', 'delete'])
 const displayAgent = computed(() => props.agentDisplayName || extractAgentFromPath())
 
 function extractAgentFromPath() {
-  if (!props.file?.path) return '未知'
+  if (!props.file?.path) return t('outputs.unknown')
   const match = props.file.path.match(/\/agents\/([^/]+)\//)
-  if (!match) return '未知'
-  return match[1] === '_shared' ? '共享' : match[1]
+  if (!match) return t('outputs.unknown')
+  return match[1] === '_shared' ? t('outputs.shared') : match[1]
 }
 
 const dateStr = computed(() => {
@@ -27,14 +30,26 @@ const dateStr = computed(() => {
   return getDateStr(props.file.mtime)
 })
 
+const displayDate = computed(() => {
+  if (!dateStr.value || locale.value !== 'en') return dateStr.value
+  const [year, month, day] = dateStr.value.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    .format(new Date(year, month - 1, day))
+})
+
 const weekdayStr = computed(() => {
   if (!dateStr.value) return ''
-  return formatWeekday(dateStr.value)
+  const [year, month, day] = dateStr.value.split('-').map(Number)
+  const weekday = new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'zh-CN', { weekday: 'short' })
+    .format(new Date(year, month - 1, day))
+  return locale.value === 'en' ? weekday : t('outputs.weekday', { day: weekday.replace(/^周/, '') })
 })
 
 const timeStr = computed(() => {
   if (!props.file?.mtime) return ''
-  return formatTime(props.file.mtime)
+  return new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'zh-CN', {
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(props.file.mtime))
 })
 
 const fileSize = computed(() => {
@@ -54,7 +69,8 @@ const isText = computed(() => {
 <template>
   <div class="flex-1 flex flex-col overflow-hidden">
     <!-- Header bar -->
-    <div class="h-11 flex items-center justify-between px-4 shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
+    <div class="flex items-center justify-between px-4 shrink-0"
+      :class="[isDark ? 'border-b border-d4' : 'border-b border-bdrL', locale === 'en' ? 'min-h-11 h-auto flex-wrap gap-y-2 py-2' : 'h-11']">
       <div class="flex items-center gap-2.5 min-w-0">
         <i :class="`${extInfo.icon} text-[15px]`" :style="`color:${extInfo.color}`" />
         <span class="text-[14px] font-semibold truncate" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ file.name }}</span>
@@ -69,16 +85,16 @@ const isText = computed(() => {
       <div class="flex items-center gap-1.5 shrink-0">
         <button class="ctx-pill cursor-pointer"
           :class="isDark ? 'text-wt-sub bg-d3 border border-bdr hover:bg-brand-400/8 hover:text-brand-400 hover:border-brand-400/20' : 'text-lt-sub bg-l3 border border-bdrF hover:bg-brand-50 hover:text-brand-600 hover:border-brand-100'"
-          @click="emit('openFile')"><i class="ri-file-line text-[10px]" /> 打开文件</button>
+          @click="emit('openFile')"><i class="ri-file-line text-[10px]" /> {{ t('outputs.openFile') }}</button>
         <button class="ctx-pill cursor-pointer"
           :class="isDark ? 'text-wt-sub bg-d3 border border-bdr hover:bg-white/6 hover:text-wt-main' : 'text-lt-sub bg-l3 border border-bdrF hover:bg-l4 hover:text-lt-main'"
-          @click="emit('openFolder')"><i class="ri-folder-open-line text-[10px]" /> 打开目录</button>
+          @click="emit('openFolder')"><i class="ri-folder-open-line text-[10px]" /> {{ t('outputs.openFolder') }}</button>
         <button v-if="isText && fileContent"
           class="ctx-pill cursor-pointer"
           :class="isDark ? 'text-wt-sub bg-d3 border border-bdr hover:bg-white/6 hover:text-wt-main' : 'text-lt-sub bg-l3 border border-bdrF hover:bg-l4 hover:text-lt-main'"
-          @click="navigator.clipboard.writeText(fileContent)"><i class="ri-file-copy-line text-[10px]" /> 复制</button>
+          @click="navigator.clipboard.writeText(fileContent)"><i class="ri-file-copy-line text-[10px]" /> {{ t('outputs.copy') }}</button>
         <button class="ctx-pill cursor-pointer text-red-400"
-        title="删除"
+        :title="t('outputs.deleteCategory')" :aria-label="t('outputs.deleteCategory')"
           :class="isDark ? 'text-wt-sub bg-d3 border border-bdr hover:bg-red-400/8 hover:text-red-400 hover:border-red-400/20' : 'text-lt-sub bg-l3 border border-bdrF hover:bg-red-50 hover:text-red-500 hover:border-red-100'"
           @click="emit('delete')"><i class="ri-delete-bin-line text-[12px]" /></button>
       </div>
@@ -94,34 +110,34 @@ const isText = computed(() => {
 
           <!-- Right: File info -->
           <div class="rounded-xl p-4" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
-            <div class="flex items-center gap-2 mb-3"><i class="ri-information-line text-[14px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">文件信息</span></div>
+            <div class="flex items-center gap-2 mb-3"><i class="ri-information-line text-[14px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" /><span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('outputs.fileInfo') }}</span></div>
             <div class="space-y-3">
               <div class="flex items-center gap-2">
                 <i class="ri-calendar-line text-[14px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
                 <div>
-                  <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">日期</div>
-                  <div class="text-[13px] font-medium" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ dateStr }} {{ weekdayStr }}</div>
+                  <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.date') }}</div>
+                  <div class="text-[13px] font-medium" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ displayDate }} {{ weekdayStr }}</div>
                 </div>
               </div>
               <div class="flex items-center gap-2">
                 <i class="ri-time-line text-[14px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
                 <div>
-                  <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">时间</div>
+                  <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.time') }}</div>
                   <div class="text-[13px] font-medium" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ timeStr }}</div>
                 </div>
               </div>
               <div class="flex items-center gap-2">
                 <i class="ri-hard-drive-2-line text-[14px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
                 <div>
-                  <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">文件大小</div>
+                  <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.size') }}</div>
                   <div class="text-[13px] font-medium" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ fileSize }}</div>
                 </div>
               </div>
               <div class="flex items-center gap-2">
                 <i class="ri-folder-line text-[14px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
                 <div class="min-w-0">
-                  <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">文件路径</div>
-                  <div class="text-[13px] font-mono truncate" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ file.path }}</div>
+                  <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.path') }}</div>
+                  <div class="text-[13px] font-mono" :class="[isDark ? 'text-wt-sub' : 'text-lt-sub', locale === 'en' ? 'break-all' : 'truncate']">{{ file.path }}</div>
                 </div>
               </div>
             </div>
@@ -133,14 +149,14 @@ const isText = computed(() => {
           <div class="flex items-center justify-between px-4 py-2.5" :class="isDark ? 'bg-d4/50' : 'bg-l4'">
             <div class="flex items-center gap-1.5">
               <i class="ri-eye-line text-[14px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-              <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">内容预览</span>
+              <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('outputs.preview') }}</span>
             </div>
           </div>
           <div class="p-5 min-h-[200px] max-h-[500px] overflow-y-auto thin-scroll">
             <!-- Loading -->
             <div v-if="loadingContent" class="flex items-center justify-center py-10">
               <i class="ri-loader-4-line text-[20px] animate-spin" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-              <span class="text-[12px] ml-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">加载中...</span>
+              <span class="text-[12px] ml-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.loading') }}</span>
             </div>
             <!-- Text preview -->
             <div v-else-if="fileContent && isText"
@@ -154,13 +170,13 @@ const isText = computed(() => {
                 <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ fileSize }}</span>
                 <button class="ctx-pill mt-1 cursor-pointer"
                   :class="isDark ? 'text-brand-400 bg-brand-400/6' : 'text-brand-600 bg-brand-50'"
-                  @click="emit('openFile')"><i class="ri-eye-line text-[10px]" /> 打开查看</button>
+                  @click="emit('openFile')"><i class="ri-eye-line text-[10px]" /> {{ t('outputs.openView') }}</button>
               </div>
             </div>
             <!-- No preview -->
             <div v-else class="text-center py-10">
               <i class="ri-file-line text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-              <p class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">无可预览内容，请用默认程序打开查看</p>
+              <p class="text-[12px] mt-2" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('outputs.noPreview') }}</p>
             </div>
           </div>
         </div>

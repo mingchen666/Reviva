@@ -87,22 +87,22 @@ const costDisplay = computed(() => {
       </template>
     </div>
     <div class="ml-auto flex items-center gap-0 shrink-0">
-      <button v-if="isAssistant && isCompleted" @click="$emit('compress-context')" title="压缩上下文"
-        aria-label="压缩上下文"
+      <button v-if="isAssistant && isCompleted" @click="$emit('compress-context')" :title="$t('workchat.context.compress')"
+        :aria-label="$t('workchat.context.compress')"
         class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
         :class="isDark ? 'text-white/65 hover:text-amber-400 hover:bg-white/6' : 'text-lt-aux hover:text-amber-500 hover:bg-l4'">
         <i class="ri-compress-line text-[14px]" />
       </button>
       <slot name="copy-btn" />
-      <button v-if="isAssistant && isCompleted" @click="$emit('copy-raw')" title="复制 Markdown"
-        aria-label="复制 Markdown"
+      <button v-if="isAssistant && isCompleted" @click="$emit('copy-raw')" :title="$t('workchat.messages.copyMarkdown')"
+        :aria-label="$t('workchat.messages.copyMarkdown')"
         class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
         :class="copied ? (isDark ? 'text-brand-400 bg-brand-400/8' : 'text-brand-500 bg-brand-50') : (isDark ? 'text-white/65 hover:text-white hover:bg-white/6' : 'text-lt-aux hover:text-lt-main hover:bg-l4')">
         <i :class="copied ? 'ri-check-line' : 'ri-markdown-line'" class="text-[14px]" />
-        <span v-if="copied">已复制</span>
+        <span v-if="copied">{{ $t('workchat.messages.copied') }}</span>
       </button>
-      <button v-if="isAssistant && isCompleted" @click="$emit('retry')" title="重试"
-        aria-label="重试"
+      <button v-if="isAssistant && isCompleted" @click="$emit('retry')" :title="$t('workchat.messages.retry')"
+        :aria-label="$t('workchat.messages.retry')"
         class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
         :class="isDark ? 'text-white/65 hover:text-brand-400 hover:bg-white/6' : 'text-lt-aux hover:text-brand-500 hover:bg-l4'">
         <i class="ri-refresh-line text-[14px]" />

@@ -1,10 +1,11 @@
 <script setup>
 import { defineAsyncComponent, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
 import { useRecycleBinStore } from '@/stores/recycleBin'
-import PreviewTab from './PreviewTab.vue'
-import WorkspaceTab from './WorkspaceTab.vue'
+const WorkspaceTab = defineAsyncComponent(() => import('./WorkspaceTab.vue'))
+const PreviewTab = defineAsyncComponent(() => import('./PreviewTab.vue'))
 const ArtifactModal = defineAsyncComponent(() => import('./ArtifactModal.vue'))
 
 const props = defineProps({
@@ -18,6 +19,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'preview-file', 'open-media', 'tool-action', 'select-skill'])
+const { t } = useI18n()
 
 const activeTab = ref('workspace')
 const viewingArtifact = ref(null)
@@ -51,23 +53,23 @@ function closeArtifactModal() {
 
 async function deleteArtifact(a) {
   if (!a?.id) return
-  const confirmed = await mbox.confirm({
-    title: '删除生成结果',
-    subtitle: '将移入回收站，可稍后还原',
-    message: `确定删除「${a.title || '生成结果'}」吗？`,
+  const confirmed = await mbox.confirm(() => ({
+    title: t('workchat.workspace.deleteResult'),
+    subtitle: t('workchat.workspace.moveToTrash'),
+    message: t('workchat.workspace.deleteResultMessage', { name: a.title || t('workchat.artifacts.results') }),
     variant: 'danger',
-    confirmText: '移入回收站',
-    cancelText: '取消',
-  })
+    confirmText: t('workchat.workspace.moveToRecycleBin'),
+    cancelText: t('workchat.common.cancel'),
+  }))
   if (!confirmed) return
   const result = await recycleBin.trashArtifact(a.id)
   if (result.success) {
     viewingArtifact.value = null
     viewingTask.value = null
     window.dispatchEvent(new CustomEvent('reviva:artifacts-updated', { detail: { artifactId: a.id } }))
-    msg.success('已移入回收站')
+    msg.success(t('workchat.workspace.movedToRecycleBin'))
   } else {
-    msg.error(result.error || '删除失败')
+    msg.error(result.error || t('workchat.workspace.deleteFailed'))
   }
 }
 </script>
@@ -95,7 +97,7 @@ async function deleteArtifact(a) {
                 : 'text-lt-sub hover:text-lt-main hover:bg-l4'
           ">
           <svg-icon icon-class="wand-magic-sparkles" size="13" class="mr-0.5"/>
-          工作台
+          {{ $t('workchat.workspace.tab') }}
         </button>
         <button
           @click="activeTab = 'preview'"
@@ -110,12 +112,12 @@ async function deleteArtifact(a) {
                 : 'text-lt-sub hover:text-lt-main hover:bg-l4'
           ">
           <i class="ri-eye-line text-[13px] mr-0.5" />
-          预览
+          {{ $t('workchat.workspace.previewTab') }}
         </button>
       </div>
       <button
         @click="emit('close')"
-        title="关闭侧边栏"
+        :title="$t('workchat.workspace.closeSidebar')"
         class="h-6 w-6 rounded flex items-center justify-center transition-colors"
         :class="
           isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'
@@ -135,15 +137,20 @@ async function deleteArtifact(a) {
         activeTab = 'workspace';
         emit('preview-file', null)
       " />
-    <WorkspaceTab
-      v-if="activeTab === 'workspace'"
-      :is-dark="isDark"
-      :selected-agent="selectedAgent"
-      :group-id="groupId"
-      @view-artifact="openArtifactModal"
-      @delete-artifact="deleteArtifact"
-      @tool-action="(t) => emit('tool-action', t)"
-      @select-skill="(skill) => emit('select-skill', skill)" />
+    <Suspense v-else>
+      <WorkspaceTab
+        :is-dark="isDark"
+        :selected-agent="selectedAgent"
+        :group-id="groupId"
+        @view-artifact="openArtifactModal"
+        @delete-artifact="deleteArtifact"
+        @tool-action="(t) => emit('tool-action', t)"
+        @select-skill="(skill) => emit('select-skill', skill)" />
+      <template #fallback>
+        <div role="status" class="flex-1 px-4 py-3 text-[13px]"
+          :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.workspace.loading') }}</div>
+      </template>
+    </Suspense>
   </div>
 
   <!-- Artifact Modal (rendered outside panel so it's not clipped) -->

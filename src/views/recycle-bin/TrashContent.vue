@@ -1,5 +1,8 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t, locale } = useI18n()
 
 const props = defineProps({
   isDark: Boolean,
@@ -95,13 +98,13 @@ function getOriginalPathShort(item) {
       <i class="ri-folder-unlock-line text-[28px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
     </div>
     <div class="text-center">
-      <p class="text-[14px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">未设置工作目录</p>
-      <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">请先在设置中选择工作目录</p>
+      <p class="text-[14px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('recycleBin.noWorkspace') }}</p>
+      <p class="text-[11px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('recycleBin.chooseWorkspace') }}</p>
     </div>
     <router-link to="/settings"
       class="ctx-pill cursor-pointer"
       :class="isDark ? 'text-brand-400 bg-brand-400/8 border border-brand-400/20 hover:bg-brand-400/15' : 'text-brand-500 bg-brand-50 border border-brand-100 hover:bg-brand-100'">
-      <i class="ri-settings-3-line text-[10px]" />前往设置
+      <i class="ri-settings-3-line text-[10px]" />{{ t('recycleBin.goSettings') }}
     </router-link>
   </div>
 
@@ -109,16 +112,17 @@ function getOriginalPathShort(item) {
   <div v-else class="h-full flex flex-col" :class="isDark ? 'bg-d2' : 'bg-l2'">
 
     <!-- Header toolbar -->
-    <div class="h-10 flex items-center justify-between px-5 shrink-0"
-      :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
-      <div class="flex items-center gap-1.5 min-w-0">
+    <div class="flex items-center justify-between shrink-0"
+      :class="[isDark ? 'border-b border-d4' : 'border-b border-bdrL', locale === 'en' ? 'min-h-10 h-auto flex-wrap gap-x-3 gap-y-2 px-4 py-1' : 'h-10 px-5']">
+      <div class="flex items-center gap-1.5 min-w-0"
+        :class="locale === 'en' ? 'flex-1 basis-[180px] flex-wrap' : ''">
         <i class="ri-delete-bin-line text-[14px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
-        <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">回收站</span>
+        <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('recycleBin.title') }}</span>
         <span class="ctx-pill shrink-0"
           :class="isDark ? 'text-wt-dim bg-d3 border border-bdr' : 'text-lt-aux bg-l3 border border-bdrF'">
-          {{ totalCount }} 个项目
+          {{ t('recycleBin.items', { count: totalCount }) }}
         </span>
-        <span v-if="activeCategory" @click="emit('clear-category')" title="清除分类筛选"
+        <span v-if="activeCategory" @click="emit('clear-category')" :title="t('recycleBin.clearCategory')"
           class="ctx-pill shrink-0 cursor-pointer"
           :class="isDark ? 'text-brand-400 bg-brand-400/8 border border-brand-400/20 hover:bg-brand-400/15' : 'text-brand-500 bg-brand-50 border border-brand-100 hover:bg-brand-100'">
           <i :class="getCategoryIcon(activeCategory)" class="text-[12px]" :style="`color: ${getCategoryColor(activeCategory)}`" />
@@ -127,7 +131,8 @@ function getOriginalPathShort(item) {
         </span>
       </div>
 
-      <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0"
+        :class="locale === 'en' ? 'max-w-full flex-1 basis-[280px] flex-wrap justify-end min-w-0' : ''">
         <!-- Layout toggle -->
         <div class="flex items-center rounded-lg border overflow-hidden"
           :class="isDark ? 'border-bdr' : 'border-bdrF'">
@@ -152,17 +157,17 @@ function getOriginalPathShort(item) {
           <button @click="emit('restoreBatch', selectedIds)"
             class="ctx-pill cursor-pointer"
             :class="isDark ? 'text-brand-400 bg-brand-400/8 border border-brand-400/20 hover:bg-brand-400/15' : 'text-brand-500 bg-brand-50 border border-brand-100 hover:bg-brand-100'">
-            <i class="ri-arrow-go-back-line text-[13px]" />恢复选中 {{ selectedIds.length }}
+            <i class="ri-arrow-go-back-line text-[13px]" />{{ t('recycleBin.restoreSelected', { count: selectedIds.length }) }}
           </button>
           <button @click="emit('deleteBatch', selectedIds)"
             class="ctx-pill cursor-pointer text-[12px]"
             :class="isDark ? 'text-red-400 bg-red-400/8 border border-red-400/20 hover:bg-red-400/15' : 'text-red-500 bg-red-50 border border-red-100 hover:bg-red-100'">
-            <i class="ri-delete-bin-line text-[13px]" />永久删除 {{ selectedIds.length }}
+            <i class="ri-delete-bin-line text-[13px]" />{{ t('recycleBin.deleteSelected', { count: selectedIds.length }) }}
           </button>
           <button @click="emit('update:selectedIds', [])"
             class="h-7 px-2 rounded-lg text-[11px] transition-colors shrink-0"
             :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">
-            取消选择
+            {{ t('recycleBin.cancelSelect') }}
           </button>
         </template>
 
@@ -171,7 +176,7 @@ function getOriginalPathShort(item) {
           class="h-7 px-2 text-[13px] rounded-lg text-[11px] flex items-center gap-1 transition-colors shrink-0"
           :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'">
           <i :class="isAllSelected ? 'ri-checkbox-line' : 'ri-checkbox-blank-line'" class="text-[15px]" />
-          {{ isAllSelected ? '取消全选' : '全选' }}
+          {{ isAllSelected ? t('recycleBin.deselectAll') : t('recycleBin.selectAll') }}
         </button>
       </div>
     </div>
@@ -185,9 +190,9 @@ function getOriginalPathShort(item) {
           <i class="ri-delete-bin-line text-[30px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
         </div>
         <p class="text-[13px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-          {{ totalCount === 0 ? '回收站为空' : '没有匹配的项目' }}
+          {{ totalCount === 0 ? t('recycleBin.emptyState') : t('recycleBin.noMatch') }}
         </p>
-        <p v-if="totalCount === 0" class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">删除的文件/对话会暂存此处</p>
+        <p v-if="totalCount === 0" class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('recycleBin.stagedHint') }}</p>
       </div>
 
       <!-- ═══ GRID Layout ═══ -->
@@ -228,16 +233,17 @@ function getOriginalPathShort(item) {
           </div>
 
           <!-- Card footer: quick actions -->
-          <div class="shrink-0 flex items-center justify-center gap-1 px-2 pb-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div class="shrink-0 flex items-center justify-center gap-1 px-2 pb-2 opacity-0 group-hover:opacity-100 transition-opacity"
+            :class="locale === 'en' ? 'flex-wrap' : ''">
             <button @click.stop="emit('restore', item.id)"
               class="h-6 px-2 rounded-md text-[14px] font-medium flex items-center gap-1 transition-colors"
-              :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-              <i class="ri-arrow-go-back-line text-[11px]" />恢复
+              :class="[locale === 'en' ? 'min-h-6 h-auto flex-wrap py-1' : '', isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100']">
+              <i class="ri-arrow-go-back-line text-[11px]" />{{ t('recycleBin.restore') }}
             </button>
             <button @click.stop="emit('delete', item.id)"
               class="h-6 px-2 rounded-md text-[14px] font-medium flex items-center gap-1 transition-colors"
-              :class="isDark ? 'bg-red-400/8 text-red-400 hover:bg-red-400/15' : 'bg-red-50 text-red-500 hover:bg-red-100'">
-              <i class="ri-delete-bin-line text-[11px]" />永久删除
+              :class="[locale === 'en' ? 'min-h-6 h-auto flex-wrap py-1' : '', isDark ? 'bg-red-400/8 text-red-400 hover:bg-red-400/15' : 'bg-red-50 text-red-500 hover:bg-red-100']">
+              <i class="ri-delete-bin-line text-[11px]" />{{ t('recycleBin.delete') }}
             </button>
           </div>
         </div>
@@ -273,7 +279,7 @@ function getOriginalPathShort(item) {
           <!-- Name + meta -->
           <div class="flex-1 min-w-0">
             <span class="text-[13px] font-medium truncate block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ item.original_name }}</span>
-            <div class="flex items-center gap-2 mt-0.5">
+          <div class="flex items-center gap-2 mt-0.5" :class="locale === 'en' ? 'flex-wrap' : ''">
               <span class="ctx-pill shrink-0"
                 :class="isDark ? 'text-wt-dim bg-d4 border border-bdr' : 'text-lt-aux bg-l4 border border-bdrF'">
                 {{ getCategoryLabel(item.category) }}
@@ -291,12 +297,12 @@ function getOriginalPathShort(item) {
             <button @click.stop="emit('restore', item.id)"
               class="h-7 px-2.5 rounded-lg text-[13px] font-medium flex items-center gap-1 transition-colors"
               :class="isDark ? 'bg-brand-400/12 text-brand-400 hover:bg-brand-400/20' : 'bg-brand-50 text-brand-500 hover:bg-brand-100'">
-              <i class="ri-arrow-go-back-line text-[11px]" />恢复
+              <i class="ri-arrow-go-back-line text-[11px]" />{{ t('recycleBin.restore') }}
             </button>
             <button @click.stop="emit('delete', item.id)"
               class="h-7 px-2.5 rounded-lg text-[13px] font-medium flex items-center gap-1 transition-colors"
               :class="isDark ? 'text-wt-dim hover:text-red-400 hover:bg-red-400/10' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'">
-              <i class="ri-delete-bin-line text-[11px]" />永久删除
+              <i class="ri-delete-bin-line text-[11px]" />{{ t('recycleBin.delete') }}
             </button>
           </div>
         </div>

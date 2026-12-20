@@ -1,4 +1,6 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 import { computed, ref, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
 import MsModal from '@/components/MsModal/MsModal.vue'
@@ -24,19 +26,19 @@ const showModal = computed({
 const requirement = ref('')
 const settings = ref(defaultSettings())
 
-const scenes = [
-  { id: 'business', title: '商务汇报', icon: 'ri-briefcase-line', desc: '投资路演、季度汇报、商业计划' },
-  { id: 'tech', title: '技术分享', icon: 'ri-terminal-box-line', desc: '技术方案、架构设计、产品发布' },
-  { id: 'academic', title: '学术报告', icon: 'ri-graduation-cap-line', desc: '论文答辩、研究分享、学术会议' },
-  { id: 'creative', title: '创意提案', icon: 'ri-lightbulb-line', desc: '品牌方案、活动策划、设计提案' },
-  { id: 'education', title: '教学课件', icon: 'ri-presentation-line', desc: '课程讲义、培训材料、知识分享' },
-  { id: 'auto', title: '智能匹配', icon: 'ri-magic-line', desc: '根据内容自动选择最佳风格' },
-]
+const scenes = computed(() => [
+  { id: 'business', title: t('workchat.extras.generation.ppt.scenes.business'), icon: 'ri-briefcase-line', desc: t('workchat.extras.generation.ppt.scenes.businessDescription') },
+  { id: 'tech', title: t('workchat.extras.generation.ppt.scenes.tech'), icon: 'ri-terminal-box-line', desc: t('workchat.extras.generation.ppt.scenes.techDescription') },
+  { id: 'academic', title: t('workchat.extras.generation.ppt.scenes.academic'), icon: 'ri-graduation-cap-line', desc: t('workchat.extras.generation.ppt.scenes.academicDescription') },
+  { id: 'creative', title: t('workchat.extras.generation.ppt.scenes.creative'), icon: 'ri-lightbulb-line', desc: t('workchat.extras.generation.ppt.scenes.creativeDescription') },
+  { id: 'education', title: t('workchat.extras.generation.ppt.scenes.education'), icon: 'ri-presentation-line', desc: t('workchat.extras.generation.ppt.scenes.educationDescription') },
+  { id: 'auto', title: t('workchat.generation.form.automatic'), icon: 'ri-magic-line', desc: t('workchat.extras.generation.ppt.scenes.autoDescription') },
+])
 
-const modeOptions = [
-  { value: 'local', label: '本地', icon: 'ri-computer-line', description: '保留原本本地生成链路', badge: '本地', accent: 'brand' },
-  { value: 'cloud', label: '云端', icon: 'ri-cloud-line', description: '调用云端 PPT 服务', badge: '云端', accent: 'brand' },
-]
+const modeOptions = computed(() => [
+  { value: 'local', label: t('workchat.generation.form.local'), icon: 'ri-computer-line', description: t('workchat.extras.generation.ppt.localDescription'), badge: t('workchat.generation.form.local'), accent: 'brand' },
+  { value: 'cloud', label: t('workchat.generation.form.cloud'), icon: 'ri-cloud-line', description: t('workchat.extras.generation.ppt.cloudDescription'), badge: t('workchat.generation.form.cloud'), accent: 'brand' },
+])
 
 const sourceItems = computed(() => [...(props.ctxItems || []), ...(props.wikiItems || [])])
 const hasContext = computed(() => sourceItems.value.length > 0)
@@ -45,12 +47,43 @@ const canSubmit = computed(() => {
   return requirement.value.trim().length > 0 || hasContext.value
 })
 const hint = computed(() => {
-  if (settings.value.mode !== 'cloud' && !hasContext.value) return '本地模式请先选择文件、文件夹或知识库'
-  if (!requirement.value.trim() && !hasContext.value) return '请输入 PPT 需求，或选择参考资料'
+  if (settings.value.mode !== 'cloud' && !hasContext.value) return t('workchat.extras.generation.ppt.localSourcesRequired')
+  if (!requirement.value.trim() && !hasContext.value) return t('workchat.generation.errors.pptTopicRequired')
   return ''
 })
 const currentFormat = computed(() => normalizeOutputFormat(settings.value.format))
-const styleOptions = computed(() => currentFormat.value === 'pptx' ? PPTX_STYLE_OPTIONS : HTML_STYLE_OPTIONS)
+const styleLocaleKeys = {
+  pptx: {
+    auto: 'auto', free: 'free', 'deck:中国电信': 'telecom', 'deck:中国电建_常规': 'construction',
+    'deck:中国电建_现代': 'constructionModern', 'deck:中汽研_商务': 'automotiveBusiness',
+    'deck:中汽研_常规': 'automotiveStandard', 'deck:中汽研_现代': 'automotiveModern',
+    'deck:招商银行': 'cmb', 'deck:重庆大学': 'cqu', 'layout:academic_defense': 'academic',
+    'layout:ai_ops': 'aiOps', 'layout:government_blue': 'governmentBlue',
+    'layout:government_red': 'governmentRed', 'layout:medical_university': 'medical',
+    'layout:pixel_retro': 'pixelRetro', 'layout:psychology_attachment': 'psychology',
+    'brand:anthropic': 'anthropic', 'brand:google': 'google',
+  },
+  html: {
+    auto: 'auto', 'guizang:editorial': 'editorial', 'guizang:swiss': 'swiss', 'guizang:cover': 'cover',
+    'deck:xhs-white-editorial': 'xhsEditorial', 'deck:graphify-dark-graph': 'graphify',
+    'deck:knowledge-arch-blueprint': 'blueprint', 'deck:hermes-cyber-terminal': 'hermes',
+    'deck:obsidian-claude-gradient': 'obsidian', 'deck:testing-safety-alert': 'testing',
+    'deck:xhs-pastel-card': 'pastel', 'deck:dir-key-nav-minimal': 'keyNav', 'deck:pitch-deck': 'pitch',
+    'deck:product-launch': 'productLaunch', 'deck:tech-sharing': 'techSharing',
+    'deck:weekly-report': 'weekly', 'deck:xhs-post': 'xhsPost', 'deck:course-module': 'course',
+    'deck:presenter-mode-reveal': 'presenter',
+  },
+}
+const styleOptions = computed(() => {
+  const format = currentFormat.value
+  const options = format === 'pptx' ? PPTX_STYLE_OPTIONS : HTML_STYLE_OPTIONS
+  return options.map(option => {
+    const styleKey = styleLocaleKeys[format][option.value]
+    if (!styleKey) return option
+    const key = 'workchat.extras.pptStyles.' + format + '.' + styleKey
+    return { ...option, label: t(key + '.label'), description: t(key + '.description') }
+  })
+})
 const selectedStyleDescription = computed(() => {
   const value = settings.value.stylePreset || 'auto'
   return styleOptions.value.find(s => s.value === value)?.description || ''
@@ -79,27 +112,27 @@ function normalizeOutputFormat(format) {
   return String(format || '').includes('pptx') ? 'pptx' : 'html'
 }
 
-function formatOptions() {
+const formatOptions = computed(() => {
   const isCloud = settings.value.mode === 'cloud'
   return [
     {
       value: 'html',
-      label: 'HTML 演示文稿',
+      label: t('workchat.extras.generation.ppt.autoHtmlLabel'),
       icon: 'ri-global-line',
-      description: isCloud ? '支持应用内预览，下载后本地留存' : '沿用本地 HTML 生成链路',
-      badge: isCloud ? '云端可预览' : '本地',
+      description: isCloud ? t('workchat.extras.generation.ppt.cloudHtmlDescription') : t('workchat.extras.generation.ppt.localHtmlDescription'),
+      badge: isCloud ? t('workchat.extras.generation.ppt.cloudPreview') : t('workchat.generation.form.local'),
       accent: 'emerald',
     },
     {
       value: 'pptx',
-      label: 'PPTX 演示文稿',
+      label: t('workchat.extras.generation.ppt.pptxLabel'),
       icon: 'ri-file-ppt-line',
-      description: isCloud ? '生成后下载，用系统应用打开' : '沿用本地基础版 PPTX',
-      badge: isCloud ? '云端' : '本地基础版',
+      description: isCloud ? t('workchat.extras.generation.ppt.cloudPptxDescription') : t('workchat.extras.generation.ppt.localPptxDescription'),
+      badge: isCloud ? t('workchat.generation.form.cloud') : t('workchat.extras.generation.ppt.localBasic'),
       accent: 'amber',
     },
   ]
-}
+})
 
 function setMode(mode) {
   settings.value.mode = mode === 'cloud' ? 'cloud' : 'local'
@@ -131,8 +164,8 @@ function handleSubmit() {
           <i class="ri-slideshow-line text-[14px] text-brand-500" />
         </div>
         <div>
-          <div class="fs-body font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">生成 PPT</div>
-          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">根据资料和需求生成演示文稿</div>
+          <div class="fs-body font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('workchat.generation.modal.pptTitle') }}</div>
+          <div class="text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.generation.modal.pptIntro') }}</div>
         </div>
       </div>
     </template>
@@ -141,13 +174,13 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2">
           <i class="ri-edit-line text-[12px] text-brand-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">PPT 需求</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.pptRequest') }}</span>
           <div class="flex-1" />
-          <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ requirement.length }} 字</span>
+          <span class="text-[9px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ requirement.length }} {{ $t('workchat.input.characters') }}</span>
         </div>
         <textarea
           v-model="requirement"
-          placeholder="例如：为这份商业计划书制作一份投资人演示"
+          :placeholder="$t('workchat.generation.modal.pptPlaceholder')"
           rows="3"
           class="w-full px-3 py-2 rounded-lg text-[12px] outline-none resize-none leading-relaxed transition-colors"
           :class="isDark
@@ -159,8 +192,8 @@ function handleSubmit() {
       <ReferenceContextList
         :items="sourceItems"
         :is-dark="isDark"
-        title="参考资料"
-        :empty-text="settings.mode !== 'cloud' ? '本地模式请在左侧“文档”、知识库或 Wiki 选择资料' : '未选择资料时，将仅根据你的 PPT 需求生成'"
+        :title="$t('workchat.extras.generation.selectedSources')"
+        :empty-text="settings.mode !== 'cloud' ? $t('workchat.extras.generation.ppt.localReferenceHint') : $t('workchat.extras.generation.ppt.topicOnly')"
         accent-class="text-brand-400"
       />
 
@@ -171,9 +204,9 @@ function handleSubmit() {
             <i class="ri-global-line text-[15px]" />
           </div>
           <div class="flex-1 min-w-0">
-            <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">联网搜索补充资料</div>
+            <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.form.webSupplementHint') }}</div>
             <div class="text-[9px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-              {{ settings.mode === 'cloud' ? '云端 PPT 会按此设置检索公开信息' : '本地内容规划可使用当前可用的联网工具补充背景资料' }}
+              {{ settings.mode === 'cloud' ? $t('workchat.extras.generation.ppt.cloudWebHint') : $t('workchat.extras.generation.ppt.localWebHint') }}
             </div>
           </div>
           <button @click="settings.enableWebSearch = !settings.enableWebSearch"
@@ -188,7 +221,7 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2.5">
           <i class="ri-cloud-line text-[12px] text-brand-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">生成方式</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.form.mode') }}</span>
         </div>
         <OptionSelector
           :model-value="settings.mode"
@@ -202,7 +235,7 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2.5">
           <i class="ri-stack-line text-[12px] text-brand-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">演示场景</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.presentationScene') }}</span>
         </div>
         <div class="grid grid-cols-2 gap-1.5">
           <button v-for="scene in scenes" :key="scene.id" @click="settings.scene = scene.id"
@@ -222,11 +255,11 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2.5">
           <i class="ri-file-copy-line text-[12px] text-emerald-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">输出格式</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.outputFormat') }}</span>
         </div>
         <OptionSelector
           :model-value="currentFormat"
-          :options="formatOptions()"
+          :options="formatOptions"
           :is-dark="isDark"
           size="comfortable"
           @update:model-value="setFormat"
@@ -236,7 +269,7 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2.5">
           <i class="ri-palette-line text-[12px] text-purple-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">视觉风格</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.form.style') }}</span>
           <span class="ctx-pill text-[8px] ml-auto" :class="isDark ? 'bg-d0 text-wt-dim border border-bdr' : 'bg-white text-lt-aux border border-bdrF'">
             {{ currentFormat.toUpperCase() }}
           </span>
@@ -258,7 +291,7 @@ function handleSubmit() {
         <textarea
           v-model="settings.customPrompt"
           rows="2"
-          placeholder="补充视觉偏好，例如：更克制、数据感更强、适合管理层阅读"
+          :placeholder="$t('workchat.generation.modal.pptPreference')"
           class="mt-2 w-full px-3 py-2 rounded-lg text-[11px] outline-none resize-none leading-relaxed transition-colors"
           :class="isDark
             ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim/50 focus:border-brand-400/40'
@@ -269,16 +302,16 @@ function handleSubmit() {
       <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
         <div class="flex items-center gap-2 mb-2">
           <i class="ri-hashtag text-[12px] text-brand-400" />
-          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">页数</span>
+          <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.generation.modal.pageCount') }}</span>
           <div class="flex-1" />
           <span class="text-[13px] font-mono font-bold rounded-md px-1.5 py-0.5 min-w-[36px] text-center"
             :class="isDark ? 'text-brand-400 bg-d0' : 'text-brand-600 bg-white'">{{ settings.pages || 12 }}</span>
         </div>
         <input v-model.number="settings.pages" type="range" min="5" max="30" step="1" class="w-full accent-brand-400" />
         <div class="flex items-center justify-between mt-1.5">
-          <span class="ctx-pill" :class="isDark ? 'text-wt-dim bg-d0 border border-bdr' : 'text-lt-aux bg-white border border-bdrF'" style="font-size:9px">5 简短</span>
-          <span class="ctx-pill" :class="isDark ? 'text-brand-400 bg-brand-400/8 border border-brand-400/15' : 'text-brand-600 bg-brand-50 border border-brand-100'" style="font-size:9px">12 标准</span>
-          <span class="ctx-pill" :class="isDark ? 'text-wt-dim bg-d0 border border-bdr' : 'text-lt-aux bg-white border border-bdrF'" style="font-size:9px">30 详细</span>
+          <span class="ctx-pill" :class="isDark ? 'text-wt-dim bg-d0 border border-bdr' : 'text-lt-aux bg-white border border-bdrF'" style="font-size:9px">{{ $t('workchat.generation.modal.shortPages') }}</span>
+          <span class="ctx-pill" :class="isDark ? 'text-brand-400 bg-brand-400/8 border border-brand-400/15' : 'text-brand-600 bg-brand-50 border border-brand-100'" style="font-size:9px">{{ $t('workchat.generation.modal.standardPages') }}</span>
+          <span class="ctx-pill" :class="isDark ? 'text-wt-dim bg-d0 border border-bdr' : 'text-lt-aux bg-white border border-bdrF'" style="font-size:9px">{{ $t('workchat.generation.modal.detailedPages') }}</span>
         </div>
       </div>
     </div>
@@ -290,18 +323,14 @@ function handleSubmit() {
         </span>
         <button @click="close()"
           class="h-8 px-4 rounded-lg text-[11px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">
-          取消
-        </button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'"> {{ $t('workchat.common.cancel') }} </button>
         <button
           :disabled="!canSubmit"
           @click="handleSubmit"
           class="h-8 px-5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 transition-all"
           :class="canSubmit
             ? 'text-white bg-brand-500 hover:bg-brand-600 shadow-[0_4px_14px_rgba(108,138,255,0.3)]'
-            : (isDark ? 'bg-d4 text-wt-dim cursor-not-allowed' : 'bg-l4 text-lt-aux cursor-not-allowed')">
-          开始生成
-          <i class="ri-arrow-right-line text-[12px]" />
+            : (isDark ? 'bg-d4 text-wt-dim cursor-not-allowed' : 'bg-l4 text-lt-aux cursor-not-allowed')"> {{ $t('workchat.generation.form.start') }} <i class="ri-arrow-right-line text-[12px]" />
         </button>
       </div>
     </template>

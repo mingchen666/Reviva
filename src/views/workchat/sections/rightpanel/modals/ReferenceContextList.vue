@@ -1,13 +1,17 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
   isDark: Boolean,
-  title: { type: String, default: '参考资料（可选）' },
-  emptyText: { type: String, default: '未选择资料；可在左侧“文档”或“知识库”勾选要参考的资料' },
+  title: { type: String, default: '' },
+  emptyText: { type: String, default: '' },
   accentClass: { type: String, default: 'text-emerald-400' },
 })
+const { t } = useI18n()
+const titleText = computed(() => props.title || t('workchat.generation.form.sourcesOptional'))
+const emptyText = computed(() => props.emptyText || t('workchat.generation.form.noSourcesPicked'))
 
 const summary = computed(() => {
   const result = { kb: 0, doc: 0, wiki: 0, local: 0 }
@@ -22,7 +26,7 @@ const summary = computed(() => {
 
 const summaryText = computed(() => {
   const s = summary.value
-  if (s.kb || s.doc || s.wiki) return `知识库 ${s.kb} · 文档 ${s.doc} · Wiki ${s.wiki} · 本地 ${s.local}`
+  if (s.kb || s.doc || s.wiki) return t('workchat.extras.messages.contextSummary', s)
   return String(props.items.length)
 })
 
@@ -57,12 +61,12 @@ function ctxIcon(item) {
 }
 
 function ctxPrefix(item) {
-  if (item?.type === 'cloud_kb') return '已选择知识库'
-  if (item?.type === 'cloud_doc') return '已选择知识库文档'
-  if (item?.type === 'wiki') return '已选择 Wiki'
-  if (item?.type === 'reference_name') return '已选择资料'
-  if (item?.isDirectory || item?.type === 'folder' || item?.type === 'local_folder') return '已选择文件夹'
-  return '已选择文件'
+  if (item?.type === 'cloud_kb') return t('workchat.extras.messages.prefixKnowledge')
+  if (item?.type === 'cloud_doc') return t('workchat.extras.messages.prefixDocument')
+  if (item?.type === 'wiki') return t('workchat.extras.messages.prefixWiki')
+  if (item?.type === 'reference_name') return t('workchat.extras.messages.prefixReference')
+  if (item?.isDirectory || item?.type === 'folder' || item?.type === 'local_folder') return t('workchat.extras.messages.prefixFolder')
+  return t('workchat.extras.messages.prefixFile')
 }
 
 function isKnowledgeContext(item) {
@@ -74,7 +78,7 @@ function isKnowledgeContext(item) {
   <div class="rounded-xl p-3" :class="isDark ? 'bg-d2 border border-bdr/50' : 'bg-l2 border border-bdrF/50'">
     <div class="flex items-center gap-2 mb-2">
       <i class="ri-folder-open-line text-[12px]" :class="accentClass" />
-      <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ title }}</span>
+      <span class="text-[11px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ titleText }}</span>
       <span
         class="ctx-pill text-[9px]"
         :class="isDark ? 'bg-d0 text-wt-dim border border-bdr' : 'bg-white text-lt-aux border border-bdrF'"
@@ -94,7 +98,7 @@ function isKnowledgeContext(item) {
       >
         <i :class="[ctxIcon(item), 'text-[10px] shrink-0', isKnowledgeContext(item) ? (isDark ? 'text-brand-300' : 'text-brand-500') : (isDark ? 'text-wt-dim' : 'text-lt-aux')]" />
         <span class="shrink-0" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ ctxPrefix(item) }}</span>
-        <span class="min-w-0 truncate max-w-[180px]">{{ item.name || item.path || '未命名资料' }}</span>
+        <span class="min-w-0 truncate max-w-[180px]">{{ item.name || item.path || $t('workchat.extras.messages.unnamedReference') }}</span>
       </span>
     </div>
     <div v-else class="text-[10px] py-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">

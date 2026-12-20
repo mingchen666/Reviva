@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { ref, computed } from 'vue'
 
 export function useDirectory({ items, isReady, settingsStore, status, media }) {
@@ -144,7 +145,7 @@ export function useDirectory({ items, isReady, settingsStore, status, media }) {
 
   const breadcrumbs = computed(() => {
     const parts = currentPath.value.split('/').filter(Boolean)
-    const crumbs = [{ label: '全部文档', path: '' }]
+    const crumbs = [{ label: t('knowledge.docs.composables.use-directory.all-documents'), path: '' }]
     let accumulated = ''
     for (const p of parts) {
       accumulated += (accumulated ? '/' : '') + p

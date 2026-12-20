@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/stores/app';
 import logoUrl from '@/assets/logo-light.png';
 import { getAppVersion } from '@/utils/tools';
@@ -8,112 +9,114 @@ import { useMessage } from '@/components/MsMessage/useMessage';
 const appVersion = getAppVersion();
 const appStore = useAppStore();
 const isDark = computed(() => appStore.isDark);
+const { t, tm, locale } = useI18n({ useScope: 'global' });
+const copy = (key, params) => t(`settings.author.${key}`, params);
+const isEnglish = computed(() => locale.value === 'en');
 const msg = useMessage();
 const qqGroupNumber = '1131466242';
+const mobilePreviewUrl = 'https://www.reviva.cn/mobile-preview';
 
-/* ── 文案（对齐 README 定位） ── */
 const author = {
-  name: '明辰',
-  role: 'Reviva 设计与开发',
-  bio: 'AI 应该帮人学得更好，而不只是答得更快。',
-  bioExtra:
-    'Reviva 是以 Agent 为核心的本地学习工作台——不是堆满工具的聊天窗口，而是 Agent 理解你的资料、调用工具、遵循权限，把结果沉淀为可复用的学习产出。资料、对话、知识库、笔记与创作输出，都在同一个本地空间里连续完成，形成学习闭环。',
+  name: copy('author.name'),
   email: '1906837163@qq.com',
 };
 
-const focus = [
-  { text: 'Agent 驱动', tone: 'brand' },
-  { text: '本地优先', tone: 'purple' },
-  { text: '可视化学习', tone: 'emerald' },
-  { text: '知识持续沉淀', tone: 'amber' },
-];
+const focus = computed(() => [
+  { key: 'agentDriven', tone: 'brand' },
+  { key: 'localFirst', tone: 'purple' },
+  { key: 'visualLearning', tone: 'emerald' },
+  { key: 'knowledgeOverTime', tone: 'amber' },
+].map(item => ({ ...item, text: copy(`focus.${item.key}`) })));
 
-const social = [
-  // 问题反馈：跳转 GitHub Issues
-  { name: '问题反馈', icon: 'ri-feedback-line', value: 'GitHub Issues', url: 'https://github.com/mingchen666/Reviva/issues', color: 'brand', svg: false },
-  { name: 'GitHub', icon: 'ri-github-fill', value: 'mingchen666/Reviva', url: 'https://github.com/mingchen666/Reviva', color: 'brand', svg: false },
-  // QQ 交流群：点击在浏览器打开群二维码图片
-  { name: 'QQ交流群', icon: 'ri-group-line', value: '群号：1131466242', url: 'https://github.com/mingchen666/Reviva/raw/main/docs/images/qq-group.jpg', color: 'emerald', svg: false },
-  { name: '抖音', icon: 'ri-tiktok-line', value: 'Reviva 抖音', url: 'https://v.douyin.com/W5RneZFGXRw/', color: 'tiktok', svg: false },
-  // { name: '小红书', icon: 'xiaohongshu', value: 'Reviva 小红书', url: '', color: 'red', svg: true },
-  { name: 'Bilibili', icon: 'ri-bilibili-line', value: 'B站账号', url: '', color: 'pink', svg: false },
-];
+const social = computed(() => [
+  { key: 'feedback', icon: 'ri-feedback-line', url: 'https://github.com/mingchen666/Reviva/issues', color: 'brand', svg: false },
+  { key: 'github', icon: 'ri-github-fill', url: 'https://github.com/mingchen666/Reviva', color: 'brand', svg: false },
+  { key: 'qq', icon: 'ri-group-line', url: 'https://github.com/mingchen666/Reviva/raw/main/readme-assets/qq-group.jpg', color: 'emerald', svg: false },
+  { key: 'douyin', icon: 'ri-tiktok-line', url: 'https://v.douyin.com/W5RneZFGXRw/', color: 'tiktok', svg: false },
+  { key: 'bilibili', icon: 'ri-bilibili-line', url: '', color: 'pink', svg: false },
+].map(item => ({
+  ...item,
+  name: copy(`social.${item.key}`),
+  value: item.key === 'qq' ? '' : copy(`social.values.${item.key}`),
+})));
 
-const intent = [
+const intent = computed(() => [
   {
+    key: 'materials',
     icon: 'ri-book-open-line',
     num: '01',
-    title: '你的资料，就是你的上下文',
-    desc: '导入文档、文件夹或 Wiki 知识库，选择 Agent 开始对话。用 @ 快速引用、/ 调用技能，AI 始终围绕你在学的内容回答。',
     color: 'brand',
   },
   {
+    key: 'mastery',
     icon: 'ri-mind-map',
     num: '02',
-    title: '从"看过"到"掌握"',
-    desc: 'AI 把资料变成测验、闪卡、导图、知识图谱和图表，用主动回忆和结构梳理把知识扎牢。',
     color: 'purple',
   },
   {
+    key: 'outputs',
     icon: 'ri-rocket-line',
     num: '03',
-    title: '不止学过，还要产出',
-    desc: '生成 PPT、播客、深度研究报告等可交付内容，再存回笔记和 Wiki，持续学习。',
     color: 'emerald',
   },
-];
+].map(item => ({
+  ...item,
+  title: copy(`intent.${item.key}.title`),
+  desc: copy(`intent.${item.key}.description`),
+})));
 
-const focusAreas = [
+const focusAreas = computed(() => [
   {
-    title: 'Agent 协作',
-    items: ['多 Agent 切换', '共享上下文', '全局记忆'],
+    key: 'agents',
     icon: 'ri-robot-2-line',
     color: 'brand',
   },
   {
-    title: '资料与知识库',
-    items: ['多格式导入', 'Wiki 知识管理', '上下文检索增强'],
+    key: 'knowledge',
     icon: 'ri-database-2-line',
     color: 'purple',
   },
   {
-    title: '学习与创作',
-    items: ['测验 / 闪卡 / 导图', 'PPT / 播客 / 图表', '深度研究报告'],
+    key: 'learning',
     icon: 'ri-palette-line',
     color: 'emerald',
   },
-];
+].map(item => ({
+  ...item,
+  title: copy(`areas.${item.key}.title`),
+  items: tm(`settings.author.areas.${item.key}.items`),
+})));
 
-const milestones = [
+const milestones = computed(() => [
   {
+    key: 'start',
     icon: 'ri-seedling-line',
-    phase: '起点',
-    title: '项目启动',
-    desc: '从"学完就忘、资料散落、每次从空白对话开始"的痛点出发，构思一个以 Agent 为核心的本地学习工作台',
     color: 'brand',
   },
   {
+    key: 'release',
     icon: 'ri-rocket-line',
-    phase: '里程碑',
-    title: '1.0 正式发布',
-    desc: 'Agent 工作台、资料问答、Wiki 知识库、学习巩固、创作输出形成完整闭环，支持 Windows 与 macOS',
     color: 'emerald',
   },
   {
+    key: 'ongoing',
     icon: 'ri-road-map-line',
-    phase: '进行中',
-    title: '持续迭代',
-    desc: '持续完善学习统计与画像、扩展更多 Agent 技能与 MCP 工具，逐步开放更多学习场景',
     color: 'purple',
   },
-];
+].map(item => ({
+  ...item,
+  phase: copy(`milestones.${item.key}.phase`),
+  title: copy(`milestones.${item.key}.title`),
+  desc: copy(`milestones.${item.key}.description`),
+})));
 
-const stats = [
-  { label: '发布状态', value: '正式版 · Stable', icon: 'ri-shield-check-line', iconColor: 'text-emerald-400' },
-  { label: '当前版本', value: `v${appVersion}`, icon: 'ri-code-s-slash-line', iconColor: 'text-brand-400' },
-  { label: '支持平台', value: 'Windows / macOS / Linux', icon: 'ri-computer-line', iconColor: 'text-purple-400' },
-  { label: '开源协议', value: 'AGPL-3.0 + 多人/商用需授权', icon: 'ri-open-source-line', iconColor: 'text-amber-400' },
-];
+const stats = computed(() => [
+  { key: 'releaseStatus', value: copy('stats.stable'), icon: 'ri-shield-check-line', iconColor: 'text-emerald-400' },
+  { key: 'mobile', value: copy('stats.mobileValue'), icon: 'ri-smartphone-line', iconColor: 'text-brand-400', url: mobilePreviewUrl },
+  { key: 'version', value: `v${appVersion}`, icon: 'ri-code-s-slash-line', iconColor: 'text-brand-400' },
+  { key: 'platforms', value: 'Windows / macOS / Linux', icon: 'ri-computer-line', iconColor: 'text-purple-400' },
+  { key: 'license', value: copy('stats.licenseValue'), icon: 'ri-open-source-line', iconColor: 'text-amber-400' },
+].map(item => ({ ...item, label: copy(`stats.${item.key}`) })));
 
 /* ── 工具函数 ── */
 function open(url) {
@@ -128,7 +131,7 @@ function open(url) {
 }
 
 function copyQQGroup() {
-  navigator.clipboard?.writeText(qqGroupNumber).then(() => msg.success('QQ 群号已复制')).catch(() => {});
+  navigator.clipboard?.writeText(qqGroupNumber).then(() => msg.success(copy('feedback.copied'))).catch(() => {});
 }
 
 function toneClass(tone) {
@@ -161,7 +164,7 @@ function socialIconStyle(color) {
 </script>
 
 <template>
-  <div class="max-w-5xl mx-auto px-6 lg:px-8 py-6 space-y-5">
+  <div class="author-page max-w-5xl mx-auto px-6 lg:px-8 py-6 space-y-5" :class="{ 'author-english-layout': isEnglish }">
 
     <!-- ═══ Author Hero ═══ -->
     <div
@@ -180,10 +183,10 @@ function socialIconStyle(color) {
             <h2 class="text-[21px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
               {{ author.name }}
             </h2>
-            <span class="ctx-pill border" :class="toneClass('purple')">作者</span>
+            <span class="ctx-pill border" :class="toneClass('purple')">{{ copy('author.badge') }}</span>
           </div>
           <p class="text-[12px] mb-3 font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-            {{ author.role }}
+            {{ copy('author.role') }}
           </p>
 
           <div class="flex items-center gap-3 text-[11px] mb-3" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
@@ -198,17 +201,17 @@ function socialIconStyle(color) {
 
           <!-- 理念：稍大稍重 -->
           <p class="text-[13px] leading-relaxed font-medium mb-1.5" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-            {{ author.bio }}
+            {{ copy('author.bio') }}
           </p>
           <!-- 产品简介：辅助色、控行宽 -->
           <p class="text-[12px] leading-relaxed mb-3 max-w-xl" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'">
-            {{ author.bioExtra }}
+            {{ copy('author.bioExtra') }}
           </p>
 
           <div class="flex flex-wrap gap-1.5">
             <span
               v-for="tag in focus"
-              :key="tag.text"
+              :key="tag.key"
               class="ctx-pill border"
               :class="toneClass(tag.tone)"
             >
@@ -226,16 +229,16 @@ function socialIconStyle(color) {
     >
       <div class="flex items-center gap-2 mb-4">
         <i class="ri-lightbulb-flash-line text-brand-400 text-[14px]" />
-        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">设计意图</span>
+        <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('intent.title') }}</span>
         <span class="ml-auto text-[10px] tracking-wide" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-  导入 → 巩固 → 产出 → 沉淀
+          {{ copy('intent.journey') }}
         </span>
       </div>
 
-      <div class="grid grid-cols-3 gap-3">
+      <div class="author-intent-grid grid grid-cols-3 gap-3">
         <div
           v-for="item in intent"
-          :key="item.title"
+          :key="item.key"
           class="rounded-lg p-3.5"
           :class="isDark ? 'bg-d0' : 'bg-l2'"
         >
@@ -256,29 +259,46 @@ function socialIconStyle(color) {
     </div>
 
     <!-- ═══ 产品状态 + 联系方式 ═══ -->
-    <div class="grid grid-cols-2 gap-4">
+    <div class="author-detail-grid grid grid-cols-2 gap-4">
       <div
         class="rounded-xl p-4"
         :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'"
       >
         <div class="flex items-center gap-2 mb-3">
           <i class="ri-bar-chart-box-line text-brand-400 text-[16px]" />
-          <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">产品状态</span>
+          <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('sections.status') }}</span>
         </div>
         <div class="space-y-2">
           <div
             v-for="stat in stats"
             :key="stat.label"
             class="flex items-center gap-3 rounded-lg px-3 py-2.5"
-            :class="isDark ? 'bg-d0' : 'bg-l2'"
+            :class="[
+              stat.url ? 'cursor-pointer transition-colors' : '',
+              stat.url
+                ? isDark
+                  ? 'bg-d0 hover:bg-brand-400/10'
+                  : 'bg-l2 hover:bg-brand-50'
+                : isDark
+                  ? 'bg-d0'
+                  : 'bg-l2'
+            ]"
+            @click="stat.url && open(stat.url)"
           >
             <i :class="[stat.icon, 'text-[16px]', stat.iconColor]" />
             <div class="flex-1 min-w-0">
               <span class="block text-[10px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
                 {{ stat.label }}
               </span>
-              <span class="block text-[12px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
+              <span
+                class="flex items-center gap-1 text-[12px] font-bold"
+                :class="isDark ? 'text-wt-main' : 'text-lt-main'"
+              >
                 {{ stat.value }}
+                <i
+                  v-if="stat.url"
+                  class="ri-arrow-right-up-line text-[10px] text-brand-400"
+                />
               </span>
             </div>
           </div>
@@ -291,15 +311,15 @@ function socialIconStyle(color) {
       >
         <div class="flex items-center gap-2 mb-1">
           <i class="ri-links-line text-purple-400 text-[16px]" />
-          <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">反馈与联系</span>
+          <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('sections.contact') }}</span>
         </div>
         <p class="text-[10px] mb-2.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-          遇到问题、建议或合作意向，欢迎通过以下方式联系
+          {{ copy('sections.contactDescription') }}
         </p>
         <div class="space-y-0.5">
           <div
             v-for="item in social"
-            :key="item.name"
+            :key="item.key"
             class="flex items-center gap-2.5 py-1.5 px-2 rounded-lg transition-colors"
             :class="[
               item.url ? 'cursor-pointer' : 'opacity-60',
@@ -319,7 +339,7 @@ function socialIconStyle(color) {
                 {{ item.name }}
               </span>
               <!-- QQ 群号：badge + 复制按钮 -->
-              <span v-if="item.name === 'QQ交流群'" class="flex items-center gap-1.5 mt-0.5">
+              <span v-if="item.key === 'qq'" class="flex items-center gap-1.5 mt-0.5">
                 <span
                   class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono font-bold leading-none"
                   :class="isDark ? 'bg-emerald-400/15 text-emerald-400' : 'bg-emerald-50 text-emerald-600'"
@@ -327,7 +347,7 @@ function socialIconStyle(color) {
                 <button
                   class="w-4 h-4 rounded flex items-center justify-center transition-colors"
                   :class="isDark ? 'text-wt-dim hover:text-emerald-400' : 'text-lt-aux hover:text-emerald-600'"
-                  title="复制群号"
+                  :title="copy('social.copyGroup')"
                   @click.stop="copyQQGroup"
                 >
                   <i class="ri-file-copy-line text-[11px]" />
@@ -348,19 +368,19 @@ function socialIconStyle(color) {
     </div>
 
     <!-- ═══ 重点方向 + 开发历程 ═══ -->
-    <div class="grid grid-cols-2 gap-4">
+    <div class="author-detail-grid grid grid-cols-2 gap-4">
       <div
         class="rounded-xl p-4"
         :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'"
       >
         <div class="flex items-center gap-2 mb-4">
           <i class="ri-focus-3-line text-purple-400 text-[16px]" />
-          <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">重点方向</span>
+          <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('sections.focusAreas') }}</span>
         </div>
         <div class="space-y-2.5">
           <div
             v-for="area in focusAreas"
-            :key="area.title"
+            :key="area.key"
             class="rounded-lg p-3"
             :class="isDark ? 'bg-d0' : 'bg-l2'"
           >
@@ -390,12 +410,12 @@ function socialIconStyle(color) {
       >
         <div class="flex items-center gap-2 mb-4">
           <i class="ri-road-map-line text-emerald-400 text-[16px]" />
-          <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">开发历程</span>
+          <span class="section-title" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('sections.milestones') }}</span>
         </div>
         <div class="space-y-2.5">
           <div
             v-for="m in milestones"
-            :key="m.title"
+            :key="m.key"
             class="rounded-lg p-3 flex items-start gap-3"
             :class="isDark ? 'bg-d0' : 'bg-l2'"
           >
@@ -428,3 +448,17 @@ function socialIconStyle(color) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.author-english-layout {
+  container-type: inline-size;
+  container-name: author;
+}
+
+@container author (max-width: 680px) {
+  .author-intent-grid,
+  .author-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

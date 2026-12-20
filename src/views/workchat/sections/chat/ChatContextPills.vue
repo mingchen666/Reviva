@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   isDark: Boolean,
@@ -7,6 +8,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['remove-ctx', 'clear-ctx'])
+const { t } = useI18n()
 
 const showClearConfirm = ref(false)
 const showAllItems = ref(false)
@@ -51,9 +53,9 @@ function contextIcon(item) {
 }
 
 function contextLabel(item) {
-  if (item.type === 'cloud_kb') return `知识库 · ${item.name || '未命名'}`
-  if (item.type === 'cloud_doc') return `知识库文档 · ${item.name || '未命名'}`
-  return item.name || '未命名'
+  if (item.type === 'cloud_kb') return t('workchat.context.knowledge', { name: item.name || t('workchat.context.unnamed') })
+  if (item.type === 'cloud_doc') return t('workchat.context.knowledgeDocument', { name: item.name || t('workchat.context.unnamed') })
+  return item.name || t('workchat.context.unnamed')
 }
 
 function confirmClear() {
@@ -113,32 +115,32 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
         v-if="hiddenCount > 0"
         @click="showAllItems = true"
         class="ctx-pill ctx-more-pill cursor-pointer"
-        title="展开全部上下文"
+        :title="$t('workchat.context.expandAll')"
         :class="isDark ? 'bg-white/6 text-wt-sub border border-white/10 hover:bg-white/10' : 'bg-l3 text-lt-sub border border-bdrL hover:bg-l4'">
         <i class="ri-more-line text-[10px] shrink-0" />
-        <span>还有 {{ hiddenCount }} 个</span>
+        <span>{{ $t('workchat.context.more', { count: hiddenCount }) }}</span>
       </button>
       <button
         v-if="showAllItems && hasOverflowSummary"
         @click="showAllItems = false"
         class="ctx-pill ctx-collapse-pill cursor-pointer"
-        title="收起上下文列表"
+        :title="$t('workchat.context.collapse')"
         :class="isDark ? 'bg-white/6 text-wt-dim border border-white/10 hover:text-wt-sub hover:bg-white/10' : 'bg-l3 text-lt-aux border border-bdrL hover:text-lt-sub hover:bg-l4'">
         <i class="ri-arrow-up-s-line text-[11px] shrink-0" />
-        <span>收起</span>
+        <span>{{ $t('workchat.navigation.collapse') }}</span>
       </button>
       <button
         v-if="ctxItems.length > 0"
         @click="showClearConfirm = true"
         class="ctx-pill ctx-clear-pill cursor-pointer"
-        title="清空所有上下文"
+        :title="$t('workchat.context.clearAll')"
         :class="
           isDark
             ? 'text-red-400 bg-red-400/8 border border-red-400/20 hover:bg-red-400/15'
             : 'text-red-500 bg-red-50 border border-red-200 hover:bg-red-100'
         ">
         <i class="ri-delete-bin-line text-[10px] shrink-0" />
-        <span class="ctx-clear-label">清空</span>
+        <span class="ctx-clear-label">{{ $t('workchat.context.clear') }}</span>
       </button>
     </div>
 
@@ -147,17 +149,17 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
       class="mt-1.5 rounded-lg px-2.5 py-1 flex items-center gap-2 text-[11px] shadow-sm animate-fade-in"
       :class="isDark ? 'bg-red-500/10 border border-red-400/25 text-red-100 shadow-black/20' : 'bg-red-50 border border-red-200 text-red-700 shadow-red-100/80'">
         <i class="ri-alert-line text-[12px]" :class="isDark ? 'text-red-200' : 'text-red-600'"/>
-      <span class="min-w-0 flex-1" :class="isDark ? 'text-red-100/90' : 'text-red-700'">清空所有已选上下文？</span>
+      <span class="min-w-0 flex-1" :class="isDark ? 'text-red-100/90' : 'text-red-700'">{{ $t('workchat.context.confirmClear') }}</span>
       <button
         @click="confirmClear"
         class="h-6 px-3 rounded-lg text-[11.5px] font-semibold transition-colors bg-red-500 text-white hover:bg-red-600 active:bg-red-700">
-        清空
+        {{ $t('workchat.context.clear') }}
       </button>
       <button
         @click="showClearConfirm = false"
         class="h-6 px-3 rounded-lg text-[11.5px] font-medium transition-colors"
         :class="isDark ? 'text-wt-sub hover:text-wt-main bg-white/6 hover:bg-white/10' : 'text-lt-sub hover:text-lt-main bg-white hover:bg-red-100/70 border border-red-200/70'">
-        取消
+        {{ $t('workchat.common.cancel') }}
       </button>
     </div>
   </div>

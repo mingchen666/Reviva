@@ -1,6 +1,7 @@
 import { onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useConversationsStore } from '@/stores/conversations'
+import { ensureResourceLoaded } from '@/services/routeResources'
 import {
   loadShortcutBindings,
   shortcutBindings,
@@ -33,6 +34,7 @@ export function useAppShortcuts(callbacks = {}) {
   const convStore = useConversationsStore()
 
   async function switchConversation(direction = 1) {
+    await ensureResourceLoaded('conversations')
     const list = recentConversations(convStore.conversations)
     if (list.length < 2) return
     const currentIndex = list.findIndex(item => item.id === convStore.currentConvId)

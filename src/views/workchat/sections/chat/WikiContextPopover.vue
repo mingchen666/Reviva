@@ -17,14 +17,14 @@ const emit = defineEmits(['toggle-wiki', 'clear-wiki'])
       :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
       <div class="flex items-center gap-2">
         <i class="ri-book-2-line text-[13px]" :class="isDark ? 'text-indigo-300' : 'text-indigo-600'" />
-        <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">Wiki 知识库</span>
+        <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('workchat.context.wiki') }}</span>
       </div>
       <button
         v-if="selectedWikiIds.length"
         @click="emit('clear-wiki')"
         class="text-[11px] font-medium transition-colors"
         :class="isDark ? 'text-red-300/80 hover:text-red-300' : 'text-red-500/80 hover:text-red-600'">
-        清空
+        {{ $t('workchat.context.clear') }}
       </button>
     </div>
 
@@ -33,7 +33,7 @@ const emit = defineEmits(['toggle-wiki', 'clear-wiki'])
         v-if="!availableWikis.length"
         class="px-2 py-5 text-center text-[12px]"
         :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-        暂无 Wiki知识库
+        {{ $t('workchat.context.noWiki') }}
       </div>
       <button
         v-for="wiki in availableWikis"
@@ -66,7 +66,7 @@ const emit = defineEmits(['toggle-wiki', 'clear-wiki'])
         <span class="min-w-0 flex-1 overflow-hidden">
           <span class="block text-[12px] truncate whitespace-nowrap">{{ wiki.name || wiki.id }}</span>
           <span class="block text-[10px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            {{ wiki.page_count || 0 }} 页 · {{ wiki.source_count || 0 }} 来源
+            {{ $t('workchat.context.pagesAndSources', { pages: wiki.page_count || 0, sources: wiki.source_count || 0 }) }}
           </span>
         </span>
       </button>

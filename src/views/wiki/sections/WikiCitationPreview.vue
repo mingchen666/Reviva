@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { sourceExtractLocation } from '@/utils/wikiSourceExtract'
 
@@ -37,8 +38,8 @@ watch(() => [props.wikiId, props.passageId], async ([wikiId, passageId]) => {
   try {
     const result = await window.electronAPI?.wiki?.wikiTool({ wikiId, action: 'read_passage', passageId })
     if (version !== requestVersion) return
-    if (!result?.success || !result.data) throw new Error(result?.error || '引用片段不可用，请重新检索来源')
-    if (result.data.wiki_id !== wikiId) throw new Error('引用不属于当前 Wiki')
+    if (!result?.success || !result.data) throw new Error(result?.error || t('knowledge.wiki.sections.wiki-citation-preview.citation-excerpt-unavailable-search-the-source-again'))
+    if (result.data.wiki_id !== wikiId) throw new Error(t('knowledge.wiki.sections.wiki-citation-preview.citation-does-not-belong-to-this-wiki'))
     passage.value = result.data
   } catch (err) {
     if (version === requestVersion) error.value = err.message
@@ -51,20 +52,20 @@ onBeforeUnmount(() => { requestVersion++ })
 
 <template>
   <div class="citation-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
-    <section ref="preview" class="citation-preview" :class="{ 'is-dark': isDark }" role="dialog" aria-modal="true" aria-label="来源证据片段" @keydown.tab="trapFocus">
-      <header><div><h2>来源证据片段</h2><p>以下行号来自当前解析摘录，原文页码另行标注。</p></div><button ref="closeButton" type="button" aria-label="关闭来源证据" @click="emit('close')"><i class="ri-close-line" /></button></header>
-      <p v-if="loading" class="citation-message" role="status">正在读取来源片段…</p>
+    <section ref="preview" class="citation-preview" :class="{ 'is-dark': isDark }" role="dialog" aria-modal="true" :aria-label="$t('knowledge.wiki.sections.wiki-citation-preview.source-evidence-excerpt')" @keydown.tab="trapFocus">
+      <header><div><h2>{{ $t('knowledge.wiki.sections.wiki-citation-preview.source-evidence-excerpt') }}</h2><p>{{ $t('knowledge.wiki.sections.wiki-citation-preview.line-numbers-refer-to-the-parsed-excerpt-original-page') }}</p></div><button ref="closeButton" type="button" :aria-label="$t('knowledge.wiki.sections.wiki-citation-preview.close-source-evidence')" @click="emit('close')"><i class="ri-close-line" /></button></header>
+      <p v-if="loading" class="citation-message" role="status">{{ $t('knowledge.wiki.sections.wiki-citation-preview.loading-source-excerpt') }}</p>
       <p v-else-if="error" class="citation-message citation-error" role="alert">{{ error }}</p>
       <template v-else-if="passage">
         <div class="citation-location">
           <div class="citation-location-copy">
             <p>{{ passage.page_path }}</p>
-            <span>摘录第 {{ passage.start_line }}–{{ passage.end_line }} 行</span>
-            <span v-if="passage.pdf_page">原文第 {{ passage.pdf_page }} 页</span>
-            <span v-if="passage.time_range_ms">时间范围 {{ passage.time_range_ms.start }}–{{ passage.time_range_ms.end }} ms</span>
-            <p v-if="passage.source_id">来源 ID：{{ passage.source_id }}</p>
+            <span>{{ $t('knowledge.wiki.sections.wiki-citation-preview.excerpt-lines') }} {{ passage.start_line }}–{{ passage.end_line }} {{ $t('knowledge.wiki.sections.wiki-citation-preview.lines') }}</span>
+            <span v-if="passage.pdf_page">{{ $t('knowledge.wiki.sections.wiki-citation-preview.original-page') }} {{ passage.pdf_page }} {{ $t('knowledge.wiki.sections.wiki-citation-preview.pages') }}</span>
+            <span v-if="passage.time_range_ms">{{ $t('knowledge.wiki.sections.wiki-citation-preview.time-range') }} {{ passage.time_range_ms.start }}–{{ passage.time_range_ms.end }} ms</span>
+            <p v-if="passage.source_id">{{ $t('knowledge.wiki.sections.wiki-citation-preview.source-id') }}{{ passage.source_id }}</p>
           </div>
-          <button v-if="passage.source_id" class="extract-link" type="button" @click="openExtract"><i class="ri-file-search-line" /><span>查看完整摘录{{ extractLocation ? '并定位引用' : '' }}</span><i class="ri-arrow-right-up-line" /></button>
+          <button v-if="passage.source_id" class="extract-link" type="button" @click="openExtract"><i class="ri-file-search-line" /><span>{{ $t('knowledge.wiki.sections.wiki-citation-preview.view-full-excerpt') }}{{ extractLocation ? t('knowledge.wiki.sections.wiki-citation-preview.and-locate-the-citation') : '' }}</span><i class="ri-arrow-right-up-line" /></button>
         </div>
         <pre class="citation-text">{{ passage.text }}</pre>
       </template>

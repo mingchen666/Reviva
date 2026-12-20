@@ -1,0 +1,52 @@
+{
+  "hero": {
+    "release": "Stable release",
+    "description": "A local-first learning workspace built around Agents. Work with materials, conversations, knowledge bases, notes, and creative outputs in one connected desktop space."
+  },
+  "update": {
+    "checking": "Checking for updates...",
+    "check": "Check for updates",
+    "checkShort": "Checking",
+    "mobile": "Mobile beta",
+    "available": "Version {version} is available. Continue in the update dialog.",
+    "failed": "Couldn't connect to the update service. Try again later, or use the Quark Drive download in the update dialog.",
+    "latest": "You're up to date."
+  },
+  "privacy": {
+    "title": "Data & privacy",
+    "description": "Conversations, documents, notes, knowledge bases, and Agent settings are stored mainly in your local workspace and SQLite database, which you can move, back up, or delete. File tools use the authorized workspace folder and virtual file system to reduce accidental access to sensitive paths. Whether requests are sent to cloud services depends on the models, OCR, speech, and search services you configure. Review each provider's data policy and pricing before use."
+  },
+  "changelog": {
+    "title": "What's new in this version",
+    "types": { "new": "New", "improve": "Improved", "fix": "Fixed", "other": "Update" },
+    "entries": [
+      "Added Learning Space (Beta) with learning and review modes, topic-based goals, and knowledge-path planning.",
+      "Added learning without preloaded materials: AI can organize requirements, plan a knowledge path, and continue through tutor conversations.",
+      "Added material linking for PDFs, Office and text files, notes, Wiki pages, knowledge bases, and transcribed audio or video.",
+      "Added study notes for each knowledge point, personal notes, knowledge-relationship views, and tutor Q&A.",
+      "Added review quizzes: confirm scope, generate multiple-choice or true/false questions, review explanations, and revisit mistakes.",
+      "Added the Reviva mobile app Android Beta.",
+      "Added exporting selected desktop data and importing it into the mobile app.",
+      "Improved navigation-bar UI with top, bottom, left, and right positions plus a More drawer.",
+      "Improved voice input.",
+      "Added i18n with Chinese and English; Chinese is the default.",
+      "Added basic Reviva usage statistics.",
+      "Fixed slow development startup.",
+      "Improved other known issues."
+    ]
+  },
+  "feedback": {
+    "title": "Feedback & community",
+    "description": "Questions, feature ideas, or partnership inquiries? Reach out by opening an issue, joining the QQ group (1131466242), or contacting the author.",
+    "tutorial": "Getting Started",
+    "submit": "Send feedback",
+    "joinGroup": "Join QQ group",
+    "copyGroup": "Copy group number",
+    "copied": "QQ group number copied",
+    "contactAuthor": "Contact the author"
+  },
+  "footer": {
+    "localFirst": "Local-first",
+    "ongoing": "Continuously updated"
+  }
+}

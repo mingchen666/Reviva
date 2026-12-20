@@ -1,0 +1,112 @@
+{
+  "banner": {
+    "title": "系统环境检测",
+    "description": "Reviva 的部分能力（视频处理、公式动画、Office 操作、文档转换等）依赖系统级工具。此处检测本机环境；未安装项可通过“安装指南”获取下载链接。"
+  },
+  "summary": {
+    "installed": "已安装",
+    "missing": "未安装",
+    "total": "总计 {count} 项",
+    "notChecked": "未检测"
+  },
+  "groups": {
+    "runtime": "运行时",
+    "packages": "包管理",
+    "office": "文档与办公",
+    "media": "媒体与可视化",
+    "versionControl": "版本控制"
+  },
+  "items": {
+    "python": {
+      "name": "Python",
+      "description": "Python 解释器。Reviva 默认内置 Python 3.11，无需额外安装；也可在“虚拟环境管理”中切换为系统 Python。",
+      "usedBy": ["内置解释器", "venv 基础", "脚本执行"]
+    },
+    "node": {
+      "name": "Node.js",
+      "description": "JavaScript 运行时。",
+      "usedBy": ["自定义工具脚本"]
+    },
+    "pip": {
+      "name": "pip",
+      "description": "Python 包管理器。虚拟环境初始化后会自带 pip，无需单独安装。",
+      "usedBy": ["venv 包安装"]
+    },
+    "pandoc": {
+      "name": "Pandoc",
+      "description": "通用文档转换工具（Markdown ↔ Word/PDF/HTML）。",
+      "usedBy": ["文档转换"]
+    },
+    "officecli": {
+      "name": "OfficeCLI",
+      "description": "Office 文档读取工具。优先使用应用内置版本，失败时回退到系统 officecli。",
+      "usedBy": ["Agent Office 操作技能", "Office 文档读写与编辑"]
+    },
+    "pythonOfficeLibs": {
+      "name": "Office/PDF Python 库",
+      "description": "供 Python 脚本读取和处理 Word、Excel、PPT 与 PDF（python-docx / openpyxl / python-pptx / pandas / xlrd / PyMuPDF）。",
+      "usedBy": ["Agent 脚本辅助", "Office/PDF 解析"],
+      "installHint": "一键安装会使用阿里云 PyPI 镜像，并安装到 Reviva 虚拟环境（venv）。"
+    },
+    "ffmpeg": {
+      "name": "FFmpeg",
+      "description": "视频和音频处理工具链。",
+      "usedBy": ["视频剪切", "音频转码"]
+    },
+    "manim": {
+      "name": "Manim",
+      "description": "公式与数学可视化动画引擎，优先检测 manim 命令行工具。",
+      "usedBy": ["公式动画生成"]
+    },
+    "pythonMathVizLibs": {
+      "name": "数学可视化 Python 库",
+      "description": "用于函数图像、统计图、科学绘图和符号/数值计算（matplotlib / numpy / scipy / sympy）。",
+      "usedBy": ["数学可视化", "Manim 辅助素材", "学习图表生成"],
+      "installHint": "一键安装会使用阿里云 PyPI 镜像，并安装到 Reviva 虚拟环境（venv）。"
+    },
+    "latex": {
+      "name": "LaTeX 引擎",
+      "description": "检测 latex / pdflatex / xelatex；Manim 公式渲染依赖此引擎。",
+      "usedBy": ["Manim 公式"]
+    },
+    "dvisvgm": {
+      "name": "dvisvgm",
+      "description": "将 LaTeX 输出转换为 SVG，是 Manim MathTex/Tex 的常用依赖。",
+      "usedBy": ["Manim 公式"]
+    },
+    "miktex": {
+      "name": "MiKTeX (mpm)",
+      "description": "检测 MiKTeX 包管理器 mpm；Windows 推荐安装。",
+      "usedBy": ["Manim 公式", "LaTeX 包管理"]
+    },
+    "git": {
+      "name": "Git",
+      "description": "版本控制工具。",
+      "usedBy": ["克隆 Git 仓库"]
+    }
+  },
+  "status": {
+    "notInstalled": "未安装",
+    "checking": "检测中",
+    "usedBy": "可用于：",
+    "via": "通过"
+  },
+  "installation": {
+    "completed": "安装完成，导入检测已通过。",
+    "failed": "安装失败",
+    "requiresVenv": "请先初始化 Python 虚拟环境。",
+    "officeUnavailable": "当前应用未提供 Python Office 库安装接口。",
+    "mathUnavailable": "当前应用未提供数学可视化 Python 库安装接口。",
+    "installing": "安装中",
+    "oneClick": "一键安装",
+    "guide": "安装指南",
+    "guideTitle": "打开安装指南",
+    "aliyunTitle": "使用阿里云 PyPI 镜像一键安装",
+    "officialSite": "官网"
+  },
+  "actions": {
+    "checking": "检测中…",
+    "recheck": "重新检测"
+  },
+  "tip": "安装新工具后，需重新启动应用或重新检测才能识别。若工具已安装但仍显示未安装，请检查它是否已加入系统 PATH 环境变量。"
+}

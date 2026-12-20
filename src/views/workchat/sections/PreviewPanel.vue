@@ -63,23 +63,23 @@ const isVideo = computed(() => {
       :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
       <div class="flex items-center gap-2">
         <i class="ri-eye-line text-[12px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
-        <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">预览</span>
+        <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.preview.title') }}</span>
         <span v-if="previewFile" class="text-[11px] truncate max-w-[140px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ previewFile.name }}</span>
       </div>
       <div class="flex items-center gap-1">
         <button v-if="previewFile?.path" @click="openExternally"
           class="h-6 w-6 rounded flex items-center justify-center transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" title="打开">
+          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" :title="$t('workchat.file.open')">
           <i class="ri-external-link-line text-[12px]" />
         </button>
         <button v-if="previewFile?.path" @click="copyPath"
           class="h-6 w-6 rounded flex items-center justify-center transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" title="复制路径">
+          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" :title="$t('workchat.file.copyPath')">
           <i class="ri-clipboard-line text-[12px]" />
         </button>
         <button v-if="previewFile?.path" @click="showInFolder"
           class="h-6 w-6 rounded flex items-center justify-center transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" title="在文件夹中显示">
+          :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'" :title="$t('workchat.file.showInFolder')">
           <i class="ri-folder-open-line text-[12px]" />
         </button>
         <button @click="emit('close')"
@@ -119,15 +119,15 @@ const isVideo = computed(() => {
         :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
         <div class="text-center">
           <i class="ri-file-line text-[28px] mb-2" />
-          <p class="text-[12px]">文件预览不可用</p>
-          <p class="text-[11px]">仅支持文本、Markdown、图片、音视频文件</p>
+          <p class="text-[12px]">{{ $t('workchat.preview.unavailable') }}</p>
+          <p class="text-[11px]">{{ $t('workchat.preview.supported') }}</p>
         </div>
       </div>
     </div>
 
     <!-- Empty state -->
     <div v-if="!previewFile" class="flex-1 flex items-center justify-center" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-      <div class="text-center"><i class="ri-file-line text-[28px] mb-2" /><p class="text-[12px]">点击对话中的文件卡片预览</p></div>
+      <div class="text-center"><i class="ri-file-line text-[28px] mb-2" /><p class="text-[12px]">{{ $t('workchat.preview.selectFile') }}</p></div>
     </div>
   </div>
 </template>

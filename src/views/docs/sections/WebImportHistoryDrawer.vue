@@ -1,4 +1,5 @@
 <script setup>
+import { resolvedLocale, t } from '@/i18n'
 import { ref } from 'vue'
 import { useInfiniteScroll } from '@vueuse/core'
 
@@ -25,7 +26,7 @@ useInfiniteScroll(
 )
 
 function statusText(job) {
-  return ({ pending: '排队中', running: '处理中', succeeded: '已完成', partial: '部分完成', failed: '失败', interrupted: '已中断' })[job.status] || job.status
+  return ({ pending: t('knowledge.docs.sections.web-import-history-drawer.queued'), running: t('knowledge.docs.sections.web-import-history-drawer.processing'), succeeded: t('knowledge.docs.sections.web-import-history-drawer.complete'), partial: t('knowledge.docs.sections.web-import-history-drawer.partially-complete'), failed: t('knowledge.docs.sections.web-import-history-drawer.failed'), interrupted: t('knowledge.docs.sections.web-import-history-drawer.interrupted') })[job.status] || job.status
 }
 
 function statusIcon(job) {
@@ -46,7 +47,7 @@ function formatTime(value) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date)
+  return new Intl.DateTimeFormat(resolvedLocale.value, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(date)
 }
 </script>
 
@@ -58,12 +59,12 @@ function formatTime(value) {
         <header class="h-14 px-4 flex items-center gap-2.5 shrink-0 border-b" :class="isDark ? 'border-d4' : 'border-bdrL'">
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-brand-400/12 text-brand-400' : 'bg-brand-50 text-brand-600'"><i class="ri-history-line text-[16px]" /></div>
           <div class="min-w-0">
-            <div class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">导入记录</div>
-            <div class="text-[10px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ currentPath || '根目录' }} · 已加载 {{ jobs.length }} 条</div>
+            <div class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('knowledge.docs.sections.web-import-history-drawer.import-history') }}</div>
+            <div class="text-[10px] truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ currentPath || t('knowledge.docs.sections.web-import-history-drawer.root-folder') }} {{ $t('knowledge.docs.sections.web-import-history-drawer.loaded') }} {{ jobs.length }} {{ $t('knowledge.docs.sections.web-import-history-drawer.items') }}</div>
           </div>
           <div class="flex-1" />
-          <button v-if="jobs.length" class="h-7 px-2 rounded-md text-[10.5px] transition-colors" :class="isDark ? 'text-wt-dim hover:text-red-300 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'" @click="emit('clear')">清理已完成</button>
-          <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-main hover:bg-white/5' : 'text-lt-aux hover:text-lt-main hover:bg-l4'" title="关闭" @click="emit('update:show', false)"><i class="ri-close-line text-[15px]" /></button>
+          <button v-if="jobs.length" class="h-7 px-2 rounded-md text-[10.5px] transition-colors" :class="isDark ? 'text-wt-dim hover:text-red-300 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'" @click="emit('clear')">{{ $t('knowledge.docs.sections.web-import-history-drawer.clear-completed') }}</button>
+          <button class="w-7 h-7 rounded-md flex items-center justify-center transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-main hover:bg-white/5' : 'text-lt-aux hover:text-lt-main hover:bg-l4'" :title="$t('knowledge.docs.sections.web-import-history-drawer.close')" @click="emit('update:show', false)"><i class="ri-close-line text-[15px]" /></button>
         </header>
 
         <div ref="scrollContainer" class="flex-1 overflow-y-auto p-3 space-y-2 thin-scroll">
@@ -83,21 +84,21 @@ function formatTime(value) {
               </div>
             </div>
             <div v-if="!['pending','running'].includes(job.status)" class="flex flex-nowrap items-center justify-end gap-1.5 mt-2.5 pt-2 border-t" :class="isDark ? 'border-d4' : 'border-bdrL'">
-              <button v-if="['succeeded','partial'].includes(job.status)" class="h-8 px-3 shrink-0 inline-flex items-center rounded-md text-[12.5px] text-brand-400 hover:bg-brand-400/8" @click="emit('open', job)">打开文档</button>
-              <button v-if="['failed','interrupted','partial'].includes(job.status)" class="h-8 px-3 shrink-0 inline-flex items-center rounded-md text-[12.5px] text-brand-400 hover:bg-brand-400/8" @click="emit('retry', job.id)">重试</button>
-              <button class="w-8 h-8 shrink-0 rounded-md flex items-center justify-center" :class="isDark ? 'text-wt-dim hover:text-red-300 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'" title="删除记录" @click="emit('delete', job.id)"><i class="ri-delete-bin-line text-[14px]" /></button>
+              <button v-if="['succeeded','partial'].includes(job.status)" class="h-8 px-3 shrink-0 inline-flex items-center rounded-md text-[12.5px] text-brand-400 hover:bg-brand-400/8" @click="emit('open', job)">{{ $t('knowledge.docs.sections.web-import-history-drawer.open-document') }}</button>
+              <button v-if="['failed','interrupted','partial'].includes(job.status)" class="h-8 px-3 shrink-0 inline-flex items-center rounded-md text-[12.5px] text-brand-400 hover:bg-brand-400/8" @click="emit('retry', job.id)">{{ $t('knowledge.docs.sections.web-import-history-drawer.retry') }}</button>
+              <button class="w-8 h-8 shrink-0 rounded-md flex items-center justify-center" :class="isDark ? 'text-wt-dim hover:text-red-300 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'" :title="$t('knowledge.docs.sections.web-import-history-drawer.delete-record')" @click="emit('delete', job.id)"><i class="ri-delete-bin-line text-[14px]" /></button>
             </div>
           </article>
 
           <div v-if="loading" class="h-10 flex items-center justify-center gap-2 text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            <i class="ri-loader-4-line animate-spin text-[13px]" />正在加载更多记录
+            <i class="ri-loader-4-line animate-spin text-[13px]" />{{ $t('knowledge.docs.sections.web-import-history-drawer.loading-more-records') }}
           </div>
-          <button v-else-if="hasMore" class="w-full h-10 rounded-lg text-[12px] transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/4' : 'text-lt-sub hover:text-lt-main hover:bg-l3'" @click="emit('load-more')">继续加载</button>
-          <div v-else-if="jobs.length" class="h-9 flex items-center justify-center text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">已加载全部记录</div>
+          <button v-else-if="hasMore" class="w-full h-10 rounded-lg text-[12px] transition-colors" :class="isDark ? 'text-wt-dim hover:text-wt-sub hover:bg-white/4' : 'text-lt-sub hover:text-lt-main hover:bg-l3'" @click="emit('load-more')">{{ $t('knowledge.docs.sections.web-import-history-drawer.load-more') }}</button>
+          <div v-else-if="jobs.length" class="h-9 flex items-center justify-center text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.web-import-history-drawer.all-records-loaded') }}</div>
 
           <div v-if="!jobs.length && !loading" class="h-full min-h-[280px] flex flex-col items-center justify-center gap-3 text-center">
             <div class="w-12 h-12 rounded-xl flex items-center justify-center" :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'"><i class="ri-history-line text-[20px]" /></div>
-            <div><div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">暂无导入记录</div><div class="text-[10px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">从网页 URL 导入文档后，进度和错误原因会显示在这里。</div></div>
+            <div><div class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('knowledge.docs.sections.web-import-history-drawer.no-import-history-yet') }}</div><div class="text-[10px] mt-1" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('knowledge.docs.sections.web-import-history-drawer.import-a-document-from-a-web-url-to-see-its-progress-a') }}</div></div>
           </div>
         </div>
       </aside>

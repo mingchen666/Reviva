@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { ref, computed } from 'vue'
 
 export function usePdfProcessing({ processingSettings, status, settings, media }) {
@@ -30,14 +31,14 @@ export function usePdfProcessing({ processingSettings, status, settings, media }
   }
 
   function pdfContextMenuLabel(item) {
-    if (isPdfParsing(item)) return '解析中'
+    if (isPdfParsing(item)) return t('knowledge.docs.composables.use-pdf-processing.processing')
     const status = currentProcessingStatusFor(item)
-    if (status?.state === 'ocr_ready') return '已智能解析'
+    if (status?.state === 'ocr_ready') return t('knowledge.docs.composables.use-pdf-processing.intelligently-processed')
     if (status?.state === 'text_ready') {
-      return isLocalFastPdfStrategy() ? '本地已解析' : '本地已解析，继续智能解析'
+      return isLocalFastPdfStrategy() ? t('knowledge.docs.composables.use-pdf-processing.parsed-locally') : t('knowledge.docs.composables.use-pdf-processing.parsed-locally-continue-with-intelligent-processing')
     }
-    if (['partial', 'mixed', 'needs_ocr'].includes(status?.state)) return '执行智能解析'
-    return isLocalFastPdfStrategy() ? '本地解析 PDF' : '解析 PDF'
+    if (['partial', 'mixed', 'needs_ocr'].includes(status?.state)) return t('knowledge.docs.composables.use-pdf-processing.run-intelligent-processing')
+    return isLocalFastPdfStrategy() ? t('knowledge.docs.composables.use-pdf-processing.parse-pdf-locally') : t('knowledge.docs.composables.use-pdf-processing.process-pdf')
   }
 
   function pdfContextMenuIcon(item) {
@@ -109,8 +110,8 @@ export function usePdfProcessing({ processingSettings, status, settings, media }
       kind: 'pdf',
       state: 'parsing',
       tone: 'pending',
-      label: '解析中',
-      detail: '正在按默认策略处理 PDF',
+      label: t('knowledge.docs.composables.use-pdf-processing.processing'),
+      detail: t('knowledge.docs.composables.use-pdf-processing.processing-pdf-using-the-default-strategy'),
     })
     try {
       const result = await parsePdfByStrategy(filePath, engine, 'docs_context_menu_parse')
@@ -121,8 +122,8 @@ export function usePdfProcessing({ processingSettings, status, settings, media }
         kind: 'pdf',
         state: 'error',
         tone: 'error',
-        label: '解析失败',
-        detail: e.message || 'PDF 解析失败',
+        label: t('knowledge.docs.composables.use-pdf-processing.processing-failed'),
+        detail: e.message || t('knowledge.docs.composables.use-pdf-processing.pdf-processing-failed'),
       })
     } finally {
       const next = new Set(manualParsingPdfPaths.value)

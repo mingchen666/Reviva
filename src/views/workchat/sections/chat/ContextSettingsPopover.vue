@@ -21,7 +21,7 @@ function clickCompressContext() {
     <div
       class="px-3 py-2.5 flex items-center justify-between"
       :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
-      <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">上下文设置</span>
+      <span class="text-[12px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ $t('workchat.context.settings') }}</span>
       <button
         @click="emit('close')"
         class="h-5 w-5 rounded flex items-center justify-center transition-colors"
@@ -34,7 +34,7 @@ function clickCompressContext() {
 
     <div class="p-3">
       <div class="flex items-center justify-between mb-2">
-        <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">上下文消息长度</span>
+        <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.context.messageLength') }}</span>
         <span class="text-[11px] font-semibold tabular-nums" :class="isDark ? 'text-brand-400' : 'text-brand-500'">
           {{ contextLength }}
         </span>
@@ -48,7 +48,7 @@ function clickCompressContext() {
         @input="emit('update-context-length', Number($event.target.value))"
         class="w-full h-1.5 rounded-full appearance-none cursor-pointer ctx-range"
         :class="isDark ? 'bg-d4' : 'bg-l4'" />
-      <p class="text-[11px] mt-2 mb-3" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">超出时自动压缩早期上下文</p>
+      <p class="text-[11px] mt-2 mb-3" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.context.autoCompress') }}</p>
       <button
         @click="clickCompressContext"
         :disabled="isCompressing || isStreaming"
@@ -66,7 +66,7 @@ function clickCompressContext() {
           :class="isCompressing ? 'ri-loader-4-line' : 'ri-compress-line'"
           class="text-[12px]"
           :style="isCompressing ? 'animation:spin 1s linear infinite' : ''" />
-        {{ isCompressing ? '压缩中...' : '手动压缩上下文' }}
+        {{ $t(isCompressing ? 'workchat.context.compressing' : 'workchat.context.compress') }}
       </button>
     </div>
   </div>

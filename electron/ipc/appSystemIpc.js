@@ -2,9 +2,13 @@ import { app } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { formatStorageSize } from '../StorageCleanupService.js'
+import { UiLocaleService } from '../UiLocaleService.js'
 
 export function registerAppSystemIpc(ipcMain, deps) {
   const { getWin, workDirService, storageCleanupService, sharedState } = deps
+  const locale = new UiLocaleService(app.getPath('userData'), () => app.getPreferredSystemLanguages())
+  ipcMain.handle('app:getUiLocale', () => locale.read())
+  ipcMain.handle('app:setUiLocale', (_event, preference, preparedLocale) => locale.save(preference, preparedLocale))
 
   function getRendererSession(event) {
     const rendererSession = event?.sender?.session || getWin()?.webContents?.session

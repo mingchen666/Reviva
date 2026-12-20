@@ -1,0 +1,112 @@
+{
+  "banner": {
+    "title": "System Environment Check",
+    "description": "Some Reviva features, including video processing, formula animations, Office tools and document conversion, require system tools. Check this device here. Use an installation guide to download any missing tools."
+  },
+  "summary": {
+    "installed": "Installed",
+    "missing": "Missing",
+    "total": "{count} total",
+    "notChecked": "Not checked"
+  },
+  "groups": {
+    "runtime": "Runtime",
+    "packages": "Package managers",
+    "office": "Documents & Office",
+    "media": "Media & visualization",
+    "versionControl": "Version control"
+  },
+  "items": {
+    "python": {
+      "name": "Python",
+      "description": "The Python interpreter. Reviva includes Python 3.11, so no separate install is needed. You can also switch to system Python in Python Environments.",
+      "usedBy": ["Bundled interpreter", "venv base", "Script execution"]
+    },
+    "node": {
+      "name": "Node.js",
+      "description": "JavaScript runtime.",
+      "usedBy": ["Custom tool scripts"]
+    },
+    "pip": {
+      "name": "pip",
+      "description": "Python package manager. pip is included when you initialize a virtual environment.",
+      "usedBy": ["venv package installs"]
+    },
+    "pandoc": {
+      "name": "Pandoc",
+      "description": "A general-purpose document converter (Markdown ↔ Word/PDF/HTML).",
+      "usedBy": ["Document conversion"]
+    },
+    "officecli": {
+      "name": "OfficeCLI",
+      "description": "Reads Office documents. Reviva prefers its bundled version and falls back to system officecli if needed.",
+      "usedBy": ["Agent Office skills", "Office document editing"]
+    },
+    "pythonOfficeLibs": {
+      "name": "Python libraries for Office & PDF",
+      "description": "Read and process Word, Excel, PowerPoint and PDF files in Python (python-docx / openpyxl / python-pptx / pandas / xlrd / PyMuPDF).",
+      "usedBy": ["Agent script helpers", "Office/PDF parsing"],
+      "installHint": "One-click install uses the Aliyun PyPI mirror and installs packages in Reviva’s Python virtual environment (venv)."
+    },
+    "ffmpeg": {
+      "name": "FFmpeg",
+      "description": "Tools for video and audio processing.",
+      "usedBy": ["Video trimming", "Audio transcoding"]
+    },
+    "manim": {
+      "name": "Manim",
+      "description": "An engine for formula and math animations. Reviva checks for the manim command first.",
+      "usedBy": ["Formula animations"]
+    },
+    "pythonMathVizLibs": {
+      "name": "Python libraries for math visualization",
+      "description": "Plot functions and statistics, create scientific charts, and perform symbolic or numeric math (matplotlib / numpy / scipy / sympy).",
+      "usedBy": ["Math visualization", "Manim assets", "Learning charts"],
+      "installHint": "One-click install uses the Aliyun PyPI mirror and installs packages in Reviva’s Python virtual environment (venv)."
+    },
+    "latex": {
+      "name": "LaTeX engine",
+      "description": "Checks for latex / pdflatex / xelatex. Manim uses this to render formulas.",
+      "usedBy": ["Manim formulas"]
+    },
+    "dvisvgm": {
+      "name": "dvisvgm",
+      "description": "Converts LaTeX output to SVG and is commonly used by Manim MathTex/Tex.",
+      "usedBy": ["Manim formulas"]
+    },
+    "miktex": {
+      "name": "MiKTeX (mpm)",
+      "description": "Checks for the MiKTeX package manager, mpm. Recommended on Windows.",
+      "usedBy": ["Manim formulas", "LaTeX packages"]
+    },
+    "git": {
+      "name": "Git",
+      "description": "Version control tool.",
+      "usedBy": ["Cloning Git repositories"]
+    }
+  },
+  "status": {
+    "notInstalled": "Not installed",
+    "checking": "Checking",
+    "usedBy": "Used by:",
+    "via": "via"
+  },
+  "installation": {
+    "completed": "Installation complete. Import check passed.",
+    "failed": "Installation failed",
+    "requiresVenv": "Initialize the Python virtual environment first.",
+    "officeUnavailable": "The Python Office library installer is unavailable in this app.",
+    "mathUnavailable": "The math visualization library installer is unavailable in this app.",
+    "installing": "Installing",
+    "oneClick": "Install",
+    "guide": "Install guide",
+    "guideTitle": "Open installation guide",
+    "aliyunTitle": "Install with the Aliyun PyPI mirror",
+    "officialSite": "Official site"
+  },
+  "actions": {
+    "checking": "Checking…",
+    "recheck": "Check again"
+  },
+  "tip": "Restart Reviva or run another check after installing a tool. If a tool is installed but still appears missing, make sure it is on your system PATH."
+}

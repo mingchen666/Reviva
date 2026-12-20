@@ -1,0 +1,69 @@
+{
+  "types": {
+    "command": { "label": "快捷指令", "shortLabel": "指令", "description": "保存反复使用的完整提问或任务" },
+    "context": { "label": "背景信息", "shortLabel": "背景", "description": "补充学习背景、目标与长期约定" },
+    "format": { "label": "输出格式", "shortLabel": "格式", "description": "规定答案结构、语气与呈现方式" }
+  },
+  "placeholders": {
+    "command": "输入希望反复使用的完整提问或任务。\n例如：请用费曼学习法解释这个知识点，先讲核心概念，再举一个生活中的例子。",
+    "context": "输入帮助 Agent 理解你的学习背景、目标或习惯的信息。\n例如：我正在准备英语四级考试，基础一般，请优先使用常见词汇并附上中文解释。",
+    "format": "输入你希望答案采用的结构、语气或呈现方式。\n例如：请按“重点概念、示例、易错点、练习题”四个部分回答。\n再如：请使用 Markdown 表格输出，列为“知识点、定义、示例、易错点”，每行一个知识点。"
+  },
+  "errors": {
+    "titleRequired": "请输入快捷输入名称",
+    "titleTooLong": "名称不能超过 20 个字符",
+    "contentRequired": "请输入快捷输入内容",
+    "invalidType": "请选择有效类型",
+    "duplicate": "名称已存在，请换一个名称",
+    "save": "保存失败，请稍后重试",
+    "reorder": "排序保存失败"
+  },
+  "messages": {
+    "created": "快捷输入已创建",
+    "updated": "快捷输入已更新",
+    "deleted": "快捷输入已删除",
+    "deleteTitle": "删除快捷输入",
+    "deleteMessage": "确定删除「{name}」吗？已有消息中的内容快照不会受到影响。",
+    "deleteConfirm": "删除",
+    "cancel": "取消"
+  },
+  "page": {
+    "title": "快捷输入",
+    "intro": "在聊天中输入 {trigger}，即可搜索并选择常用内容；选择后显示为 {trigger}名称胶囊，发送时自动展开，重试和编辑重发仍使用当时的内容快照。数据保存在当前授权根目录中，此功能默认关闭。",
+    "typesIntro": "快捷指令适合保存反复使用的完整提问或任务；背景信息用于补充学习背景、目标与长期约定；输出格式用于规定答案结构、语气与呈现方式。",
+    "enable": "启用快捷输入",
+    "disable": "关闭快捷输入",
+    "search": "搜索名称、描述或内容",
+    "all": "全部",
+    "enabledCount": "启用",
+    "new": "新建",
+    "noMatches": "没有匹配的快捷输入",
+    "empty": "暂无快捷输入",
+    "tryAnother": "请尝试其他关键词或类型",
+    "createHint": "创建后，在聊天输入 {trigger} 即可搜索",
+    "disableItem": "停用",
+    "enableItem": "启用",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "edit": "编辑",
+    "delete": "删除"
+  },
+  "modal": {
+    "editTitle": "编辑快捷输入",
+    "newTitle": "新建快捷输入",
+    "name": "名称",
+    "namePlaceholder": "例如：论文润色",
+    "type": "类型",
+    "description": "描述",
+    "optional": "可选",
+    "descriptionPlaceholder": "用于菜单搜索和辅助说明",
+    "content": "实际内容",
+    "enabledAfterCreate": "创建后启用",
+    "disabledHint": "停用的条目不会出现在 {trigger} 搜索结果中",
+    "disableItem": "停用此快捷输入",
+    "enableItem": "启用此快捷输入",
+    "cancel": "取消",
+    "saving": "保存中...",
+    "save": "保存"
+  }
+}

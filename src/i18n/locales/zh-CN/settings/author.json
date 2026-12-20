@@ -1,0 +1,73 @@
+{
+  "author": {
+    "name": "明辰",
+    "role": "Reviva 设计与开发",
+    "bio": "AI 应该帮人学得更好，而不只是答得更快。",
+    "bioExtra": "Reviva 是以 Agent 为核心的本地学习工作台——不是堆满工具的聊天窗口，而是 Agent 理解你的资料、调用工具、遵循权限，把结果沉淀为可复用的学习产出。资料、对话、知识库、笔记与创作输出，都在同一个本地空间里连续完成，形成学习闭环。",
+    "badge": "作者"
+  },
+  "focus": {
+    "agentDriven": "Agent 驱动",
+    "localFirst": "本地优先",
+    "visualLearning": "可视化学习",
+    "knowledgeOverTime": "知识持续沉淀"
+  },
+  "social": {
+    "feedback": "问题反馈",
+    "github": "GitHub",
+    "qq": "QQ交流群",
+    "douyin": "抖音",
+    "bilibili": "Bilibili",
+    "values": {
+      "feedback": "GitHub Issues",
+      "github": "mingchen666/Reviva",
+      "douyin": "Reviva 抖音",
+      "bilibili": "B站账号"
+    },
+    "copyGroup": "复制群号",
+    "groupNumber": "群号：{number}"
+  },
+  "intent": {
+    "title": "设计意图",
+    "journey": "导入 → 巩固 → 产出 → 沉淀",
+    "materials": {
+      "title": "你的资料，就是你的上下文",
+      "description": "导入文档、文件夹或 Wiki 知识库，选择 Agent 开始对话。用 {'@'} 快速引用、/ 调用技能，AI 始终围绕你在学的内容回答。"
+    },
+    "mastery": {
+      "title": "从\"看过\"到\"掌握\"",
+      "description": "AI 把资料变成测验、闪卡、导图、知识图谱和图表，用主动回忆和结构梳理把知识扎牢。"
+    },
+    "outputs": {
+      "title": "不止学过，还要产出",
+      "description": "生成 PPT、播客、深度研究报告等可交付内容，再存回笔记和 Wiki，持续学习。"
+    }
+  },
+  "sections": {
+    "status": "产品状态",
+    "contact": "反馈与联系",
+    "contactDescription": "遇到问题、建议或合作意向，欢迎通过以下方式联系",
+    "focusAreas": "重点方向",
+    "milestones": "开发历程"
+  },
+  "stats": {
+    "releaseStatus": "发布状态",
+    "mobile": "移动端",
+    "version": "当前版本",
+    "platforms": "支持平台",
+    "license": "开源协议",
+    "stable": "正式版 · Stable",
+    "mobileValue": "Android Beta 内测",
+    "licenseValue": "AGPL-3.0 + 多人/商用需授权"
+  },
+  "areas": {
+    "agents": { "title": "Agent 协作", "items": ["多 Agent 切换", "共享上下文", "全局记忆"] },
+    "knowledge": { "title": "资料与知识库", "items": ["多格式导入", "Wiki 知识管理", "上下文检索增强"] },
+    "learning": { "title": "学习与创作", "items": ["测验 / 闪卡 / 导图", "PPT / 播客 / 图表", "深度研究报告"] }
+  },
+  "milestones": {
+    "start": { "phase": "起点", "title": "项目启动", "description": "从\"学完就忘、资料散落、每次从空白对话开始\"的痛点出发，构思一个以 Agent 为核心的本地学习工作台" },
+    "release": { "phase": "里程碑", "title": "1.0 正式发布", "description": "Agent 工作台、资料问答、Wiki 知识库、学习巩固、创作输出形成完整闭环，支持 Windows 与 macOS" },
+    "ongoing": { "phase": "进行中", "title": "持续迭代", "description": "持续完善学习统计与画像、扩展更多 Agent 技能与 MCP 工具，逐步开放更多学习场景" }
+  }
+}

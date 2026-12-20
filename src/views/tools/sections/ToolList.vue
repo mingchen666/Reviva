@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { useAgentsStore } from '@/stores/agents'
 import { useSettingsStore } from '@/stores/settings'
@@ -8,6 +9,7 @@ const props = defineProps({
   selected: Boolean,
   isDark: Boolean,
 })
+const { t } = useI18n()
 
 const agentsStore = useAgentsStore()
 const settingsStore = useSettingsStore()
@@ -15,7 +17,10 @@ const settingsStore = useSettingsStore()
 const accentHex = computed(() => settingsStore.currentAccentHex)
 const accentRgb = computed(() => settingsStore.currentAccentRgb)
 
-const catInfo = computed(() => agentsStore.TOOL_CATEGORIES.find(c => c.key === props.tool.cat) || { key: 'custom', label: '自定义', icon: 'ri-tools-line', color: '#FACC15' })
+const catInfo = computed(() => {
+  const category = agentsStore.TOOL_CATEGORIES.find(c => c.key === props.tool.cat) || { key: 'custom', icon: 'ri-tools-line', color: '#FACC15' }
+  return { ...category, label: t(`capabilities.tools.page.categories.${category.key}`, category.label || t('capabilities.tools.page.custom')) }
+})
 const isConfigured = computed(() => agentsStore._isConfigured(props.tool))
 </script>
 
@@ -36,8 +41,8 @@ const isConfigured = computed(() => agentsStore._isConfigured(props.tool))
           :style="selected ? { color: accentHex } : {}"
           :class="!selected ? (isDark ? 'text-wt-main' : 'text-lt-main') : ''">{{ tool.name }}</span>
         <span class="ctx-pill text-[9px]" :class="isDark ? (catInfo.color === '#4ADE80' ? 'bg-emerald-400/8 text-emerald-400 border border-emerald-400/20' : catInfo.color === '#38BDF8' ? 'bg-sky-400/8 text-sky-400 border border-sky-400/20' : catInfo.color === '#3B82F6' ? 'bg-blue-400/8 text-blue-400 border border-blue-400/20' : catInfo.color === '#6C8AFF' ? 'bg-brand-400/8 text-brand-400 border border-brand-400/20' : 'bg-amber-400/8 text-amber-400 border border-amber-400/20') : 'bg-emerald-50 text-emerald-600 border border-emerald-100'">{{ catInfo.label }}</span>
-        <span v-if="tool.runtimeDisabled" class="ctx-pill text-[9px]" :class="isDark ? 'bg-d4 text-wt-dim border border-d4' : 'bg-l4 text-lt-aux border border-bdrF'">暂未支持</span>
-        <span v-if="tool.needsConfig && !isConfigured" class="ctx-pill text-[9px]" :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/20' : 'bg-amber-50 text-amber-600 border border-amber-100'">需配置</span>
+        <span v-if="tool.runtimeDisabled" class="ctx-pill text-[9px]" :class="isDark ? 'bg-d4 text-wt-dim border border-d4' : 'bg-l4 text-lt-aux border border-bdrF'">{{ t('capabilities.tools.page.unsupported') }}</span>
+        <span v-if="tool.needsConfig && !isConfigured" class="ctx-pill text-[9px]" :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/20' : 'bg-amber-50 text-amber-600 border border-amber-100'">{{ t('capabilities.tools.page.needsConfig') }}</span>
       </div>
       <span class="text-[10px] truncate block" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ tool.desc }}</span>
     </div>

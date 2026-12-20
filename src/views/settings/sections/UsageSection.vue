@@ -5,6 +5,7 @@ import { useTokenUsageStore } from '@/stores/tokenUsage'
 import { useSettingsStore } from '@/stores/settings'
 import { useAgentsStore } from '@/stores/agents'
 import { encodeModelRef } from '@/utils/modelRef'
+import { t, resolvedLocale } from '@/i18n'
 
 const appStore = useAppStore()
 const tokenUsage = useTokenUsageStore()
@@ -12,18 +13,15 @@ const settingsStore = useSettingsStore()
 const agentsStore = useAgentsStore()
 const isDark = computed(() => appStore.isDark)
 
-/* ── 时间范围 ── */
+/* Date range */
 const usageRange = ref('today')
 const customDate = ref('')
 const customMonth = ref('')
 const activeRange = computed(() => customDate.value || customMonth.value || usageRange.value)
-const rangeOptions = [
-  { value: 'today', label: '今日' },
-  { value: 'yesterday', label: '昨日' },
-  { value: 'week', label: '本周' },
-  { value: 'month', label: '本月' },
-  { value: 'year', label: '本年' },
-]
+const rangeOptions = computed(() => ['today', 'yesterday', 'week', 'month', 'year'].map(value => ({
+  value,
+  label: t(`settings.usage.ranges.${value}`),
+})))
 function onPresetClick(val) {
   usageRange.value = val
   customDate.value = ''
@@ -38,7 +36,7 @@ function saveRangePref(val) {
 function onCustomDateChange() { if (customDate.value) customMonth.value = '' }
 function onCustomMonthChange() { if (customMonth.value) customDate.value = '' }
 
-/* ── 颜色 & 分段 ── */
+/* Colors and segments */
 const tokenColors = {
   input:       { dark: '#6C8AFF', light: '#4A6CFF' },
   output:      { dark: '#A78BFA', light: '#7C3AED' },
@@ -49,15 +47,15 @@ const tokenColors = {
 function tokenColor(type) {
   return isDark.value ? tokenColors[type].dark : tokenColors[type].light
 }
-const tokenSegments = [
-  { key: 'input_tokens', type: 'input', label: '输入' },
-  { key: 'output_tokens', type: 'output', label: '输出' },
-  { key: 'cache_read_tokens', type: 'cache_read', label: '缓存读' },
-  { key: 'cache_write_tokens', type: 'cache_write', label: '缓存写' },
-  { key: 'thinking_tokens', type: 'thinking', label: '推理' },
-]
+const tokenSegments = computed(() => [
+  { key: 'input_tokens', type: 'input', translationKey: 'input' },
+  { key: 'output_tokens', type: 'output', translationKey: 'output' },
+  { key: 'cache_read_tokens', type: 'cache_read', translationKey: 'cacheRead' },
+  { key: 'cache_write_tokens', type: 'cache_write', translationKey: 'cacheWrite' },
+  { key: 'thinking_tokens', type: 'thinking', translationKey: 'thinking' },
+].map(segment => ({ ...segment, label: t(`settings.usage.segments.${segment.translationKey}`) })))
 
-/* ── 汇总 ── */
+/* Summary */
 const summary = computed(() => tokenUsage.summary || {
   total_tokens: 0, input_tokens: 0, output_tokens: 0,
   cache_read_tokens: 0, cache_write_tokens: 0, thinking_tokens: 0,
@@ -77,7 +75,7 @@ const breakdownPercent = computed(() => {
   }
 })
 
-/* ── 缓存命中率（分母 = 全部输入侧 token） ── */
+/* Cache hit rate */
 const chartReady = ref(false)
 const cacheStats = computed(() => {
   const s = summary.value
@@ -86,7 +84,7 @@ const cacheStats = computed(() => {
   return { read, rate: inputSide > 0 ? read / inputSide : 0 }
 })
 
-/* ── 名称解析 ── */
+/* Name resolution */
 function normalizeAgentId(id) {
   const key = String(id || '').trim()
   const lower = key.toLowerCase()
@@ -95,7 +93,7 @@ function normalizeAgentId(id) {
 }
 function resolveAgentName(id) {
   const normalizedId = normalizeAgentId(id)
-  if (!normalizedId) return '未知'
+  if (!normalizedId) return t('settings.usage.unknown.agent')
   if (normalizedId === 'wikiagent') return 'WikiAgent'
   const a = agentsStore.agents.find(x => x.id === normalizedId || x.englishName === normalizedId || x.english_name === normalizedId)
   return a?.name || normalizedId
@@ -112,10 +110,10 @@ function resolveModelName(providerId, modelId) {
   if (providerName && modelId) return `${providerName} / ${modelId}`
   if (modelId) return settingsStore.getModelName(modelId) || modelId
   if (providerName) return providerName
-  return '未知模型'
+  return t('settings.usage.unknown.model')
 }
 
-/* ── 聚合工具 ── */
+/* Aggregation helpers */
 function tokenTotal(item) {
   return (item.input_tokens || 0) + (item.output_tokens || 0) +
     (item.cache_read_tokens || 0) + (item.cache_write_tokens || 0) + (item.thinking_tokens || 0)
@@ -130,7 +128,7 @@ function mergeUsageTotals(target, item) {
   target.cost += item.cost || 0
 }
 
-/* ── 按模型（Token / 成本 切换） ── */
+/* Per-model usage */
 const modelMetric = ref('tokens')
 const modelUsage = computed(() => (tokenUsage.byModel || []).map(m => ({
   name: resolveModelName(m.provider_id || '', m.model_id || ''),
@@ -148,7 +146,7 @@ const modelGrandTotal = computed(() => modelUsage.value.reduce((s, m) => s + m.t
 const maxModelCost = computed(() => Math.max(0.01, ...modelUsage.value.map(m => m.cost)))
 const modelCostTotal = computed(() => modelUsage.value.reduce((s, m) => s + m.cost, 0))
 
-/* ── 按 Agent ── */
+/* Per-agent usage */
 const agentUsage = computed(() => {
   const grouped = new Map()
   for (const item of tokenUsage.byAgent || []) {
@@ -174,10 +172,10 @@ const agentUsage = computed(() => {
 const maxAgentTotal = computed(() => Math.max(1, ...agentUsage.value.map(a => a.total)))
 const agentGrandTotal = computed(() => agentUsage.value.reduce((s, a) => s + a.total, 0))
 
-/* ── 每日趋势（>31 天按月聚合） ── */
+/* Daily trend, grouped by month over 31 days */
 const dailyUsage = computed(() => (tokenUsage.daily || []).map(d => ({
   date: d.date || '',
-  day: d.date ? d.date.slice(5) : '',
+  day: formatTrendDate(d.date || ''),
   month: d.date ? d.date.slice(0, 7) : '',
   input_tokens: d.input_tokens || 0,
   output_tokens: d.output_tokens || 0,
@@ -195,7 +193,7 @@ const trendData = computed(() => {
     const key = d.month || d.day
     if (!map.has(key)) {
       map.set(key, {
-        label: key.length >= 7 ? key.slice(2) : key,
+        label: key.length >= 7 ? formatTrendMonth(key) : formatTrendDate(key),
         input_tokens: 0, output_tokens: 0, cache_read_tokens: 0,
         cache_write_tokens: 0, thinking_tokens: 0, total: 0,
       })
@@ -234,11 +232,30 @@ function pctOf(v, total) {
   return ((v || 0) / (total || 1) * 100).toFixed(1)
 }
 
-/* ── 消耗热点 ── */
+/* Usage hotspots */
 function fmtTokens(n) {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(2) + 'M'
-  if (n >= 1_000) return (n / 1_000).toFixed(n >= 100_000 ? 0 : 1) + 'K'
-  return n.toString()
+  if (n >= 1_000_000) return `${formatNumber((n / 1_000_000).toFixed(2))}M`
+  if (n >= 1_000) return `${formatNumber((n / 1_000).toFixed(n >= 100_000 ? 0 : 1))}K`
+  return formatNumber(n)
+}
+function formatNumber(value) {
+  const text = String(value)
+  if (resolvedLocale.value === 'zh-CN') return text
+  const fractionDigits = text.split('.')[1]?.length || 0
+  return new Intl.NumberFormat(resolvedLocale.value, { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }).format(Number(value) || 0)
+}
+function formatTrendDate(value) {
+  if (!value) return ''
+  if (resolvedLocale.value === 'zh-CN') return value.slice(5, 10)
+  const date = new Date(`${value.slice(0, 10)}T00:00:00Z`)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat(resolvedLocale.value, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date)
+}
+function formatTrendMonth(value) {
+  if (resolvedLocale.value === 'zh-CN') return value.slice(2)
+  const date = new Date(`${value}-01T00:00:00Z`)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat(resolvedLocale.value, { year: 'numeric', month: 'short', timeZone: 'UTC' }).format(date)
 }
 function fmtCost(n) {
   const v = n || 0
@@ -253,20 +270,20 @@ const hotspotItems = computed(() => {
   const total = summary.value.total_tokens || 1
   return [
     {
-      key: 'day', label: '峰值日期', icon: 'ri-calendar-event-line', tone: 'emerald',
-      name: day?.day || '暂无', value: day ? fmtTokens(day.total) : '0', meta: '当日 Token',
+      key: 'day', label: t('settings.usage.hotspots.day'), icon: 'ri-calendar-event-line', tone: 'emerald',
+      name: day?.day || t('settings.usage.hotspots.none'), value: day ? fmtTokens(day.total) : '0', meta: t('settings.usage.hotspots.dayTokens'),
       percent: day ? Math.min(100, day.total / total * 100) : 0,
     },
     {
-      key: 'model', label: '最高模型', icon: 'ri-cpu-line', tone: 'brand',
-      name: model?.name || '暂无', value: model ? fmtTokens(model.total) : '0',
-      meta: model ? `¥${fmtCost(model.cost)}` : '无成本',
+      key: 'model', label: t('settings.usage.hotspots.model'), icon: 'ri-cpu-line', tone: 'brand',
+      name: model?.name || t('settings.usage.hotspots.none'), value: model ? fmtTokens(model.total) : '0',
+      meta: model ? `¥${fmtCost(model.cost)}` : t('settings.usage.hotspots.noCost'),
       percent: model ? Math.min(100, model.total / total * 100) : 0,
     },
     {
-      key: 'agent', label: '最高 Agent', icon: 'ri-sparkling-2-line', tone: 'agent',
-      name: agent?.name || '暂无', value: agent ? fmtTokens(agent.total) : '0',
-      meta: agent ? `${agent.calls} 次` : '无调用',
+      key: 'agent', label: t('settings.usage.hotspots.agent'), icon: 'ri-sparkling-2-line', tone: 'agent',
+      name: agent?.name || t('settings.usage.hotspots.none'), value: agent ? fmtTokens(agent.total) : '0',
+      meta: agent ? `${formatNumber(agent.calls)} ${t(`settings.usage.hotspots.call${agent.calls === 1 ? 'Singular' : 'Plural'}`)}` : t('settings.usage.hotspots.noCalls'),
       percent: agent ? Math.min(100, agent.total / total * 100) : 0,
     },
   ]
@@ -291,14 +308,14 @@ function hotspotBarWidth(percent) {
   return percent > 0 ? `${Math.max(6, percent)}%` : '0%'
 }
 
-/* ── 总览环境光 ── */
+/* Overview background glow */
 const heroGlowStyle = computed(() => ({
   background: isDark.value
     ? 'radial-gradient(560px 240px at 6% -12%, rgba(108,138,255,0.12), transparent 70%), radial-gradient(420px 220px at 96% -4%, rgba(56,189,248,0.07), transparent 70%)'
     : 'radial-gradient(560px 240px at 6% -12%, rgba(74,108,255,0.08), transparent 70%), radial-gradient(420px 220px at 96% -4%, rgba(14,165,233,0.06), transparent 70%)',
 }))
 
-/* ── 加载 ── */
+/* Loading */
 const loading = ref(false)
 let refreshSeq = 0
 async function loadPrefs() {
@@ -327,9 +344,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="max-w-6xl mx-auto px-6 lg:px-8 py-7 space-y-5 transition-opacity duration-200" :class="loading ? 'opacity-70' : ''">
+  <div class="usage-page max-w-6xl mx-auto px-6 lg:px-8 py-7 space-y-5 transition-opacity duration-200" :class="[{ 'is-english': resolvedLocale === 'en' }, loading ? 'opacity-70' : '']">
 
-    <!-- ═══ 时间范围 ═══ -->
+    <!-- Date range -->
     <div class="reveal flex items-center justify-between flex-wrap gap-3">
       <div class="inline-flex items-center gap-0.5 p-1 rounded-lg" :class="isDark ? 'bg-d3 border border-bdr' : 'bg-l3 border border-bdrF'">
         <button
@@ -348,14 +365,14 @@ onMounted(async () => {
         <i v-if="loading" class="ri-loader-4-line animate-spin text-15px shrink-0" :class="isDark ? 'text-emerald-400' : 'text-emerald-600'" />
         <div class="usage-date-field" :class="isDark ? 'dark-field' : 'light-field'">
           <i class="ri-calendar-line date-field-icon" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
-          <input v-model="customDate" type="date" aria-label="选择日期"
+          <input v-model="customDate" type="date" :aria-label="t('settings.usage.date.day')"
             class="date-picker-input usage-date-input"
             :class="isDark ? 'bg-d3 text-wt-sub border-bdr' : 'bg-l3 text-lt-sub border-bdrF'"
             @change="onCustomDateChange" />
         </div>
         <div class="usage-date-field" :class="isDark ? 'dark-field' : 'light-field'">
           <i class="ri-calendar-2-line date-field-icon" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
-          <input v-model="customMonth" type="month" aria-label="选择月份"
+          <input v-model="customMonth" type="month" :aria-label="t('settings.usage.date.month')"
             class="date-picker-input usage-date-input"
             :class="isDark ? 'bg-d3 text-wt-sub border-bdr' : 'bg-l3 text-lt-sub border-bdrF'"
             @change="onCustomMonthChange" />
@@ -363,16 +380,16 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- ═══ 总览面板 ═══ -->
-    <div v-if="summary.call_count > 0" class="reveal reveal-1 relative overflow-hidden rounded-xl" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
+    <!-- Overview -->
+    <div v-if="summary.call_count > 0" class="usage-overview reveal reveal-1 relative overflow-hidden rounded-xl" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
       <div class="pointer-events-none absolute inset-0" :style="heroGlowStyle" />
 
       <div class="relative grid grid-cols-1 lg:grid-cols-[1.5fr_1.3fr]">
-        <!-- 左：总 Token + 构成条 + 图例 -->
+        <!-- Total tokens and breakdown -->
         <div class="p-5 lg:p-6">
           <div class="flex items-center gap-2 mb-1.5">
             <i class="ri-coin-line text-15px" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
-            <span class="text-11px font-600 tracking-wide" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">总 TOKEN</span>
+            <span class="text-11px font-600 tracking-wide" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.usage.overview.totalTokens') }}</span>
           </div>
           <div class="text-42px leading-none font-bold font-mono tracking-tight" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
             {{ fmtTokens(summary.total_tokens) }}
@@ -396,7 +413,7 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- 右：四个指标，始终一行，图标常显 -->
+        <!-- Key metrics -->
         <div
           class="grid grid-cols-4 gap-px border-t lg:border-t-0 lg:border-l"
           :class="isDark ? 'bg-white/6 border-bdr' : 'bg-black/6 border-bdrF'"
@@ -404,39 +421,39 @@ onMounted(async () => {
           <div class="px-3 sm:px-3.5 py-5 flex flex-col justify-center gap-1 transition-colors min-w-0" :class="isDark ? 'bg-d2 hover:bg-white/3' : 'bg-l2 hover:bg-black/3'">
             <div class="flex items-center gap-1 sm:gap-1.5">
               <i class="ri-money-cny-circle-line text-12px sm:text-13px shrink-0" :class="isDark ? 'text-amber-400' : 'text-amber-500'" />
-              <span class="text-10px sm:text-11px font-500 truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">总成本</span>
+              <span class="text-10px sm:text-11px font-500 truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.usage.overview.totalCost') }}</span>
             </div>
             <div class="text-17px sm:text-20px font-bold font-mono tracking-tight" :class="isDark ? 'text-wt-main' : 'text-lt-main'">&yen;{{ summary.total_cost.toFixed(2) }}</div>
-            <span class="text-10.5px truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">本周期花费</span>
+            <span class="text-10.5px truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.usage.overview.periodCost') }}</span>
           </div>
           <div class="px-3 sm:px-3.5 py-5 flex flex-col justify-center gap-1 transition-colors min-w-0" :class="isDark ? 'bg-d2 hover:bg-white/3' : 'bg-l2 hover:bg-black/3'">
             <div class="flex items-center gap-1 sm:gap-1.5">
               <i class="ri-pulse-line text-12px sm:text-13px shrink-0" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
-              <span class="text-10px sm:text-11px font-500 truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">调用次数</span>
+              <span class="text-10px sm:text-11px font-500 truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.usage.overview.callCount') }}</span>
             </div>
-            <div class="text-17px sm:text-20px font-bold font-mono tracking-tight" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ summary.call_count }}</div>
-            <span class="text-10.5px truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">本周期请求</span>
+            <div class="text-17px sm:text-20px font-bold font-mono tracking-tight" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ formatNumber(summary.call_count) }}</div>
+            <span class="text-10.5px truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.usage.overview.periodRequests') }}</span>
           </div>
           <div class="px-3 sm:px-3.5 py-5 flex flex-col justify-center gap-1 transition-colors min-w-0" :class="isDark ? 'bg-d2 hover:bg-white/3' : 'bg-l2 hover:bg-black/3'">
             <div class="flex items-center gap-1 sm:gap-1.5">
               <i class="ri-timer-line text-12px sm:text-13px shrink-0" :class="isDark ? 'text-sky-400' : 'text-sky-500'" />
-              <span class="text-10px sm:text-11px font-500 truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">平均响应</span>
+              <span class="text-10px sm:text-11px font-500 truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.usage.overview.avgResponse') }}</span>
             </div>
             <div class="text-17px sm:text-20px font-bold font-mono tracking-tight" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ (summary.avg_latency / 1000).toFixed(1) }}s</div>
-            <span class="text-10.5px truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">平均延迟</span>
+            <span class="text-10.5px truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.usage.overview.avgLatency') }}</span>
           </div>
           <div class="px-3 sm:px-3.5 py-5 flex flex-col justify-center gap-1 transition-colors min-w-0" :class="isDark ? 'bg-d2 hover:bg-white/3' : 'bg-l2 hover:bg-black/3'">
             <div class="flex items-center gap-1 sm:gap-1.5">
               <i class="ri-database-2-line text-12px sm:text-13px shrink-0" :class="isDark ? 'text-sky-400' : 'text-sky-500'" />
-              <span class="text-10px sm:text-11px font-500 truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">缓存命中率</span>
+              <span class="text-10px sm:text-11px font-500 truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.usage.overview.cacheHit') }}</span>
             </div>
             <div class="text-17px sm:text-20px font-bold font-mono tracking-tight" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ (cacheStats.rate * 100).toFixed(0) }}%</div>
-            <span class="text-10.5px truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">缓存读 {{ fmtTokens(cacheStats.read) }}</span>
+            <span class="text-10.5px truncate" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.usage.overview.cacheRead', { count: fmtTokens(cacheStats.read) }) }}</span>
           </div>
         </div>
       </div>
 
-      <!-- 消耗热点 -->
+      <!-- Usage hotspots -->
       <div
         v-if="summary.call_count > 0"
         class="relative grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x border-t"
@@ -466,16 +483,16 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- ═══ 每日趋势 ═══ -->
+    <!-- Daily trend -->
     <section v-if="trendData.length > 0 && summary.call_count > 0" class="reveal reveal-2 rounded-xl overflow-hidden" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
       <div class="px-5 pt-4 pb-5">
         <div class="flex items-center gap-2.5 mb-5">
           <span class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" :class="isDark ? 'bg-emerald-400/10' : 'bg-emerald-50'">
             <i class="ri-bar-chart-grouped-line text-15px" :class="isDark ? 'text-emerald-400' : 'text-emerald-600'" />
           </span>
-          <span class="text-14px font-600" :class="isDark ? 'text-wt-main' : 'text-lt-main'">每日趋势</span>
+          <span class="text-14px font-600" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.usage.trend.title') }}</span>
           <span class="ml-auto text-11px font-mono px-2 py-0.5 rounded-md" :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">
-            峰值 {{ fmtTokens(maxTrend) }}
+            {{ t('settings.usage.trend.peak', { count: fmtTokens(maxTrend) }) }}
           </span>
         </div>
 
@@ -525,20 +542,20 @@ onMounted(async () => {
       </div>
     </section>
 
-    <!-- ═══ 模型 / Agent 分布 ═══ -->
+    <!-- Model and agent breakdown -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
-      <!-- 按模型（Token / 成本 切换） -->
+      <!-- Usage by model -->
       <section v-if="modelUsage.length > 0" class="reveal reveal-3 rounded-xl overflow-hidden" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
         <div class="px-5 pt-4 pb-4">
           <div class="flex items-center gap-2.5 mb-3">
             <span class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" :class="isDark ? 'bg-brand-400/10' : 'bg-brand-50'">
               <i class="ri-cpu-line text-15px" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
             </span>
-            <span class="text-14px font-600" :class="isDark ? 'text-wt-main' : 'text-lt-main'">按模型分布</span>
+            <span class="text-14px font-600" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.usage.distribution.byModel') }}</span>
             <div class="ml-auto inline-flex items-center gap-0.5 p-0.5 rounded-md" :class="isDark ? 'bg-d3' : 'bg-l3'">
               <button
-                v-for="opt in [{ v: 'tokens', l: 'Token' }, { v: 'cost', l: '成本' }]"
+                v-for="opt in [{ v: 'tokens', l: t('settings.usage.distribution.tokens') }, { v: 'cost', l: t('settings.usage.distribution.cost') }]"
                 :key="opt.v"
                 class="h-6 px-2 rounded text-11px font-500 transition-all duration-150"
                 :class="modelMetric === opt.v
@@ -596,15 +613,15 @@ onMounted(async () => {
         </div>
       </section>
 
-      <!-- 按 Agent -->
+      <!-- Usage by agent -->
       <section v-if="agentUsage.length > 0" class="reveal reveal-3 rounded-xl overflow-hidden" :class="isDark ? 'bg-d2 border border-bdr' : 'bg-l2 border border-bdrF'">
         <div class="px-5 pt-4 pb-4">
           <div class="flex items-center gap-2.5 mb-3">
             <span class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" :class="isDark ? 'bg-agent-400/10' : 'bg-agent-50'">
               <i class="ri-sparkling-2-line text-15px" :class="isDark ? 'text-agent-400' : 'text-agent-500'" />
             </span>
-            <span class="text-14px font-600" :class="isDark ? 'text-wt-main' : 'text-lt-main'">按 Agent 分布</span>
-            <span class="ml-auto text-11px font-mono px-2 py-0.5 rounded-md" :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">{{ agentUsage.length }} 个 Agent</span>
+            <span class="text-14px font-600" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.usage.distribution.byAgent') }}</span>
+            <span class="ml-auto text-11px font-mono px-2 py-0.5 rounded-md" :class="isDark ? 'bg-d3 text-wt-dim' : 'bg-l3 text-lt-aux'">{{ t('settings.usage.distribution.agentCount', { count: formatNumber(agentUsage.length), unit: t(`settings.usage.distribution.agentUnit${agentUsage.length === 1 ? 'Singular' : 'Plural'}`) }) }}</span>
           </div>
 
           <div class="space-y-1 max-h-88 overflow-y-auto thin-scroll pr-1">
@@ -618,7 +635,7 @@ onMounted(async () => {
                 <span class="flex-1 min-w-0 text-12.5px font-500 truncate" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'" :title="a.rawId">{{ a.name }}</span>
                 <span class="shrink-0 text-12px font-mono font-600" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ fmtTokens(a.total) }}</span>
                 <span class="shrink-0 w-11 text-right text-10.5px font-mono hidden sm:inline" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ pctOf(a.total, agentGrandTotal) }}%</span>
-                <span class="shrink-0 w-13 text-right text-11px font-mono" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ a.calls }} 次</span>
+                <span class="shrink-0 w-13 text-right text-11px font-mono" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ formatNumber(a.calls) }} {{ t(`settings.usage.hotspots.call${a.calls === 1 ? 'Singular' : 'Plural'}`) }}</span>
               </div>
               <div class="h-2 rounded-full overflow-hidden" :class="isDark ? 'bg-d4/70' : 'bg-l4'">
                 <div
@@ -639,7 +656,7 @@ onMounted(async () => {
       </section>
     </div>
 
-    <!-- ═══ 空状态 ═══ -->
+    <!-- Empty state -->
     <div
       v-if="summary.call_count === 0"
       class="reveal reveal-2 rounded-xl py-14 flex flex-col items-center justify-center gap-2"
@@ -648,13 +665,17 @@ onMounted(async () => {
       <span class="w-12 h-12 rounded-full flex items-center justify-center mb-1" :class="isDark ? 'bg-emerald-400/10' : 'bg-emerald-50'">
         <i class="ri-bar-chart-box-line text-22px" :class="isDark ? 'text-emerald-400' : 'text-emerald-500'" />
       </span>
-      <span class="text-14px font-600" :class="isDark ? 'text-wt-main' : 'text-lt-main'">暂无使用数据</span>
-      <span class="text-12px" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">与 AI 对话后将自动记录 Token 消耗</span>
+      <span class="text-14px font-600" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ t('settings.usage.empty.title') }}</span>
+      <span class="text-12px" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.usage.empty.description') }}</span>
     </div>
   </div>
 </template>
 
 <style scoped>
+.usage-page { container: usage-page / inline-size; }
+@container usage-page (max-width: 58rem) {
+  .usage-page.is-english .usage-overview > div.relative { grid-template-columns: minmax(0, 1fr); }
+}
 @keyframes usage-rise {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }

@@ -1,0 +1,11 @@
+{
+  "ranges": {"today": "今日", "yesterday": "昨日", "week": "本周", "month": "本月", "year": "本年"},
+  "date": {"day": "选择日期", "month": "选择月份"},
+  "segments": {"input": "输入", "output": "输出", "cacheRead": "缓存读", "cacheWrite": "缓存写", "thinking": "推理"},
+  "unknown": {"agent": "未知", "model": "未知模型"},
+  "hotspots": {"day": "峰值日期", "model": "最高模型", "agent": "最高 Agent", "none": "暂无", "noCost": "无成本", "noCalls": "无调用", "dayTokens": "当日 Token", "callSingular": "次", "callPlural": "次"},
+  "overview": {"totalTokens": "总 TOKEN", "totalCost": "总成本", "periodCost": "本周期花费", "callCount": "调用次数", "periodRequests": "本周期请求", "avgResponse": "平均响应", "avgLatency": "平均延迟", "cacheHit": "缓存命中率", "cacheRead": "缓存读 {count}"},
+  "trend": {"title": "每日趋势", "peak": "峰值 {count}"},
+  "distribution": {"byModel": "按模型分布", "byAgent": "按 Agent 分布", "tokens": "Token", "cost": "成本", "agentCount": "{count} {unit}", "agentUnitSingular": "个 Agent", "agentUnitPlural": "个 Agent"},
+  "empty": {"title": "暂无使用数据", "description": "与 AI 对话后将自动记录 Token 消耗"}
+}

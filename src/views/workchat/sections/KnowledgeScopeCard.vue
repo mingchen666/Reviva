@@ -1,26 +1,28 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps({
   item: Object,
   isDark: Boolean,
 })
+const { t } = useI18n()
 
 const isDocument = computed(() => props.item?.type === 'cloud_doc')
 const isExternalSource = computed(() => props.item?.type === 'kb_source')
 const isMcpSource = computed(() => props.item?.type === 'mcp_source')
 
 const title = computed(() => {
-  if (isExternalSource.value) return props.item?.sourceName || props.item?.name || '外部知识源'
-  if (isMcpSource.value) return props.item?.sourceName || props.item?.name || 'MCP 知识源'
+  if (isExternalSource.value) return props.item?.sourceName || props.item?.name || t('workchat.knowledgeScope.externalSource')
+  if (isMcpSource.value) return props.item?.sourceName || props.item?.name || t('workchat.knowledgeScope.mcpSource')
   if (props.item?.name) return props.item.name
-  return isDocument.value ? '未命名知识库文档' : '未命名知识库'
+  return isDocument.value ? t('workchat.knowledgeScope.unnamedDocument') : t('workchat.knowledgeScope.unnamedKnowledge')
 })
 
 const typeLabel = computed(() => {
-  if (isExternalSource.value) return '知识源'
+  if (isExternalSource.value) return t('workchat.knowledgeScope.source')
   if (isMcpSource.value) return 'MCP'
-  return isDocument.value ? '知识库文档' : '知识库'
+  return t(isDocument.value ? 'workchat.knowledgeScope.document' : 'workchat.knowledgeScope.knowledge')
 })
 
 const icon = computed(() => {

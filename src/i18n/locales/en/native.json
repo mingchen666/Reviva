@@ -1,0 +1,7 @@
+{
+  "workspace": {
+    "create": "Choose an empty folder for the new workspace",
+    "open": "Choose an existing workspace folder",
+    "migrate": "Choose a destination for the workspace copy"
+  }
+}

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { normalizeFilePath } from '@/utils/fileUrl'
 import { buildHtmlPreviewContent } from './htmlPreview'
 
@@ -12,17 +13,18 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:modelValue', 'open-file', 'show-in-folder'])
+const { t } = useI18n()
 
 const frameLoading = ref(false)
 
 const normalizedPath = computed(() => normalizeFilePath(props.filePath || ''))
 const fileName = computed(() => {
-  const rawName = props.title || normalizedPath.value.split(/[\\/]/).pop() || 'HTML 预览'
+  const rawName = props.title || normalizedPath.value.split(/[\\/]/).pop() || t('workchat.extras.preview.htmlTitle')
   return normalizeFilePath(rawName)
 })
 const htmlPreviewContent = computed(() => buildHtmlPreviewContent(props.content, normalizedPath.value))
 const htmlLoadingText = computed(() => (
-  frameLoading.value ? '正在渲染 HTML 预览...' : '正在准备 HTML 预览...'
+  frameLoading.value ? t('workchat.extras.preview.htmlLoading') : t('workchat.extras.preview.htmlPreparing')
 ))
 
 watch(
@@ -65,19 +67,19 @@ function handleFrameLoad() {
         <button @click="emit('open-file')"
           class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors"
           :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-          title="用系统应用打开">
+          :title="$t('workchat.preview.openSystem')">
           <i class="ri-external-link-line text-[14px]" />
         </button>
         <button @click="emit('show-in-folder')"
           class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors"
           :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-          title="在文件夹中显示">
+          :title="$t('workchat.file.showInFolder')">
           <i class="ri-folder-open-line text-[14px]" />
         </button>
         <button @click="close"
           class="h-7 w-7 rounded-lg flex items-center justify-center transition-colors"
           :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5' : 'text-lt-sub hover:text-lt-main hover:bg-l4'"
-          title="关闭预览">
+          :title="$t('workchat.preview.close')">
           <i class="ri-close-line text-[16px]" />
         </button>
       </div>

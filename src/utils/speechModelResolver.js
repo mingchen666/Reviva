@@ -24,6 +24,8 @@ export function resolveProviderModelConfig(provider, defaultModelRef = '', provi
     model: model.id,
     language: model.language || base.language || 'auto',
     enableDiarization: Boolean(caps.diarization),
+    streaming: Boolean(caps.streaming),
+    timestampLevel: caps.timestamps || base.timestampLevel || 'segment',
     customParams: { ...(model.customParams || {}) },
   }
 }

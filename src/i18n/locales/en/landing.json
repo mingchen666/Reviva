@@ -1,0 +1,52 @@
+{
+  "pageTitle": "Reviva - AI Learning Workspace",
+  "nav": { "features": "Features", "local": "Local first", "workflow": "Workflow", "modules": "Modules", "architecture": "Architecture", "download": "Download", "lightMode": "Light mode", "darkMode": "Dark mode", "github": "View Reviva on GitHub", "openMenu": "Open navigation menu", "closeMenu": "Close navigation menu" },
+  "hero": { "kicker": "Local first · Free and open source · Cross-platform", "title": "Your second brain,", "titleSecond": "brought to life on your desktop", "description": "Reviva is a", "platform": "local learning workspace", "descriptionRest": " that brings resource management, knowledge bases, AI agents, notes and documents into one desktop app. More than another chat window, it helps knowledge flow throughout your work.", "download": "Download for free", "more": "Explore features" },
+  "demo": { "title": "Reviva — Workchat", "workchat": "Workchat", "agents": "Agents", "spaces": "Knowledge Base", "documents": "Documents", "notes": "Notes", "dashboard": "Dashboard", "online": "Online · Claude Sonnet · 3 skills loaded", "referenceTag": "Knowledge Base", "input": "Enter a message..." },
+  "statement": { "first": "Most AI tools give you a chat box.", "second": "Reviva gives you a complete, local learning workspace." },
+  "section": {
+    "featuresTag": "Features", "featuresTitle": "A complete learning workflow, beyond chat", "featuresDescription": "Reviva supports every step, from importing resources to creating learning materials.",
+    "localTag": "Our approach", "localTitle": "Why local first?", "localDescription": "Your knowledge belongs on your computer, not someone else’s server.",
+    "workflowTag": "Workflow", "workflowTitle": "From resources to results in four steps",
+    "modulesTag": "Product modules", "modulesTitle": "One app, ten modules", "modulesDescription": "A complete local learning workflow, from dashboard to recycle bin.",
+    "architectureTag": "Architecture", "architectureTitle": "Built for in-depth work", "architectureDescription": "A flexible plugin architecture, local-first data and strong security boundaries."
+  },
+  "features": [
+    { "title": "Agent system", "description": "Create your own AI agents, connect models, skills and tools, and work with them like a human collaborator.", "tags": ["Multi-turn chat", "Context management", "Streaming", "Role prompts"] },
+    { "title": "Skills marketplace", "description": "Install prompt-based capabilities in one click and equip agents with specialized skills.", "tags": ["Translation", "Document summaries", "Code review", "Creative writing"] },
+    { "title": "Knowledge base", "description": "Import local resources into a structured knowledge base that agents can search and cite.", "tags": ["Vector search", "40+ formats", "Isolated workspaces", "Batch management"] },
+    { "title": "Workchat", "description": "Explore instead of just reading. AI adapts the learning path to your understanding.", "tags": ["Q&A chat", "Flashcards", "Smart quizzes", "Learning analytics"] },
+    { "title": "Document center", "description": "Manage a folder tree, upload by drag and drop and restore items from the shared recycle bin.", "tags": ["PDF / DOCX / MD", "Drag and drop", "Batch actions", "Soft delete"] },
+    { "title": "Security sandbox", "description": "Keep agent file access inside the authorized root directory.", "tags": ["Path sandbox", "Access control", "Audit log", "Isolation"] },
+    { "title": "Notes", "description": "Organize Markdown notes in nested folders and manage deleted notes, chats and documents together.", "tags": ["Markdown", "Folders", "Soft delete", "Search"] },
+    { "title": "Dashboard", "description": "See today’s learning progress, active agents, recent documents and task status at a glance.", "tags": ["Learning analytics", "Shortcuts", "Recent activity", "Task overview"] },
+    { "title": "Tool management", "description": "Register custom tools for agents and connect external tool servers over MCP.", "tags": ["Custom tools", "MCP", "Parameter settings", "Debug panel"] }
+  ],
+  "localReasons": [
+    { "title": "Your data stays on your device", "description": "Notes, chats, documents and agent settings live on your own disk. They do not pass through third-party servers, so you do not have to trust a cloud provider with them." },
+    { "title": "Fast local access", "description": "Search SQLite, read local files and query local indexes without a network round trip or loading spinner." },
+    { "title": "Works offline", "description": "Edit notes, browse documents and manage knowledge bases offline. AI chats need a network connection, while everything else keeps working." },
+    { "title": "You stay in control", "description": "Use a standard SQLite database and ordinary folders. Back up, move or read your data with other tools at any time, without a proprietary format or lock-in." }
+  ],
+  "workflowSteps": [
+    { "title": "Import resources", "description": "Drop in PDFs, notes and documents. Reviva organizes them in your knowledge base." },
+    { "title": "Create an agent", "description": "Choose a model, add skills and set a role prompt for your own assistant." },
+    { "title": "Work together", "description": "Ask questions, analyze and create from your resources with streaming responses." },
+    { "title": "Save your work", "description": "Create documents, flashcards and mind maps, then bring them back to your knowledge base." }
+  ],
+  "modules": [
+    { "name": "Dashboard", "description": "Progress, shortcuts and recent activity" }, { "name": "Workchat", "description": "AI chat, flashcards and quizzes" },
+    { "name": "Agents", "description": "Create and manage AI agents" }, { "name": "Skills", "description": "Browse capability modules" },
+    { "name": "Tools", "description": "Manage custom tools" }, { "name": "Knowledge Base", "description": "Structured knowledge resources" },
+    { "name": "Documents", "description": "Manage and preview files" }, { "name": "Notes", "description": "Markdown notes" },
+    { "name": "Tasks", "description": "Track learning tasks" }, { "name": "Outputs", "description": "Manage agent results" }
+  ],
+  "architecture": [
+    { "title": "Multiple model providers", "description": "Connect to six major model providers with adapters for Anthropic Claude and OpenAI GPT, plus automatic routing.", "items": ["Anthropic Claude", "OpenAI GPT", "6 model providers", "Automatic routing"] },
+    { "title": "Extensible by design", "description": "DeepAgents and MCP let you extend agents, skills and tools to fit your workflow.", "items": ["DeepAgents framework", "MCP tools", "Custom skills", "Sub-agent orchestration"] },
+    { "title": "Local-first storage", "description": "A local SQLite database, file-based resources and a recycle bin with soft delete keep your data in your control.", "items": ["SQLite database", "File system", "Recycle bin", "Import and export"] },
+    { "title": "A polished desktop app", "description": "Cross-platform Electron, Naive UI, light and dark themes, and freely arranged panels.", "items": ["Light and dark themes", "Resizable panels", "Global shortcuts", "System notifications"] }
+  ],
+  "downloadSection": { "title": "Start your learning journey", "description": "Free, open source and cross-platform. Your data stays on your device.", "github": "Star on GitHub — open source and ready for your contributions" },
+  "footer": { "product": "Product", "features": "Features", "changelog": "Changelog", "roadmap": "Roadmap", "resources": "Resources", "docs": "Documentation", "api": "API reference", "community": "Community", "discussion": "Discussions", "feedback": "Feedback", "legal": "Legal", "privacy": "Privacy Policy", "terms": "Terms of Service", "license": "Open-source licenses", "copyright": "© 2025 Reviva. A local-first learning workspace." }
+}

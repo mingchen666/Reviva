@@ -1,0 +1,8 @@
+{
+  "title": "回收站", "empty": "清空回收站", "search": "搜索...", "byDate": "按日期", "byCategory": "按分类", "dateGroups": { "today": "今天", "yesterday": "昨天", "thisWeek": "本周", "earlier": "更早" },
+  "noMatch": "没有匹配的项目", "emptyState": "回收站为空", "stagedHint": "删除的文件/对话会暂存此处", "noWorkspace": "未设置工作目录", "chooseWorkspace": "请先在设置中选择工作目录", "goSettings": "前往设置",
+  "items": "{count} 个项目", "clearCategory": "清除分类筛选", "restoreSelected": "恢复选中 {count}", "deleteSelected": "永久删除 {count}", "cancelSelect": "取消选择", "selectAll": "全选", "deselectAll": "取消全选", "restore": "恢复", "delete": "永久删除",
+  "categories": { "folder": "文件夹", "document": "文档", "image": "图片", "video": "视频", "audio": "音频", "archive": "压缩包", "code": "代码", "chat": "对话", "note": "笔记", "note_folder": "笔记文件夹", "artifact": "创作产物", "task": "任务记录", "conv_group": "对话分组", "other": "其他" },
+  "units": { "messages": "{count} 条消息", "conversations": "{count} 个对话", "task": "任务", "chars": "{count} 字", "folder": "文件夹", "bytes": "{value} B", "kb": "{value} KB", "mb": "{value} MB" },
+  "confirm": { "restoreTitle": "恢复文件", "restoreNamed": "确定要将「{name}」恢复到原始位置吗？", "restoreItem": "确定要将此文件恢复到原始位置吗？", "restoreBatchTitle": "批量恢复", "restoreBatch": "确定要恢复选中的 {count} 个项目吗？", "deleteTitle": "永久删除", "deleteNamed": "永久删除「{name}」？此操作不可撤销，文件将无法恢复。", "deleteItem": "永久删除此文件？此操作不可撤销，文件将无法恢复。", "deleteBatchTitle": "批量永久删除", "deleteBatch": "永久删除选中的 {count} 个项目？此操作不可撤销。", "emptyTitle": "清空回收站", "empty": "清空回收站？所有项目将被永久删除，此操作不可撤销。", "confirmRestore": "确认恢复", "confirmDelete": "确认删除", "cancel": "取消" }
+}

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useCloudSpacesStore } from '@/stores/cloudSpaces'
 import { useUserStore } from '@/stores/user'
@@ -22,6 +23,7 @@ const spacesStore = useCloudSpacesStore()
 const userStore = useUserStore()
 const settingsStore = useSettingsStore()
 const msg = useMessage()
+const { t } = useI18n()
 
 const expandedKbs = ref(new Set())
 const search = ref('')
@@ -85,7 +87,7 @@ const activeSourceTypeLabel = computed(() => {
   if (p === 'fastgpt') return 'FastGPT'
   if (p === 'ima') return 'IMA'
   if (t === 'http') return 'HTTP'
-  return '外部'
+  return t('workchat.sidebar.knowledge.external')
 })
 
 // Fetch the one active external source and its knowledge base list
@@ -108,10 +110,10 @@ async function loadActiveSourceKbs() {
       return
     }
     const res = await withTimeout(kbApi.listKnowledgeBases(sid))
-    activeSourceKbs.value = res?.success ? (res.list || []) : [{ id: '', name: '全部知识' }]
+    activeSourceKbs.value = res?.success ? (res.list || []) : [{ id: '', name: t('workchat.sidebar.knowledge.all') }]
   } catch (e) {
     activeKbsError.value = e?.message === 'timeout' ? 'timeout' : ('error: ' + (e?.message || ''))
-    if (activeKbsError.value !== 'timeout') msg.error('加载知识库列表失败: ' + (e?.message || ''))
+    if (activeKbsError.value !== 'timeout') msg.error(t('workchat.sidebar.knowledge.loadListFailed', { error: e?.message || '' }))
   } finally {
     activeKbsLoading.value = false
   }
@@ -172,7 +174,7 @@ async function toggleExpand(kb) {
   try {
     await spacesStore.loadDocs(kb.id)
   } catch (e) {
-    msg.error(e?.detail || '加载文档失败')
+    msg.error(e?.detail || t('workchat.sidebar.knowledge.loadDocumentsFailed'))
   }
 }
 
@@ -195,10 +197,10 @@ async function refresh() {
         await spacesStore.refreshDocs(id).catch(() => {})
       }
     }
-    msg.success('已刷新')
+    msg.success(t('workchat.sidebar.knowledge.refreshed'))
     loadActiveSourceKbs()
   } catch (e) {
-    msg.error(e?.detail || '刷新失败')
+    msg.error(e?.detail || t('workchat.sidebar.knowledge.refreshFailed'))
   }
 }
 
@@ -216,7 +218,7 @@ onMounted(() => {
     <div class="flex items-center justify-between px-2.5 py-2 shrink-0" :class="isDark ? 'border-b border-d4' : 'border-b border-bdrL'">
       <div class="flex items-center gap-2">
         <i class="ri-database-2-line text-[14px]" :class="kbEnabled ? (isDark ? 'text-brand-400' : 'text-brand-500') : (isDark ? 'text-wt-dim' : 'text-lt-aux')" />
-        <span class="text-[13px] font-medium" :class="kbEnabled ? (isDark ? 'text-wt-main' : 'text-lt-main') : (isDark ? 'text-wt-dim' : 'text-lt-aux')">知识库检索</span>
+      <span class="text-[13px] font-medium" :class="kbEnabled ? (isDark ? 'text-wt-main' : 'text-lt-main') : (isDark ? 'text-wt-dim' : 'text-lt-aux')">{{ $t('workchat.sidebar.knowledge.search') }}</span>
       </div>
       <button @click="emit('toggle-kb-enabled', !kbEnabled)" class="relative w-9 h-5 rounded-full transition-colors duration-200" :class="kbEnabled ? (isDark ? 'bg-brand-400' : 'bg-brand-500') : (isDark ? 'bg-d4' : 'bg-l4')">
         <span class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform duration-200" :class="kbEnabled ? 'translate-x-4' : ''" />
@@ -225,7 +227,7 @@ onMounted(() => {
     <!-- Closed state -->
     <div v-if="!kbEnabled" class="flex-1 flex flex-col items-center justify-center gap-2 px-4">
       <i class="ri-database-2-line text-[28px] opacity-40" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-      <p class="text-[12px] text-center leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">知识库检索已关闭<br>开启后可选择知识库范围</p>
+      <p class="text-[12px] text-center leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.sidebar.knowledge.disabled') }}<br>{{ $t('workchat.sidebar.knowledge.enableHint') }}</p>
     </div>
     <template v-else>
     <!-- Toolbar -->
@@ -234,7 +236,7 @@ onMounted(() => {
         <!-- 使用 top-1/2 -translate-y-1/2 完美垂直居中，并添加 pointer-events-none 防止阻挡点击 -->
         <i class="ri-search-line absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] pointer-events-none" 
            :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <input v-model="search" type="text" placeholder="搜索知识库..."
+        <input v-model="search" type="text" :placeholder="$t('workchat.sidebar.knowledge.searchPlaceholder')"
           class="w-full h-8 rounded-md py-0 pl-7 pr-3 text-[13px] outline-none transition-all duration-200"
           :class="isDark 
             ? 'bg-d0/50 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/50 focus:bg-d0' 
@@ -243,15 +245,15 @@ onMounted(() => {
       <button @click="refresh"
         class="h-8 w-8 rounded-lg flex items-center justify-center transition-all duration-200 shrink-0"
         :class="isDark ? 'text-wt-sub hover:text-wt-main hover:bg-white/5 active:bg-white/10' : 'text-lt-sub hover:text-lt-main hover:bg-l4 active:bg-l3'"
-        title="刷新">
+        :title="$t('workchat.sidebar.knowledge.refresh')">
         <i class="ri-refresh-line text-[15px]" :class="spacesStore.kbsLoading ? 'animate-spin' : ''" />
     </button>
     </div>
 
     <!-- Sub-tab toggle -->
     <div class="flex items-center gap-0.5 px-2.5 pt-0 pb-1.5 shrink-0">
-      <button @click="kbSubTab = 'cloud'" class="flex-1 h-7 rounded-lg text-[12px] transition-colors" :class="kbSubTab === 'cloud' ? (isDark ? 'bg-brand-400/15 text-wt-main font-bold' : 'bg-brand-50 text-lt-main font-bold') : (isDark ? 'text-wt-dim hover:text-wt-sub font-medium' : 'text-lt-sub hover:text-lt-main font-medium')">云端知识库</button>
-      <button @click="kbSubTab = 'external'" class="flex-1 h-7 rounded-lg text-[12px] transition-colors" :class="kbSubTab === 'external' ? (isDark ? 'bg-brand-400/15 text-wt-main font-bold' : 'bg-brand-50 text-lt-main font-bold') : (isDark ? 'text-wt-dim hover:text-wt-sub font-medium' : 'text-lt-sub hover:text-lt-main font-medium')">外部知识源</button>
+      <button @click="kbSubTab = 'cloud'" class="flex-1 h-7 rounded-lg text-[12px] transition-colors" :class="kbSubTab === 'cloud' ? (isDark ? 'bg-brand-400/15 text-wt-main font-bold' : 'bg-brand-50 text-lt-main font-bold') : (isDark ? 'text-wt-dim hover:text-wt-sub font-medium' : 'text-lt-sub hover:text-lt-main font-medium')">{{ $t('workchat.sidebar.knowledge.cloud') }}</button>
+      <button @click="kbSubTab = 'external'" class="flex-1 h-7 rounded-lg text-[12px] transition-colors" :class="kbSubTab === 'external' ? (isDark ? 'bg-brand-400/15 text-wt-main font-bold' : 'bg-brand-50 text-lt-main font-bold') : (isDark ? 'text-wt-dim hover:text-wt-sub font-medium' : 'text-lt-sub hover:text-lt-main font-medium')">{{ $t('workchat.sidebar.knowledge.externalSource') }}</button>
     </div>
 
     <div v-show="kbSubTab === 'cloud'" class="flex-1 flex flex-col min-h-0">
@@ -260,16 +262,16 @@ onMounted(() => {
       :class="isDark ? 'border-d4 bg-d1/30' : 'border-bdrL bg-l1/30'">
       <div class="flex items-center justify-center gap-1.5 mb-0.5">
         <i class="ri-cloud-line text-[15px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">云端知识库即将支持</span>
+        <span class="text-[12px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.sidebar.knowledge.cloudComingSoon') }}</span>
       </div>
-      <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">当前请使用下方外部知识源</p>
+      <p class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.sidebar.knowledge.useExternal') }}</p>
     </div>
     <template v-else>
     <!-- Selected hint -->
     <div v-if="selectedItems.length" class="mx-2.5 mb-2 px-2.5 py-1.5 rounded-lg text-[12px] flex items-center gap-1.5 font-medium"
       :class="isDark ? 'bg-brand-400/10 text-brand-400 border border-brand-400/20' : 'bg-brand-50 text-brand-600 border border-brand-100'">
       <i class="ri-check-double-line text-[12px]" />
-      已选 {{ selectedItems.length }} 项作为检索范围
+      {{ $t('workchat.sidebar.knowledge.selectedCount', { count: selectedItems.length }) }}
     </div>
 
     <!-- Login hint -->
@@ -279,11 +281,11 @@ onMounted(() => {
            :class="isDark ? 'bg-wt-dim/10' : 'bg-lt-aux/10'">
         <i class="ri-lock-line text-[18px]" :class="isDark ? 'text-wt-aux' : 'text-lt-aux'" />
       </div>
-      <p :class="isDark ? 'text-wt-sub' : 'text-lt-sub'" class="mb-3 font-medium">登录后查看云端知识库</p>
+      <p :class="isDark ? 'text-wt-sub' : 'text-lt-sub'" class="mb-3 font-medium">{{ $t('workchat.sidebar.knowledge.loginRequired') }}</p>
       <button @click="router.push('/login')"
         class="px-4 py-1.5 rounded-lg text-[12px] font-medium transition-all duration-200 shadow-sm"
         :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500 active:bg-brand-600' : 'bg-brand-500 text-white hover:bg-brand-600 active:bg-brand-700'">
-        <i class="ri-login-box-line text-[11px] mr-1" /> 立即登录
+        <i class="ri-login-box-line text-[11px] mr-1" /> {{ $t('workchat.sidebar.knowledge.login') }}
       </button>
     </div>
 
@@ -294,7 +296,7 @@ onMounted(() => {
       <template v-if="userStore.isLoggedIn && spacesStore.kbsLoading && filteredKbs.length === 0">
         <div class="px-3 py-10 text-center flex flex-col items-center gap-2">
           <i class="ri-loader-4-line animate-spin text-[20px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">正在加载知识库...</p>
+          <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.sidebar.knowledge.loading') }}</p>
         </div>
       </template>
       <template v-else-if="userStore.isLoggedIn && filteredKbs.length === 0 && !spacesStore.kbsLoading">
@@ -304,7 +306,7 @@ onMounted(() => {
             <i class="ri-database-2-line text-[24px] opacity-60" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
           </div>
           <p class="text-[13px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-            {{ search ? '无匹配的知识库' : '暂无知识库' }}
+            {{ $t(search ? 'workchat.sidebar.knowledge.noMatch' : 'workchat.sidebar.knowledge.empty') }}
           </p>
         </div>
       </template>
@@ -358,11 +360,11 @@ onMounted(() => {
              :class="isDark ? 'border-d4' : 'border-bdrL'">
           
           <div v-if="spacesStore.docsByKb[kb.id]?.loading" class="px-2 py-1.5 text-[12px] flex items-center gap-1.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            <i class="ri-loader-4-line animate-spin text-[12px]" /> 加载文档中...
+            <i class="ri-loader-4-line animate-spin text-[12px]" /> {{ $t('workchat.sidebar.knowledge.loadingDocuments') }}
           </div>
           
           <div v-else-if="(spacesStore.getDocs(kb.id) || []).length === 0" class="px-2 py-2 text-[12px] text-center" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            <i class="ri-file-unknow-line mr-1"></i>该知识库暂无文档
+            <i class="ri-file-unknow-line mr-1"></i>{{ $t('workchat.sidebar.knowledge.noDocuments') }}
           </div>
 
           <div v-for="doc in spacesStore.getDocs(kb.id)" :key="doc.id"
@@ -410,7 +412,7 @@ onMounted(() => {
            </div>
          </div>
           <span v-if="activeExternalKb" class="text-[10px] shrink-0 flex items-center gap-0.5" :class="isDark ? 'text-brand-400' : 'text-brand-500'">
-            <i class="ri-check-line text-[12px]" />已选
+            <i class="ri-check-line text-[12px]" />{{ $t('workchat.sidebar.knowledge.selected') }}
           </span>
        </div>
      </div>
@@ -419,31 +421,31 @@ onMounted(() => {
         <div class="w-12 h-12 rounded-2xl flex items-center justify-center" :class="isDark ? 'bg-d3' : 'bg-l3'">
           <i class="ri-database-2-line text-[24px] opacity-50" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
         </div>
-        <p class="text-[12px] text-center leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">未启用外部知识源<br>请在知识库页面启用一个</p>
-        <button @click="router.push('/spaces')" class="text-[11px] px-3 py-1.5 rounded-lg font-medium transition-colors" :class="isDark ? 'bg-d3 text-wt-sub hover:bg-d4' : 'bg-l3 text-lt-sub hover:bg-l4'">去配置</button>
+        <p class="text-[12px] text-center leading-relaxed" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.sidebar.knowledge.notEnabled') }}<br>{{ $t('workchat.sidebar.knowledge.enableOnKnowledgePage') }}</p>
+        <button @click="router.push('/spaces')" class="text-[11px] px-3 py-1.5 rounded-lg font-medium transition-colors" :class="isDark ? 'bg-d3 text-wt-sub hover:bg-d4' : 'bg-l3 text-lt-sub hover:bg-l4'">{{ $t('workchat.sidebar.knowledge.configure') }}</button>
       </div>
       <!-- Loading -->
       <div v-else-if="activeKbsLoading" class="flex-1 flex flex-col items-center justify-center gap-2">
         <i class="ri-loader-4-line animate-spin text-[20px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">正在加载知识库列表...</p>
+        <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.sidebar.knowledge.loadingList') }}</p>
       </div>
       <!-- Error -->
       <div v-else-if="activeKbsError" class="flex-1 flex flex-col items-center justify-center gap-2">
         <i class="ri-error-warning-line text-[20px] opacity-50" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-        <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ activeKbsError === 'timeout' ? '加载超时，请检查网络或知识源配置' : '加载失败' }}</p>
-        <button @click="loadActiveSourceKbs" class="text-[11px] px-2.5 py-1 rounded-lg font-medium transition-colors" :class="isDark ? 'bg-d3 text-wt-sub hover:bg-d4' : 'bg-l3 text-lt-sub hover:bg-l4'">重试</button>
+        <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t(activeKbsError === 'timeout' ? 'workchat.sidebar.knowledge.loadTimeout' : 'workchat.sidebar.knowledge.loadFailed') }}</p>
+        <button @click="loadActiveSourceKbs" class="text-[11px] px-2.5 py-1 rounded-lg font-medium transition-colors" :class="isDark ? 'bg-d3 text-wt-sub hover:bg-d4' : 'bg-l3 text-lt-sub hover:bg-l4'">{{ $t('workchat.common.retry') }}</button>
       </div>
       <!-- KB list -->
       <div v-else-if="isMcpSource" class="flex-1 flex flex-col items-center justify-center gap-3 px-4">
         <div class="w-12 h-12 rounded-2xl flex items-center justify-center" :class="isDark ? 'bg-brand-400/10' : 'bg-brand-50'">
           <i class="ri-server-line text-[24px]" :class="isDark ? 'text-brand-300' : 'text-brand-500'" />
         </div>
-        <p class="text-[12px] text-center leading-relaxed" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">MCP 服务器已连接<br><span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">工具通过 MCP 通道直接调用</span></p>
+        <p class="text-[12px] text-center leading-relaxed" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.sidebar.knowledge.mcpConnected') }}<br><span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.sidebar.knowledge.mcpChannel') }}</span></p>
       </div>
      <!-- KB list -->
      <div v-else class="flex-1 overflow-y-auto custom-scrollbar px-1.5 pb-2 space-y-0.5">
        <div v-if="filteredActiveKbs.length === 0" class="px-3 py-8 text-center">
-         <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ search ? '无匹配的知识库' : '无可用知识库' }}</p>
+         <p class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t(search ? 'workchat.sidebar.knowledge.noMatch' : 'workchat.sidebar.knowledge.noAvailable') }}</p>
        </div>
        <div v-for="kb in filteredActiveKbs" :key="kb.id"
           class="flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-all duration-150 group/kb"

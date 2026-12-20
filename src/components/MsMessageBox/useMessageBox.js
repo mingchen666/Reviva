@@ -1,32 +1,38 @@
 import { createApp, h } from 'vue'
-import { createPinia } from 'pinia'
+import { createPinia, getActivePinia } from 'pinia'
+import { useAppStore } from '@/stores/app'
+import { resolvedLocale } from '@/i18n'
 import MsMessageBox from './MsMessageBox.vue'
 
 let queue = Promise.resolve()
 
-function mount(options) {
+function mount(defaults, options) {
   return new Promise((resolve) => {
     const container = document.createElement('div')
     document.body.appendChild(container)
 
+    const appStore = useAppStore(getActivePinia() || createPinia())
     const app = createApp({
       setup() {
-        return () => h(MsMessageBox, {
-          ...options,
+        return () => {
+          resolvedLocale.value
+          return h(MsMessageBox, {
+          ...defaults,
+          ...(typeof options === 'function' ? options() : options),
+          isDark: appStore.isDark,
           onConfirm: (val) => {
             cleanup()
             resolve(val)
           },
           onCancel: () => {
             cleanup()
-            resolve(options.type === 'prompt' ? null : false)
+            resolve(defaults.type === 'prompt' ? null : false)
           },
-        })
+          })
+        }
       },
     })
 
-    const pinia = createPinia()
-    app.use(pinia)
     app.mount(container)
 
     function cleanup() {
@@ -46,17 +52,17 @@ export function useMessageBox() {
   return {
     confirm(options) {
       return new Promise((resolve) => {
-        enqueue(() => mount({ type: 'confirm', ...options }).then(resolve))
+        enqueue(() => mount({ type: 'confirm' }, options).then(resolve))
       })
     },
     alert(options) {
       return new Promise((resolve) => {
-        enqueue(() => mount({ type: 'alert', closeOnOverlay: true, confirmText: '知道了', ...options }).then(resolve))
+        enqueue(() => mount({ type: 'alert', closeOnOverlay: true }, options).then(resolve))
       })
     },
     prompt(options) {
       return new Promise((resolve) => {
-        enqueue(() => mount({ type: 'prompt', closeOnOverlay: false, ...options }).then(resolve))
+        enqueue(() => mount({ type: 'prompt', closeOnOverlay: false }, options).then(resolve))
       })
     },
   }

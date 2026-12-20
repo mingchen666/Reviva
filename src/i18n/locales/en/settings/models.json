@@ -1,0 +1,262 @@
+{
+  "empty": {
+    "selectProvider": "Select a provider from the sidebar"
+  },
+  "sidebar": {
+    "title": "Model providers",
+    "enabled": "enabled",
+    "models": "models",
+    "search": "Search providers...",
+    "providerModels": "{count} {unit}",
+    "model": "model",
+    "official": "Official",
+    "builtin": "Built in",
+    "custom": "Custom",
+    "noMatch": "No matching providers",
+    "addProvider": "Add custom provider"
+  },
+  "provider": {
+    "official": "Official",
+    "recommended": "Recommended",
+    "builtin": "Built in",
+    "configured": "Configured",
+    "unconfigured": "Not configured",
+    "delete": "Delete provider"
+  },
+  "config": {
+    "apiKey": "API key",
+    "testConnection": "Test connection",
+    "localApiKeyPlaceholder": "Any value works for local services, e.g. ollama",
+    "apiKeyPlaceholder": "Enter API key...",
+    "showApiKey": "Show API key",
+    "hideApiKey": "Hide API key",
+    "copyApiKey": "Copy API key",
+    "baseUrl": "Base URL",
+    "resetBaseUrl": "Reset to default",
+    "hint": {
+      "officialLogin": "Sign in to use the official model service. Calls are billed against your credit balance.",
+      "officialKey": "Select Reset key to create a key for use in Reviva.",
+      "baseUrl": "Enter a base URL to enable all features.",
+      "apiKey": "Enter an API key to enable all features.",
+      "localApiKey": "Enter an API key to enable all features. For local services, any value works, e.g. ollama."
+    },
+    "baseUrlHelp": {
+      "anthropic": "Use the Claude API or a gateway compatible with Anthropic Messages. Select Reset to default to restore the built-in URL.",
+      "responses": "Use the OpenAI API or a gateway that supports Responses API, usually ending in /v1. Select Reset to default to restore the built-in URL.",
+      "chat": "Use Ollama, LM Studio, a proxy gateway or another OpenAI-compatible service. Select Reset to default to restore the built-in URL."
+    }
+  },
+  "requestFormat": {
+    "label": "Request format",
+    "options": {
+      "chat": { "help": "Default format. Works with most OpenAI-compatible services." },
+      "responses": { "help": "For OpenAI or gateways that explicitly support Responses API." },
+      "anthropic": { "help": "For the Claude API or Anthropic-compatible gateways." }
+    },
+    "warning": {
+      "responses": "Use with care: only OpenAI or gateways that explicitly support /responses work here. Standard compatible services will usually fail to connect.",
+      "anthropic": "Use with care: only the Claude API or Anthropic Messages-compatible services work here. Keep the default Chat Completions format for OpenAI-compatible APIs.",
+      "default": "Keep the default unless your provider's documentation requires a different request format."
+    }
+  },
+  "models": {
+    "officialTitle": "Official models",
+    "title": "Added models",
+    "synced": "Synced",
+    "fetching": "Loading...",
+    "sync": "Sync models",
+    "fetch": "Fetch models",
+    "manualAdd": "Add manually",
+    "enableAll": "Enable all",
+    "disableAll": "Disable all",
+    "emptyOfficial": "Sign in, then select the button above to sync official models.",
+    "empty": "No models yet. Fetch models or add one manually.",
+    "cache": "Cache",
+    "minimum": "Minimum",
+    "points": "credits",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "existing": "Added",
+    "noMatch": "No matching models",
+    "edit": "Edit model",
+    "delete": "Delete model"
+  },
+  "capabilities": {
+    "tool_calling": "Tools",
+    "vision": "Vision",
+    "search": "Search",
+    "vector": "Embeddings",
+    "reranking": "Reranking"
+  },
+  "tiers": {
+    "flagship": "Flagship",
+    "balanced": "Balanced",
+    "fast": "Fast",
+    "embedding": "Embeddings"
+  },
+  "costUnits": {
+    "points": "credits/1M",
+    "cny": "CNY/1M",
+    "fields": {
+      "input": "Input",
+      "output": "Output",
+      "cacheRead": "Cached input"
+    },
+    "editorLabel": "Token cost (CNY per 1M tokens)"
+  },
+  "messages": {
+    "clipboardUnsupported": "Clipboard access is not available in this environment.",
+    "apiKeyCopied": "API key copied",
+    "copyFailed": "Could not copy",
+    "saveFailed": "Could not save model provider settings.",
+    "autoSaveFailed": "Auto-save failed",
+    "saveFailedTitle": "Save failed",
+    "fillTestRequirements": "Enter the API key and base URL, then select a model.",
+    "testFailed": "Test failed",
+    "apiKeyRequired": "Enter the API key first.",
+    "baseUrlRequired": "Enter the base URL first.",
+    "apiUnavailable": "API unavailable",
+    "fetchFailed": "Could not fetch models",
+    "loginToFetchOfficial": "Sign in to fetch official models.",
+    "fetchOfficialFailed": "Could not fetch official models",
+    "officialKeyStatusFailed": "Could not get official key status",
+    "loginToResetOfficialKey": "Sign in before resetting the official key.",
+    "officialKeyReset": "Official model key reset",
+    "officialKeyResetFailed": "Could not reset the official key",
+    "modelsAdded": "Added {count} models. Save to apply.",
+    "modelDeleted": "Model deleted",
+    "deleteSaveFailed": "Could not save after deleting",
+    "modelAdded": "Model added. Save to apply.",
+    "providerAdded": "Provider added. Enter an API key and base URL.",
+    "providerDeleted": "Provider deleted",
+    "modelEdited": "Model changes staged. Save to apply.",
+    "usageFetchFailed": "Could not fetch usage records"
+  },
+  "official": {
+    "status": {
+      "loggedOut": "Signed out",
+      "loggedOutDesc": "Sign in to sync your balance, official key and call history.",
+      "syncing": "Syncing",
+      "syncingDesc": "Refreshing official service status...",
+      "keyPending": "Key needed",
+      "keyPendingDesc": "Select Reset key to create a key for official calls.",
+      "lowBalance": "Insufficient credits",
+      "lowBalanceDesc": "Your credit balance is 0. Cloud calls will be declined.",
+      "available": "Available",
+      "availableDesc": "The official model service is ready."
+    },
+    "placeholder": {
+      "title": "Official model service coming soon",
+      "description": "Cloud model access, credit billing and usage tracking are in development. Stay tuned.",
+      "comingSoon": "Coming soon"
+    },
+    "panel": {
+      "title": "Official model details",
+      "compatible": "OpenAI compatible",
+      "description": "Official routes are billed to your account credits. Models sync from the cloud; built-in defaults appear first and are replaced with current pricing when available.",
+      "refresh": "Refresh status",
+      "balanceLabel": "Credits",
+      "credits": "credits",
+      "balanceLoaded": "Balance loaded",
+      "defaultBalance": "Default: 0",
+      "keyTitle": "Official API key",
+      "processing": "Working...",
+      "resetKey": "Reset key",
+      "keyNotCreated": "Not created",
+      "copy": "Copy",
+      "test": "Test"
+    },
+    "usage": {
+      "title": "Cloud usage",
+      "privacy": "Shows essential operational fields only. Request bodies and message content are not included.",
+      "refreshing": "Refreshing...",
+      "refresh": "Refresh",
+      "pageCost": "This page's cost",
+      "pageTokens": "Tokens on this page",
+      "successfulRequests": "Successful requests",
+      "averageLatency": "Average latency",
+      "allStatuses": "All statuses",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "partialFailed": "Partially failed",
+      "pending": "In progress",
+      "modelFilter": "Filter by model ID, then press Enter",
+      "query": "Search",
+      "loading": "Loading usage records...",
+      "empty": "No cloud model usage yet",
+      "modelRequest": "Model / request",
+      "status": "Status",
+      "inputOutput": "Input / output",
+      "credits": "Credits",
+      "latency": "Latency",
+      "time": "Time",
+      "streaming": "Streaming",
+      "loadMoreLoading": "Loading...",
+      "loadMore": "Load more"
+    }
+  },
+  "modals": {
+    "deleteModel": {
+      "title": "Delete model",
+      "message": "Remove {model} from {provider}? You will need to fetch it again or add it manually.",
+      "cancel": "Cancel",
+      "confirm": "Delete model"
+    },
+    "test": {
+      "title": "Test model connection",
+      "chooseModel": "Model to test",
+      "selectEnabled": "Select an enabled model",
+      "testing": "Testing connection...",
+      "connected": "Connected",
+      "failed": "Connection failed",
+      "idle": "Select a model, then run the test.",
+      "close": "Close",
+      "testingButton": "Testing...",
+      "start": "Test connection"
+    },
+    "fetch": {
+      "title": "Fetch models",
+      "description": "Found {count} models from {provider}. Select which ones to add:",
+      "search": "Search models...",
+      "selectAll": "Select all",
+      "selectedAvailable": "Selected {selected} / available {available}",
+      "selectedCount": "{count} models selected",
+      "addSelected": "Add selected ({count})",
+      "cancel": "Cancel"
+    },
+    "addModel": {
+      "title": "Add model manually",
+      "id": "Model ID",
+      "idPlaceholder": "e.g. gpt-4o-2024-08-06",
+      "displayName": "Display name",
+      "namePlaceholder": "e.g. GPT-4o (2024-08)",
+      "contextSize": "Context window",
+      "contextPlaceholder": "e.g. 128K",
+      "maxOutput": "Max output",
+      "maxOutputPlaceholder": "e.g. 16K",
+      "tier": "Tier",
+      "capabilities": "Capabilities",
+      "cancel": "Cancel",
+      "add": "Add model"
+    },
+    "editModel": {
+      "title": "Edit model",
+      "namePlaceholder": "Model display name",
+      "cancel": "Cancel",
+      "save": "Save changes"
+    },
+    "addProvider": {
+      "title": "Add model provider",
+      "name": "Custom provider name",
+      "placeholder": "e.g. My model provider",
+      "cancel": "Cancel",
+      "add": "Add provider"
+    },
+    "deleteProvider": {
+      "title": "Delete provider",
+      "message": "Delete “{name}”? This removes the provider and all of its model settings. This cannot be undone.",
+      "cancel": "Cancel",
+      "confirm": "Delete"
+    }
+  }
+}

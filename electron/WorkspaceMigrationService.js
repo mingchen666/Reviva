@@ -1,8 +1,9 @@
 import path from 'node:path'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
+import { workspaceError, workspaceFailure } from './workspaceError.js'
 
-const DATA_DIRS = ['docs', 'notes', 'wikis', 'context', 'agents', 'skills']
+const DATA_DIRS = ['docs', 'learning-space', 'notes', 'wikis', 'context', 'agents', 'skills']
 const META_DIR = '.reviva'
 const EXCLUDED_META_FILES = new Set([
   'config.json',
@@ -36,7 +37,7 @@ async function collectStats(rootPath, filter = () => true) {
       const nextRelative = relativePath ? path.join(relativePath, entry.name) : entry.name
       if (!filter(nextRelative, entry)) continue
       const absolute = path.join(currentPath, entry.name)
-      if (entry.isSymbolicLink()) throw new Error(`迁移目录包含不支持的符号链接: ${nextRelative}`)
+      if (entry.isSymbolicLink()) throw workspaceError('symlink', `迁移目录包含不支持的符号链接: ${nextRelative}`, { path: nextRelative })
       if (entry.isDirectory()) await walk(absolute, nextRelative)
       else if (entry.isFile()) {
         const stat = await fs.promises.stat(absolute)
@@ -76,15 +77,15 @@ export class WorkspaceMigrationService {
   async cleanupFailed(targetRoot) {
     const target = path.resolve(targetRoot)
     const statePath = path.join(target, META_DIR, 'migration-state.json')
-    if (!await pathExists(statePath)) throw new Error('未找到失败迁移记录')
+    if (!await pathExists(statePath)) throw workspaceError('noFailedMigration', '未找到失败迁移记录')
     let state
     try {
       state = JSON.parse(await fs.promises.readFile(statePath, 'utf-8'))
     } catch {
-      throw new Error('迁移状态文件损坏，无法安全清理')
+      throw workspaceError('unsafeCleanup', '迁移状态文件损坏，无法安全清理')
     }
     if (state.status !== 'failed' || path.resolve(state.targetRoot || '') !== target) {
-      throw new Error('该目录不是可清理的失败迁移目标')
+      throw workspaceError('wrongTarget', '该目录不是可清理的失败迁移目标')
     }
     for (const dirName of DATA_DIRS) {
       await fs.promises.rm(path.join(target, dirName), { recursive: true, force: true })
@@ -96,14 +97,14 @@ export class WorkspaceMigrationService {
   async _assertTarget(sourceRoot, targetRoot) {
     const source = path.resolve(sourceRoot)
     const target = path.resolve(targetRoot)
-    if (source === target) throw new Error('迁移目标不能与当前工作空间相同')
-    if (isWithin(source, target) || isWithin(target, source)) throw new Error('源目录与目标目录不能互相嵌套')
+    if (source === target) throw workspaceError('sameTarget', '迁移目标不能与当前工作空间相同')
+    if (isWithin(source, target) || isWithin(target, source)) throw workspaceError('nestedTarget', '源目录与目标目录不能互相嵌套')
     const reserved = [...DATA_DIRS, META_DIR]
     const conflicts = []
     for (const name of reserved) {
       if (await pathExists(path.join(target, name))) conflicts.push(name)
     }
-    if (conflicts.length) throw new Error(`目标目录存在冲突内容: ${conflicts.join('、')}`)
+    if (conflicts.length) throw workspaceError('conflicts', `目标目录存在冲突内容: ${conflicts.join('、')}`, { paths: conflicts })
     return { source, target }
   }
 
@@ -112,9 +113,9 @@ export class WorkspaceMigrationService {
     try {
       const stat = await fs.promises.statfs(targetRoot)
       const available = Number(stat.bavail) * Number(stat.bsize)
-      if (Number.isFinite(available) && available < requiredBytes * 1.1) throw new Error('目标磁盘可用空间不足')
+      if (Number.isFinite(available) && available < requiredBytes * 1.1) throw workspaceError('diskSpace', '目标磁盘可用空间不足')
     } catch (error) {
-      if (error.message === '目标磁盘可用空间不足') throw error
+      if (error.errorCode === 'diskSpace') throw error
     }
   }
 
@@ -172,7 +173,7 @@ export class WorkspaceMigrationService {
         const entries = await fs.promises.readdir(sourceMeta, { withFileTypes: true })
         for (const entry of entries) {
           if (EXCLUDED_META_FILES.has(entry.name.toLowerCase())) continue
-          if (entry.isSymbolicLink()) throw new Error(`迁移目录包含不支持的符号链接: .reviva/${entry.name}`)
+          if (entry.isSymbolicLink()) throw workspaceError('symlink', `迁移目录包含不支持的符号链接: .reviva/${entry.name}`, { path: `.reviva/${entry.name}` })
           await fs.promises.cp(path.join(sourceMeta, entry.name), path.join(target, META_DIR, entry.name), {
             recursive: entry.isDirectory(),
             force: false,
@@ -193,10 +194,10 @@ export class WorkspaceMigrationService {
       targetStats.files += targetMetaStats.files
       targetStats.bytes += targetMetaStats.bytes
       if (sourceStats.files !== targetStats.files || sourceStats.bytes !== targetStats.bytes) {
-        throw new Error('迁移文件校验失败，文件数量或大小不一致')
+        throw workspaceError('fileMismatch', '迁移文件校验失败，文件数量或大小不一致')
       }
       const integrity = this._db.constructor.checkDatabaseIntegrity(path.join(target, META_DIR, 'reviva.db'))
-      if (!integrity.ok) throw new Error(`迁移数据库校验失败: ${integrity.error}`)
+      if (!integrity.ok) throw workspaceError('migrationDatabase', `迁移数据库校验失败: ${integrity.error}`)
 
       const config = await this._registry.ensureWorkspaceConfig(target, { workspaceId, name, createdAt })
       await fs.promises.mkdir(path.join(target, META_DIR, 'trash'), { recursive: true })
@@ -220,7 +221,7 @@ export class WorkspaceMigrationService {
     } catch (error) {
       await this._writeState(target, { ...stateBase, status: 'failed', stage: 'failed', error: error.message }).catch(() => {})
       this._emit('failed', 100, error.message)
-      return { success: false, error: error.message, targetRoot: target }
+      return { success: false, ...workspaceFailure(error), targetRoot: target }
     }
   }
 }

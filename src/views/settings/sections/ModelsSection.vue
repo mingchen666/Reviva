@@ -7,6 +7,7 @@ import { useUserProfileStore } from '@/stores/userProfile'
 import { cloudLlmApi } from '@/apis/cloudLlm'
 import MsModal from '@/components/MsModal/MsModal.vue'
 import { useMessage } from '@/components/MsMessage/useMessage'
+import { t, resolvedLocale } from '@/i18n'
 import ProviderSidebar from './model-components/ProviderSidebar.vue'
 import ProviderHeader from './model-components/ProviderHeader.vue'
 import ProviderConfigPanel from './model-components/ProviderConfigPanel.vue'
@@ -19,6 +20,7 @@ const settingsStore = useSettingsStore()
 const userStore = useUserStore()
 const userProfileStore = useUserProfileStore()
 const msg = useMessage()
+const copy = (key, params) => t(`settings.models.${key}`, params)
 const isDark = computed(() => appStore.isDark)
 const accentHex = computed(() => settingsStore.currentAccentHex)
 
@@ -123,39 +125,39 @@ const canFetchModels = computed(() => {
 const officialStatus = computed(() => {
   if (!userStore.isLoggedIn) {
     return {
-      label: '未登录',
-      desc: '登录后同步余额、官方 Key 和调用记录',
+      label: copy('official.status.loggedOut'),
+      desc: copy('official.status.loggedOutDesc'),
       icon: 'ri-user-3-line',
       className: isDark.value ? 'text-amber-400 bg-amber-400/8 border border-amber-400/20' : 'text-amber-600 bg-amber-50 border border-amber-100',
     }
   }
   if (officialKeyLoading.value || officialBalanceLoading.value || fetchingModels.value) {
     return {
-      label: '同步中',
-      desc: '正在刷新官方服务状态',
+      label: copy('official.status.syncing'),
+      desc: copy('official.status.syncingDesc'),
       icon: 'ri-loader-4-line',
       className: isDark.value ? 'text-sky-400 bg-sky-400/8 border border-sky-400/20' : 'text-sky-600 bg-sky-50 border border-sky-100',
     }
   }
   if (!selectedProvider.value?.apiKey) {
     return {
-      label: '待创建 Key',
-      desc: '点击重置 Key 创建官方调用凭证',
+      label: copy('official.status.keyPending'),
+      desc: copy('official.status.keyPendingDesc'),
       icon: 'ri-key-2-line',
       className: isDark.value ? 'text-amber-400 bg-amber-400/8 border border-amber-400/20' : 'text-amber-600 bg-amber-50 border border-amber-100',
     }
   }
   if (officialBalance.value <= 0) {
     return {
-      label: '余额不足',
-      desc: '积分余额为 0，调用会被云端拒绝',
+      label: copy('official.status.lowBalance'),
+      desc: copy('official.status.lowBalanceDesc'),
       icon: 'ri-error-warning-line',
       className: isDark.value ? 'text-red-400 bg-red-400/8 border border-red-400/20' : 'text-red-600 bg-red-50 border border-red-100',
     }
   }
   return {
-    label: '可用',
-    desc: '官方模型服务已就绪',
+    label: copy('official.status.available'),
+    desc: copy('official.status.availableDesc'),
     icon: 'ri-checkbox-circle-line',
     className: isDark.value ? 'text-emerald-400 bg-emerald-400/8 border border-emerald-400/20' : 'text-emerald-600 bg-emerald-50 border border-emerald-100',
   }
@@ -180,16 +182,16 @@ const enabledModels = computed(() => {
 
 // Capability visual map
 const CAPABILITY_META = {
-  tool_calling: { icon: 'ri-tools-line', label: '工具', darkClass: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20', lightClass: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
-  vision: { icon: 'ri-eye-line', label: '视觉', darkClass: 'text-sky-400 bg-sky-400/10 border-sky-400/20', lightClass: 'text-sky-600 bg-sky-50 border-sky-200' },
-  search: { icon: 'ri-search-line', label: '搜索', darkClass: 'text-amber-400 bg-amber-400/10 border-amber-400/20', lightClass: 'text-amber-600 bg-amber-50 border-amber-200' },
-  vector: { icon: 'ri-database-2-line', label: '向量', darkClass: 'text-violet-400 bg-violet-400/10 border-violet-400/20', lightClass: 'text-violet-600 bg-violet-50 border-violet-200' },
-  reranking: { icon: 'ri-sort-desc', label: '重排序', darkClass: 'text-pink-400 bg-pink-400/10 border-pink-400/20', lightClass: 'text-pink-600 bg-pink-50 border-pink-200' },
+  tool_calling: { icon: 'ri-tools-line', label: copy('capabilities.tool_calling'), darkClass: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20', lightClass: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
+  vision: { icon: 'ri-eye-line', label: copy('capabilities.vision'), darkClass: 'text-sky-400 bg-sky-400/10 border-sky-400/20', lightClass: 'text-sky-600 bg-sky-50 border-sky-200' },
+  search: { icon: 'ri-search-line', label: copy('capabilities.search'), darkClass: 'text-amber-400 bg-amber-400/10 border-amber-400/20', lightClass: 'text-amber-600 bg-amber-50 border-amber-200' },
+  vector: { icon: 'ri-database-2-line', label: copy('capabilities.vector'), darkClass: 'text-violet-400 bg-violet-400/10 border-violet-400/20', lightClass: 'text-violet-600 bg-violet-50 border-violet-200' },
+  reranking: { icon: 'ri-sort-desc', label: copy('capabilities.reranking'), darkClass: 'text-pink-400 bg-pink-400/10 border-pink-400/20', lightClass: 'text-pink-600 bg-pink-50 border-pink-200' },
 }
 
 function tierLabel(tier) {
-  const map = { flagship: '旗舰', balanced: '均衡', fast: '轻量', embedding: '向量' }
-  return map[tier] || tier
+  const map = { flagship: 'tiers.flagship', balanced: 'tiers.balanced', fast: 'tiers.fast', embedding: 'tiers.embedding' }
+  return map[tier] ? copy(map[tier]) : tier
 }
 
 function tierColor(tier) {
@@ -259,12 +261,12 @@ function copyApiKey(providerId) {
   const p = settingsStore.providers.find(p => p.id === providerId)
   if (!p?.apiKey) return
   if (!navigator.clipboard?.writeText) {
-    msg.error('当前环境不支持剪贴板')
+    msg.error(copy('messages.clipboardUnsupported'))
     return
   }
   navigator.clipboard.writeText(p.apiKey)
-    .then(() => msg.success('API Key 已复制'))
-    .catch(() => msg.error('复制失败'))
+    .then(() => msg.success(copy('messages.apiKeyCopied')))
+    .catch(() => msg.error(copy('messages.copyFailed')))
 }
 
 function onApiKeyInput(providerId) {
@@ -283,7 +285,7 @@ function onBaseUrlInput() {
 let _autoSaveTimer = null
 async function saveProvidersOrThrow() {
   const ok = await settingsStore.saveProviders()
-  if (!ok) throw new Error('模型服务配置保存失败')
+  if (!ok) throw new Error(copy('messages.saveFailed'))
 }
 
 function debouncedAutoSave() {
@@ -294,7 +296,7 @@ function debouncedAutoSave() {
       await saveProvidersOrThrow()
       hasUnsavedChanges.value = false
     } catch (e) {
-      msg.error(e.message || '自动保存失败', { title: '保存失败', duration: 4000 })
+      msg.error(e.message || copy('messages.autoSaveFailed'), { title: copy('messages.saveFailedTitle'), duration: 4000 })
     }
   }, 1500)
 }
@@ -326,7 +328,7 @@ function openTestModal() {
 
 async function runTestConnection() {
   if (!selectedProvider.value || !testModelId.value || !settingsStore.providerConfigured(selectedProvider.value)) {
-    testResult.value = { success: false, error: '请先填写 API Key、Base URL 并选择模型' }
+    testResult.value = { success: false, error: copy('messages.fillTestRequirements') }
     return
   }
   testLoading.value = true
@@ -339,7 +341,7 @@ async function runTestConnection() {
       testModelId.value,
       providerApiFormat(selectedProvider.value)
     )
-    testResult.value = result || { success: false, error: '测试失败' }
+    testResult.value = result || { success: false, error: copy('messages.testFailed') }
   } catch (e) {
     testResult.value = { success: false, error: e.message }
   }
@@ -352,7 +354,7 @@ async function fetchModelList() {
     return
   }
   if (!selectedProvider.value || !settingsStore.providerConfigured(selectedProvider.value)) {
-    fetchError.value = !selectedProvider.value?.apiKey ? '请先填写 API Key' : '请先填写 Base URL'
+    fetchError.value = !selectedProvider.value?.apiKey ? copy('messages.apiKeyRequired') : copy('messages.baseUrlRequired')
     return
   }
   fetchingModels.value = true
@@ -365,7 +367,7 @@ async function fetchModelList() {
       providerApiFormat(selectedProvider.value)
     )
     if (!result) {
-      fetchError.value = 'API 不可用'
+      fetchError.value = copy('messages.apiUnavailable')
     } else if (result.success) {
       fetchedModels.value = result.models || []
       fetchSearchQuery.value = ''
@@ -375,7 +377,7 @@ async function fetchModelList() {
       )
       showFetchModal.value = true
     } else {
-      fetchError.value = result.error || '获取失败'
+      fetchError.value = result.error || copy('messages.fetchFailed')
     }
   } catch (e) {
     fetchError.value = e.message
@@ -386,7 +388,7 @@ async function fetchModelList() {
 async function fetchOfficialModelList({ silent = false } = {}) {
   if (!selectedProvider.value?.official) return
   if (!userStore.isLoggedIn) {
-    fetchError.value = '登录后可获取官方模型列表'
+    fetchError.value = copy('messages.loginToFetchOfficial')
     return
   }
   const providerId = selectedProvider.value.id
@@ -403,7 +405,7 @@ async function fetchOfficialModelList({ silent = false } = {}) {
     await saveProvidersOrThrow()
     officialModelsLoaded.value = true
   } catch (e) {
-    fetchError.value = e.message || '获取官方模型失败'
+    fetchError.value = e.message || copy('messages.fetchOfficialFailed')
   } finally {
     fetchingModels.value = false
   }
@@ -492,7 +494,7 @@ async function loadOfficialApiKey({ silent = false } = {}) {
       await saveProvidersOrThrow()
     }
   } catch (e) {
-    officialKeyError.value = e.message || '获取官方 Key 状态失败'
+    officialKeyError.value = e.message || copy('messages.officialKeyStatusFailed')
   } finally {
     officialKeyLoading.value = false
   }
@@ -501,7 +503,7 @@ async function loadOfficialApiKey({ silent = false } = {}) {
 async function resetOfficialApiKey() {
   if (!selectedProvider.value?.official) return
   if (!userStore.isLoggedIn) {
-    officialKeyError.value = '请先登录后再重置官方 Key'
+    officialKeyError.value = copy('messages.loginToResetOfficialKey')
     return
   }
   officialKeyLoading.value = true
@@ -517,9 +519,9 @@ async function resetOfficialApiKey() {
     if (oldKeyId && oldKeyId !== provider.apiKeyId) {
       cloudLlmApi.deleteApiKey(oldKeyId).catch(() => {})
     }
-    msg.success('官方模型 Key 已重置')
+    msg.success(copy('messages.officialKeyReset'))
   } catch (e) {
-    officialKeyError.value = e.message || '重置官方 Key 失败'
+    officialKeyError.value = e.message || copy('messages.officialKeyResetFailed')
     msg.error(officialKeyError.value)
   } finally {
     officialKeyLoading.value = false
@@ -560,7 +562,7 @@ function confirmFetchAdd() {
   hasUnsavedChanges.value = true
   debouncedAutoSave()
   showFetchModal.value = false
-  msg.info(`已添加 ${modelsToAdd.length} 个模型，点击保存生效`)
+  msg.info(copy('messages.modelsAdded', { count: modelsToAdd.length }))
 }
 
 // Delete
@@ -578,11 +580,11 @@ async function confirmDeleteModel() {
   try {
     await saveProvidersOrThrow()
     hasUnsavedChanges.value = false
-    msg.success('模型已删除')
+    msg.success(copy('messages.modelDeleted'))
     pendingDeleteModel.value = null
   } catch (e) {
     hasUnsavedChanges.value = true
-    msg.error(e.message || '删除后保存失败', { title: '保存失败', duration: 4000 })
+    msg.error(e.message || copy('messages.deleteSaveFailed'), { title: copy('messages.saveFailedTitle'), duration: 4000 })
   }
 }
 
@@ -617,7 +619,7 @@ function confirmAddModel() {
   hasUnsavedChanges.value = true
   debouncedAutoSave()
   showAddModal.value = false
-  msg.success('模型已添加，点击保存生效')
+  msg.success(copy('messages.modelAdded'))
 }
 
 // Add provider
@@ -635,7 +637,7 @@ function confirmAddProvider() {
     hasUnsavedChanges.value = true
     debouncedAutoSave()
     showAddProviderModal.value = false
-    msg.success('已添加模型服务商，请填写 API Key 和 Base URL')
+    msg.success(copy('messages.providerAdded'))
   }
 }
 
@@ -656,11 +658,11 @@ async function confirmDeleteProvider() {
       selectedProviderId.value = first ? first.id : null
     }
     hasUnsavedChanges.value = false
-    msg.success('服务商已删除')
+    msg.success(copy('messages.providerDeleted'))
     pendingDeleteProvider.value = null
   } catch (e) {
     hasUnsavedChanges.value = true
-    msg.error(e.message || '删除后保存失败', { title: '保存失败', duration: 4000 })
+    msg.error(e.message || copy('messages.deleteSaveFailed'), { title: copy('messages.saveFailedTitle'), duration: 4000 })
   }
 }
 
@@ -702,7 +704,7 @@ function confirmEditModel() {
   hasUnsavedChanges.value = true
   debouncedAutoSave()
   showEditModal.value = false
-  msg.success('模型修改已暂存，点击保存生效')
+  msg.success(copy('messages.modelEdited'))
 }
 
 const filteredFetchedModels = computed(() => {
@@ -783,7 +785,7 @@ async function loadUsageRecords({ page = 1, append = false, silent = false } = {
     usageRecordsTotal.value = result?.total ?? usageRecords.value.length
     usageRecordsHasNext.value = !!result?.has_next
   } catch (e) {
-    usageRecordsError.value = e.message || '获取调用记录失败'
+    usageRecordsError.value = e.message || copy('messages.usageFetchFailed')
   } finally {
     usageRecordsLoading.value = false
   }
@@ -799,20 +801,20 @@ function loadMoreUsageRecords() {
 }
 
 function costUnitLabel(model) {
-  return model?.billingUnit === 'points' ? '积分/1M' : '元/1M'
+  return copy(model?.billingUnit === 'points' ? 'costUnits.points' : 'costUnits.cny')
 }
 
 function providerConfigHint() {
   if (!selectedProvider.value) return ''
   if (isOfficialProvider.value) {
-    if (!userStore.isLoggedIn) return '登录后可使用官方模型服务，调用将按积分余额计费'
-    if (!selectedProvider.value.apiKey) return '点击“重置 Key”创建官方调用 Key 后即可在应用内使用'
+    if (!userStore.isLoggedIn) return copy('config.hint.officialLogin')
+    if (!selectedProvider.value.apiKey) return copy('config.hint.officialKey')
     return ''
   }
-  if (!selectedProvider.value.baseUrl) return '请填写 Base URL 后即可使用全部功能'
+  if (!selectedProvider.value.baseUrl) return copy('config.hint.baseUrl')
   if (!selectedProvider.value.apiKey) return selectedProvider.value.local
-    ? '请填写 API Key 后即可使用全部功能；本地服务可填写任意值，例如 ollama'
-    : '请填写 API Key 后即可使用全部功能'
+    ? copy('config.hint.localApiKey')
+    : copy('config.hint.apiKey')
   return ''
 }
 
@@ -834,26 +836,26 @@ function selectApiFormat(format) {
 function baseUrlHelpText(provider) {
   const format = providerApiFormat(provider)
   if (format === 'anthropic') {
-    return '可填写 Claude 官方 API 或兼容 Anthropic Messages API 的代理网关地址；点击“恢复默认”可回到内置 URL。'
+    return copy('config.baseUrlHelp.anthropic')
   }
   if (format === 'openai_responses') {
-    return '可填写 OpenAI 官方 API 或兼容 Responses API 的网关地址，通常保留到 /v1；点击“恢复默认”可回到内置 URL。'
+    return copy('config.baseUrlHelp.responses')
   }
-  return '可填写 Ollama、LM Studio、代理网关或其他 OpenAI-compatible 服务地址；点击“恢复默认”可回到内置 URL。'
+  return copy('config.baseUrlHelp.chat')
 }
 
 
 
 // Cost fields config for edit/add modals
 const COST_FIELDS = [
-  { key: 'costInput', label: '输入', icon: 'ri-arrow-down-line', placeholder: '0' },
-  { key: 'costOutput', label: '输出', icon: 'ri-arrow-up-line', placeholder: '0' },
-  { key: 'costCacheRead', label: '缓存输入', icon: 'ri-database-2-line', placeholder: '0' },
+  { key: 'costInput', label: copy('costUnits.fields.input'), icon: 'ri-arrow-down-line', placeholder: '0' },
+  { key: 'costOutput', label: copy('costUnits.fields.output'), icon: 'ri-arrow-up-line', placeholder: '0' },
+  { key: 'costCacheRead', label: copy('costUnits.fields.cacheRead'), icon: 'ri-database-2-line', placeholder: '0' },
 ]
 </script>
 
 <template>
-  <div class="flex h-full overflow-hidden">
+  <div class="model-settings-page flex h-full overflow-hidden">
     <ProviderSidebar
       :providers="settingsStore.providers"
       :selected-provider-id="selectedProviderId"
@@ -867,7 +869,7 @@ const COST_FIELDS = [
     />
 
     <!-- Right Panel -->
-    <div class="flex-1 overflow-y-auto relative">
+    <div class="model-provider-content flex-1 overflow-y-auto relative">
       <template v-if="selectedProvider">
 <div class="max-w-4xl mx-auto px-4 lg:px-6 py-4 space-y-4">
   <ProviderHeader
@@ -878,7 +880,7 @@ const COST_FIELDS = [
     @delete-provider="requestDeleteProvider"
   />
 
-  <!-- [占位] 官方服务商 -  -->
+  <!-- Official provider placeholder -->
   <div v-if="isOfficialProvider"
     class="rounded-xl border py-16 flex flex-col items-center justify-center gap-3 select-none"
     :class="isDark ? 'border-bdr' : 'border-bdrF'">
@@ -887,15 +889,15 @@ const COST_FIELDS = [
       <i class="ri-rocket-2-line text-[26px]" :class="isDark ? 'text-brand-400' : 'text-brand-500'" />
     </div>
     <p class="text-[15px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
-      官方模型服务即将上线
+      {{ copy('official.placeholder.title') }}
     </p>
     <p class="text-[12px] max-w-[280px] text-center leading-relaxed"
       :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-      我们正在打磨云端模型调用、积分计费与用量统计等能力，敬请期待。
+      {{ copy('official.placeholder.description') }}
     </p>
     <span class="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium"
       :class="isDark ? 'bg-amber-400/8 text-amber-400 border border-amber-400/20' : 'bg-amber-50 text-amber-600 border border-amber-200'">
-      <i class="ri-time-line text-[12px]" />Coming Soon
+      <i class="ri-time-line text-[12px]" />{{ copy('official.placeholder.comingSoon') }}
     </span>
   </div>
 
@@ -948,11 +950,12 @@ const COST_FIELDS = [
     </span>
   </div>
 
-  <!-- 官方模式下隐藏模型列表 -->
+  <!-- The official provider uses its own model list. -->
   <ModelList
     v-if="!isOfficialProvider"
     :provider="selectedProvider"
     :is-dark="isDark"
+    :is-english="resolvedLocale === 'en'"
     :accent-hex="accentHex"
     :is-official-provider="false"
     :official-models-loaded="false"
@@ -1000,54 +1003,54 @@ const COST_FIELDS = [
       <div v-else class="flex items-center justify-center h-full">
         <div class="text-center">
           <i class="ri-cpu-line text-[40px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <p class="text-[13px] mt-3" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">请从左侧选择一个服务商</p>
+          <p class="text-[13px] mt-3" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('empty.selectProvider') }}</p>
         </div>
       </div>
     </div>
 
-    <!-- Delete Confirmation Modal -->
+    <!-- Model deletion confirmation -->
     <MsModal v-if="showDeleteModal" v-model:show="showDeleteModal" :width="360" :show-footer="true">
       <template #header>
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-red-400/8' : 'bg-red-50'">
             <i class="ri-delete-bin-line text-[16px] text-red-400" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">删除模型</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('modals.deleteModel.title') }}</span>
         </div>
       </template>
       <p class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-        确定要从 {{ pendingDeleteModel?.providerName }} 删除模型 <strong>{{ pendingDeleteModel?.modelName }}</strong> 吗？删除后需要重新获取或手动添加。
+        {{ copy('modals.deleteModel.message', { provider: pendingDeleteModel?.providerName, model: pendingDeleteModel?.modelName }) }}
       </p>
       <template #footer="{ close }">
         <button @click="close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
-        <button @click="confirmDeleteModel(); close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors bg-red-500 text-white hover:bg-red-600">确认删除</button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ copy('modals.deleteModel.cancel') }}</button>
+        <button @click="confirmDeleteModel(); close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors bg-red-500 text-white hover:bg-red-600">{{ copy('modals.deleteModel.confirm') }}</button>
       </template>
     </MsModal>
 
-    <!-- Test Connection Modal -->
+    <!-- Connection test modal -->
     <MsModal v-if="showTestModal" v-model:show="showTestModal" :width="400" :show-footer="true">
       <template #header>
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-brand-400/8' : 'bg-brand-50'">
             <i class="ri-link text-[16px]" :class="isDark ? 'text-brand-400' : 'text-brand-600'" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">测试模型连接</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('modals.test.title') }}</span>
         </div>
       </template>
 
       <div class="space-y-4">
         <div>
-          <label class="text-[11px] font-medium mb-1.5 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">选择测试模型</label>
+          <label class="text-[11px] font-medium mb-1.5 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.test.chooseModel') }}</label>
           <NSelect :value="testModelId" @update:value="v => testModelId = v"
             :options="enabledModels.map(m => ({ label: m.name, value: m.id }))"
             size="small"
-            placeholder="选择一个已启用的模型" />
+            :placeholder="copy('modals.test.selectEnabled')" />
         </div>
 
         <div v-if="testLoading" class="flex items-center gap-2 py-3">
           <div class="w-5 h-5 border-2 rounded-full animate-spin" :class="isDark ? 'border-brand-400 border-t-transparent' : 'border-brand-500 border-t-transparent'" />
-          <span class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">正在测试...</span>
+          <span class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.test.testing') }}</span>
         </div>
 
         <div v-else-if="testResult" class="rounded-lg p-3" :class="testResult.success
@@ -1056,7 +1059,7 @@ const COST_FIELDS = [
           <div class="flex items-center gap-2 mb-1">
             <i :class="testResult.success ? 'ri-checkbox-circle-line text-emerald-400' : 'ri-error-warning-line text-red-400'" class="text-[16px]" />
             <span class="text-[13px] font-semibold" :class="testResult.success ? (isDark ? 'text-emerald-400' : 'text-emerald-600') : (isDark ? 'text-red-400' : 'text-red-600')">
-              {{ testResult.success ? '连接成功' : '连接失败' }}
+              {{ copy(testResult.success ? 'modals.test.connected' : 'modals.test.failed') }}
             </span>
             <span v-if="testResult.latencyMs" class="ctx-pill" :class="isDark ? 'text-wt-dim bg-d0 border border-bdr' : 'text-lt-aux bg-l2 border border-bdrF'">
               {{ testResult.latencyMs }}ms
@@ -1066,40 +1069,40 @@ const COST_FIELDS = [
         </div>
 
         <div v-else class="flex items-center justify-center py-4">
-          <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">选择模型后点击测试</span>
+          <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('modals.test.idle') }}</span>
         </div>
       </div>
 
       <template #footer="{ close }">
         <button @click="close()" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">关闭</button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ copy('modals.test.close') }}</button>
         <button @click="runTestConnection" :disabled="testLoading || !testModelId" class="px-4 py-2 rounded-lg text-[11px] font-medium transition-colors"
           :class="(testLoading || !testModelId)
             ? (isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux')
             : (isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600')">
-          {{ testLoading ? '测试中...' : '开始测试' }}
+          {{ copy(testLoading ? 'modals.test.testingButton' : 'modals.test.start') }}
         </button>
       </template>
     </MsModal>
 
-    <!-- Fetch Models Modal -->
+    <!-- Fetched models selection -->
     <MsModal v-if="showFetchModal" v-model:show="showFetchModal" :width="560" :show-footer="true">
       <template #header>
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-agent-400/8' : 'bg-agent-50'">
             <i class="ri-download-cloud-line text-[16px] text-agent-400" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">获取模型列表</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('modals.fetch.title') }}</span>
         </div>
       </template>
 
       <div class="space-y-3">
         <p class="text-[12px]" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-          从 {{ selectedProvider?.name }} 获取到 {{ fetchedModels.length }} 个模型，选择要添加的模型：
+          {{ copy('modals.fetch.description', { provider: selectedProvider?.name, count: fetchedModels.length }) }}
         </p>
         <div class="relative">
           <i class="ri-search-line absolute left-2.5 top-[8px] text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'" />
-          <input v-model="fetchSearchQuery" type="text" placeholder="搜索模型..."
+          <input v-model="fetchSearchQuery" type="text" :placeholder="copy('modals.fetch.search')"
             class="w-full h-8 rounded-lg py-0 pl-7 pr-2 text-[12px] outline-none transition-colors"
             :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
         </div>
@@ -1114,8 +1117,8 @@ const COST_FIELDS = [
             <i v-if="fetchAllChecked" class="ri-check-line text-[12px] text-white" />
             <i v-else-if="fetchIndeterminate" class="ri-subtract-line text-[12px]" :class="isDark ? 'text-brand-400' : 'text-brand-600'" />
           </div>
-          <span class="text-[12px] cursor-pointer select-none font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'" @click="toggleFetchSelectAll">全选</span>
-          <span class="text-[11px] ml-auto" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">已选 {{ fetchSelectedIds.length }} / 可选 {{ fetchSelectableModels.length }}</span>
+          <span class="text-[12px] cursor-pointer select-none font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'" @click="toggleFetchSelectAll">{{ copy('modals.fetch.selectAll') }}</span>
+          <span class="text-[11px] ml-auto" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('modals.fetch.selectedAvailable', { selected: fetchSelectedIds.length, available: fetchSelectableModels.length }) }}</span>
         </div>
         <div class="max-h-[300px] overflow-y-auto space-y-0.5">
           <div v-for="model in filteredFetchedModels" :key="model.id"
@@ -1153,81 +1156,81 @@ const COST_FIELDS = [
                 {{ model.maxOutput }}
               </span>
             </div>
-            <span v-if="existingModelIds.includes(model.id)" class="ctx-pill shrink-0" :class="isDark ? 'text-wt-dim bg-d4 border border-bdr' : 'text-lt-aux bg-l4 border border-bdrF'">已添加</span>
+            <span v-if="existingModelIds.includes(model.id)" class="ctx-pill shrink-0" :class="isDark ? 'text-wt-dim bg-d4 border border-bdr' : 'text-lt-aux bg-l4 border border-bdrF'">{{ copy('models.existing') }}</span>
           </div>
           <div v-if="filteredFetchedModels.length === 0" class="text-center py-6">
-            <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">无匹配模型</span>
+            <span class="text-[12px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('models.noMatch') }}</span>
           </div>
         </div>
       </div>
 
       <template #footer="{ close }">
         <div class="flex-1 text-[11px]" :class="isDark ? 'text-brand-400' : 'text-brand-600'">
-          <span v-if="fetchSelectedIds.length > 0">已选择 {{ fetchSelectedIds.length }} 个模型</span>
+          <span v-if="fetchSelectedIds.length > 0">{{ copy('modals.fetch.selectedCount', { count: fetchSelectedIds.length }) }}</span>
         </div>
         <button @click="close()" class="px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ copy('modals.fetch.cancel') }}</button>
         <button @click="confirmFetchAdd(); close()" :disabled="fetchSelectedIds.length === 0"
           class="px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
           :class="fetchSelectedIds.length === 0
             ? (isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux')
             : (isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600')">
-          添加选中 ({{ fetchSelectedIds.length }})
+          {{ copy('modals.fetch.addSelected', { count: fetchSelectedIds.length }) }}
         </button>
       </template>
     </MsModal>
 
-    <!-- Add Model Modal -->
+    <!-- Add model modal -->
     <MsModal v-if="showAddModal" v-model:show="showAddModal" :width="460" :show-footer="true">
       <template #header>
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-violet-400/8' : 'bg-violet-50'">
             <i class="ri-add-line text-[16px] text-violet-400" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">手动添加模型</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('modals.addModel.title') }}</span>
         </div>
       </template>
 
       <div class="space-y-3">
         <div>
-          <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型 ID</label>
-          <input v-model="addForm.id" type="text" placeholder="如 gpt-4o-2024-08-06"
+          <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.id') }}</label>
+          <input v-model="addForm.id" type="text" :placeholder="copy('modals.addModel.idPlaceholder')"
             class="w-full h-8 rounded-lg px-3 text-[13.5px] font-mono outline-none transition-colors"
             :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
         </div>
         <div>
-          <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">显示名称</label>
-          <input v-model="addForm.name" type="text" placeholder="如 GPT-4o (2024-08)"
+          <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.displayName') }}</label>
+          <input v-model="addForm.name" type="text" :placeholder="copy('modals.addModel.namePlaceholder')"
             class="w-full h-8 rounded-lg px-3 text-[13.5px] outline-none transition-colors"
             :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
         </div>
         <div class="flex items-center gap-3">
           <div class="flex-1">
-            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">上下文大小</label>
-            <input v-model="addForm.ctx" type="text" placeholder="如 128K"
+            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.contextSize') }}</label>
+            <input v-model="addForm.ctx" type="text" :placeholder="copy('modals.addModel.contextPlaceholder')"
               class="w-full h-8 rounded-lg px-3 text-[13.5px] outline-none transition-colors"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
           </div>
           <div class="flex-1">
-            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">最大输出</label>
-            <input v-model="addForm.maxOutput" type="text" placeholder="如 16K"
+            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.maxOutput') }}</label>
+            <input v-model="addForm.maxOutput" type="text" :placeholder="copy('modals.addModel.maxOutputPlaceholder')"
               class="w-full h-8 rounded-lg px-3 text-[13.5px] outline-none transition-colors"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
           </div>
           <div class="flex-1">
-            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">层级</label>
+            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.tier') }}</label>
             <select v-model="addForm.tier"
               class="w-full h-8 rounded-lg px-3 text-[13px] outline-none transition-colors appearance-none"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub focus:border-brand-400'">
-              <option value="flagship">旗舰</option>
-              <option value="balanced">均衡</option>
-              <option value="fast">轻量</option>
-              <option value="embedding">向量</option>
+              <option value="flagship">{{ copy('tiers.flagship') }}</option>
+              <option value="balanced">{{ copy('tiers.balanced') }}</option>
+              <option value="fast">{{ copy('tiers.fast') }}</option>
+              <option value="embedding">{{ copy('tiers.embedding') }}</option>
             </select>
           </div>
         </div>
         <div>
-          <label class="text-[11px] font-medium mb-1.5 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型能力</label>
+          <label class="text-[11px] font-medium mb-1.5 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.capabilities') }}</label>
           <div class="flex items-center gap-2 flex-wrap">
             <button v-for="(meta, key) in CAPABILITY_META" :key="key" @click="toggleAddCapability(key)"
               class="flex items-center ctx-pill border cursor-pointer transition-colors"
@@ -1239,7 +1242,7 @@ const COST_FIELDS = [
         <!-- Cost fields -->
         <div>
           <label class="text-[11px] font-medium mb-1.5 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-            <i class="ri-money-cny-circle-line text-[12.5px]" />Token 成本（元 / 100万 tokens）
+            <i class="ri-money-cny-circle-line text-[12.5px]" />{{ copy('costUnits.editorLabel') }}
           </label>
           <div class="grid grid-cols-3 gap-2">
             <div v-for="field in COST_FIELDS" :key="field.key">
@@ -1257,68 +1260,68 @@ const COST_FIELDS = [
 
       <template #footer="{ close }">
         <button @click="close()" class="px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ copy('modals.addModel.cancel') }}</button>
         <button @click="confirmAddModel(); close()" :disabled="!addForm.id"
           class="px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
           :class="addForm.id
             ? (isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600')
             : (isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux')">
-          添加
+          {{ copy('modals.addModel.add') }}
         </button>
       </template>
     </MsModal>
 
-    <!-- Edit Model Modal -->
+    <!-- Edit model modal -->
     <MsModal v-if="showEditModal" v-model:show="showEditModal" :width="460" :show-footer="true">
       <template #header>
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-brand-400/8' : 'bg-brand-50'">
             <i class="ri-edit-line text-[16px]" :class="isDark ? 'text-brand-400' : 'text-brand-600'" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">编辑模型</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('modals.editModel.title') }}</span>
         </div>
       </template>
 
       <div class="space-y-3">
         <div>
-          <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型 ID</label>
+          <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.id') }}</label>
           <input :value="editForm.modelId" type="text" disabled
             class="w-full h-8 rounded-lg px-3 text-[13.5px] font-mono outline-none"
             :class="isDark ? 'bg-d4 text-wt-dim border border-d4' : 'bg-l4 text-lt-aux border border-l4'" />
         </div>
         <div>
-          <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">显示名称</label>
-          <input v-model="editForm.name" type="text" placeholder="模型显示名称"
+          <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.displayName') }}</label>
+          <input v-model="editForm.name" type="text" :placeholder="copy('modals.editModel.namePlaceholder')"
             class="w-full h-8 rounded-lg px-3 text-[13.5px] outline-none transition-colors"
             :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
         </div>
         <div class="flex items-center gap-3">
           <div class="flex-1">
-            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">上下文大小</label>
-            <input v-model="editForm.ctx" type="text" placeholder="如 128K"
+            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.contextSize') }}</label>
+            <input v-model="editForm.ctx" type="text" :placeholder="copy('modals.addModel.contextPlaceholder')"
               class="w-full h-8 rounded-lg px-3 text-[13px] outline-none transition-colors"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
           </div>
           <div class="flex-1">
-            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">最大输出</label>
-            <input v-model="editForm.maxOutput" type="text" placeholder="如 16K"
+            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.maxOutput') }}</label>
+            <input v-model="editForm.maxOutput" type="text" :placeholder="copy('modals.addModel.maxOutputPlaceholder')"
               class="w-full h-8 rounded-lg px-3 text-[13px] outline-none transition-colors"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
           </div>
           <div class="flex-1">
-            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">层级</label>
+            <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.tier') }}</label>
             <select v-model="editForm.tier"
               class="w-full h-8 rounded-lg px-3 text-[13px] outline-none transition-colors appearance-none"
               :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub focus:border-brand-400'">
-              <option value="flagship">旗舰</option>
-              <option value="balanced">均衡</option>
-              <option value="fast">轻量</option>
-              <option value="embedding">向量</option>
+              <option value="flagship">{{ copy('tiers.flagship') }}</option>
+              <option value="balanced">{{ copy('tiers.balanced') }}</option>
+              <option value="fast">{{ copy('tiers.fast') }}</option>
+              <option value="embedding">{{ copy('tiers.embedding') }}</option>
             </select>
           </div>
         </div>
         <div>
-          <label class="text-[11px] font-medium mb-1.5 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">模型能力</label>
+          <label class="text-[11px] font-medium mb-1.5 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addModel.capabilities') }}</label>
           <div class="flex items-center gap-2 flex-wrap">
             <button v-for="(meta, key) in CAPABILITY_META" :key="key" @click="toggleEditCapability(key)"
               class="ctx-pill flex items-center border cursor-pointer transition-colors"
@@ -1330,7 +1333,7 @@ const COST_FIELDS = [
         <!-- Cost fields -->
         <div>
           <label class="text-[11px] font-medium mb-1.5 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-            <i class="ri-money-cny-circle-line text-[12.5px]" />Token 成本（元 / 100万 tokens）
+            <i class="ri-money-cny-circle-line text-[12.5px]" />{{ copy('costUnits.editorLabel') }}
           </label>
           <div class="grid grid-cols-3 gap-2">
             <div v-for="field in COST_FIELDS" :key="field.key">
@@ -1348,65 +1351,65 @@ const COST_FIELDS = [
 
       <template #footer="{ close }">
         <button @click="close()" class="px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ copy('modals.editModel.cancel') }}</button>
         <button @click="confirmEditModel(); close()"
           class="px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
           :class="isDark ? 'bg-brand-400 text-d0 hover:bg-brand-500' : 'bg-brand-500 text-white hover:bg-brand-600'">
-          保存修改
+          {{ copy('modals.editModel.save') }}
         </button>
       </template>
     </MsModal>
 
-    <!-- Add Provider Modal -->
+    <!-- Add provider modal -->
     <MsModal v-if="showAddProviderModal" v-model:show="showAddProviderModal" :width="440" :show-footer="true">
       <template #header>
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-violet-400/8' : 'bg-violet-50'">
             <i class="ri-add-circle-line text-[16px] text-violet-400" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">添加模型服务商</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('modals.addProvider.title') }}</span>
         </div>
       </template>
       <div class="space-y-3">
         <div>
-          <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">请输入自定义服务商名称</label>
-          <input v-model="addProviderForm.name" type="text" placeholder="例如：Reviva模型服务商" @keyup.enter="confirmAddProvider"
+          <label class="text-[11px] font-medium mb-1 block" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('modals.addProvider.name') }}</label>
+          <input v-model="addProviderForm.name" type="text" :placeholder="copy('modals.addProvider.placeholder')" @keyup.enter="confirmAddProvider"
             class="w-full h-8 rounded-md px-3 text-[13.5px] outline-none transition-colors"
             :class="isDark ? 'bg-d0 border border-d4 text-wt-sub placeholder-wt-dim focus:border-brand-400/40' : 'bg-l2 border border-bdrL text-lt-sub placeholder-lt-aux focus:border-brand-400'" />
         </div>
       </div>
       <template #footer="{ close }">
         <button @click="close()" class="px-4 py-2 rounded-lg text-[12.5px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ copy('modals.addProvider.cancel') }}</button>
         <button @click="confirmAddProvider(); close()" :disabled="!addProviderForm.name.trim()"
           class="px-4 py-2 rounded-lg text-[12.5px] font-medium transition-colors"
           :class="!addProviderForm.name.trim()
             ? (isDark ? 'bg-d4 text-wt-dim' : 'bg-l4 text-lt-aux')
             : (isDark ? 'bg-violet-400 text-d0 hover:bg-violet-500' : 'bg-violet-500 text-white hover:bg-violet-600')">
-          添加
+          {{ copy('modals.addProvider.add') }}
         </button>
       </template>
     </MsModal>
 
-    <!-- Delete Provider Modal -->
+    <!-- Delete provider modal -->
     <MsModal v-if="showDeleteProviderModal" v-model:show="showDeleteProviderModal" :width="400" :show-footer="true">
       <template #header>
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="isDark ? 'bg-red-400/8' : 'bg-red-50'">
             <i class="ri-delete-bin-line text-[16px] text-red-400" />
           </div>
-          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">删除服务商</span>
+          <span class="text-[13px] font-bold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('modals.deleteProvider.title') }}</span>
         </div>
       </template>
       <p class="text-[13px] leading-relaxed" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
-        确认删除「{{ pendingDeleteProvider?.name }}」？该服务商及其下所有模型配置将被移除，此操作不可撤销。
+        {{ copy('modals.deleteProvider.message', { name: pendingDeleteProvider?.name }) }}
       </p>
       <template #footer="{ close }">
         <button @click="close()" class="px-4 py-2 rounded-lg text-[12px] font-medium transition-colors"
-          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">取消</button>
+          :class="isDark ? 'text-wt-sub hover:text-wt-main' : 'text-lt-sub hover:text-lt-main'">{{ copy('modals.deleteProvider.cancel') }}</button>
         <button @click="confirmDeleteProvider(); close()"
           class="px-4 py-2 rounded-lg text-[12px] font-medium transition-colors text-white bg-red-500 hover:bg-red-600">
-          删除
+          {{ copy('modals.deleteProvider.confirm') }}
         </button>
       </template>
     </MsModal>
@@ -1414,6 +1417,8 @@ const COST_FIELDS = [
 </template>
 
 <style scoped>
+.model-provider-content { container: model-provider / inline-size; }
+
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 180ms ease, transform 180ms ease;

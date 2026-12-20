@@ -1,4 +1,8 @@
 <script setup>
+import { t } from '@/i18n'
+
+const copy = key => t(`settings.models.${key}`)
+
 defineProps({
   provider: { type: Object, required: true },
   isDark: { type: Boolean, default: false },
@@ -18,11 +22,11 @@ defineEmits(['refresh', 'reset-key', 'copy-api-key', 'test'])
 function formatNumber(value) {
   const n = Number(value)
   if (!Number.isFinite(n)) return '0'
-  return n.toLocaleString('zh-CN')
+  return n.toLocaleString(document.documentElement.lang)
 }
 
 function maskKey(value) {
-  if (!value) return '未创建'
+  if (!value) return copy('official.panel.keyNotCreated')
   const text = String(value)
   if (text.length <= 8) return '********'
   return `${text.slice(0, 3)}********${text.slice(-4)}`
@@ -35,16 +39,16 @@ function maskKey(value) {
       <div class="flex items-start justify-between gap-4">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap mb-1.5">
-            <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">官方模型详情</span>
+            <span class="text-[13px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('official.panel.title') }}</span>
             <span class="ctx-pill" :class="officialStatus.className">
-              <i :class="[officialStatus.icon, officialStatus.label === '同步中' ? 'animate-spin' : '', 'text-[9px]']" />{{ officialStatus.label }}
+              <i :class="[officialStatus.icon, officialKeyLoading || officialBalanceLoading || fetchingModels ? 'animate-spin' : '', 'text-[9px]']" />{{ officialStatus.label }}
             </span>
             <span class="ctx-pill" :class="isDark ? 'text-brand-400 bg-brand-400/8 border border-brand-400/20' : 'text-brand-600 bg-brand-50 border border-brand-100'">
-              <i class="ri-router-line text-[9px]" />OpenAI 兼容
+              <i class="ri-router-line text-[9px]" />{{ copy('official.panel.compatible') }}
             </span>
           </div>
           <p class="text-[11px] leading-relaxed max-w-[620px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            官方路由使用账户积分结算，模型列表可从云端同步；本地内置默认模型用于首次展示，云端返回后会自动替换为最新价格。
+            {{ copy('official.panel.description') }}
           </p>
         </div>
         <button
@@ -56,7 +60,7 @@ function maskKey(value) {
           @click="$emit('refresh')"
         >
           <i class="ri-refresh-line text-[12px]" :class="(officialBalanceLoading || officialKeyLoading || fetchingModels) ? 'animate-spin' : ''" />
-          刷新状态
+          {{ copy('official.panel.refresh') }}
         </button>
       </div>
     </div>
@@ -65,16 +69,16 @@ function maskKey(value) {
       <div class="p-4 border-0 md:border-r border-solid" :class="isDark ? 'border-bdr' : 'border-bdrF'">
         <div class="flex items-end justify-between gap-3 mb-3">
           <div>
-            <div class="text-[10px] uppercase" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">Credits</div>
+            <div class="text-[10px] uppercase" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('official.panel.balanceLabel') }}</div>
             <div class="mt-1 flex items-baseline gap-2">
               <span class="text-[30px] leading-none font-semibold tabular-nums" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
                 {{ officialBalanceLoading ? '...' : formatNumber(officialBalance) }}
               </span>
-              <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">积分</span>
+              <span class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ copy('official.panel.credits') }}</span>
             </div>
           </div>
           <span class="ctx-pill" :class="officialBalanceLoaded ? (isDark ? 'text-emerald-400 bg-emerald-400/8 border border-emerald-400/20' : 'text-emerald-600 bg-emerald-50 border border-emerald-100') : (isDark ? 'text-wt-dim bg-d0 border border-bdr' : 'text-lt-aux bg-l3 border border-bdrF')">
-            {{ officialBalanceLoaded ? '已获取余额' : '默认 0' }}
+            {{ copy(officialBalanceLoaded ? 'official.panel.balanceLoaded' : 'official.panel.defaultBalance') }}
           </span>
         </div>
       </div>
@@ -82,7 +86,7 @@ function maskKey(value) {
       <div class="p-4">
         <div class="flex items-center justify-between gap-2 mb-2">
           <div>
-            <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">官方调用 Key</div>
+            <div class="text-[11px] font-semibold" :class="isDark ? 'text-wt-main' : 'text-lt-main'">{{ copy('official.panel.keyTitle') }}</div>
             <div class="text-[10px] mt-0.5" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ officialStatus.desc }}</div>
           </div>
           <button
@@ -93,7 +97,7 @@ function maskKey(value) {
             :disabled="!userLoggedIn || officialKeyLoading"
             @click="$emit('reset-key')"
           >
-            <i class="ri-refresh-line text-[12px]" />{{ officialKeyLoading ? '处理中' : '重置 Key' }}
+            <i class="ri-refresh-line text-[12px]" />{{ copy(officialKeyLoading ? 'official.panel.processing' : 'official.panel.resetKey') }}
           </button>
         </div>
         <div class="h-9 rounded-lg px-3 flex items-center gap-2 font-mono text-[12px]"
@@ -110,7 +114,7 @@ function maskKey(value) {
             :disabled="!isProviderConfigured"
             @click="$emit('copy-api-key')"
           >
-            <i class="ri-file-copy-line text-[12px]" />复制
+            <i class="ri-file-copy-line text-[12px]" />{{ copy('official.panel.copy') }}
           </button>
           <button
             class="h-8 px-3 rounded-lg text-[11px] font-medium transition-colors flex items-center gap-1"
@@ -120,7 +124,7 @@ function maskKey(value) {
             :disabled="!isProviderConfigured"
             @click="$emit('test')"
           >
-            <i class="ri-link text-[12px]" />测试
+            <i class="ri-link text-[12px]" />{{ copy('official.panel.test') }}
           </button>
         </div>
         <p v-if="officialKeyError" class="text-[10px] mt-2" :class="isDark ? 'text-red-400' : 'text-red-500'">{{ officialKeyError }}</p>
