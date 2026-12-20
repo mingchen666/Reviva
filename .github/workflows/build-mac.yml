@@ -207,7 +207,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.resolve-release.outputs.tag }}
-          files: release/**/*.AppImage
+          files: |
+            release/**/*.AppImage
+            release/**/latest-linux*.yml
 
   build-windows:
     name: Build Windows installer (${{ matrix.arch }})
@@ -261,8 +263,72 @@ jobs:
           path: release/**/*.exe
           if-no-files-found: error
 
+      - name: Upload Windows update metadata artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Reviva-Windows-${{ matrix.arch }}-UpdateMetadata
+          path: release/**/*.yml
+          if-no-files-found: error
+
       - name: Upload Windows installer to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.resolve-release.outputs.tag }}
           files: release/**/*.exe
+
+  publish-windows-update-metadata:
+    name: Publish Windows update metadata
+    needs: [resolve-release, build-windows]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download x64 update metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: Reviva-Windows-x64-UpdateMetadata
+          path: metadata/x64
+
+      - name: Download ARM64 update metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: Reviva-Windows-arm64-UpdateMetadata
+          path: metadata/arm64
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Merge Windows architecture metadata
+        run: |
+          ruby <<'RUBY'
+          require 'yaml'
+          require 'date'
+
+          metadata_paths = [
+            'metadata/x64/latest.yml',
+            'metadata/arm64/latest.yml',
+          ]
+          updates = metadata_paths.map { |path| YAML.safe_load_file(path, permitted_classes: [Date, Time]) }
+          versions = updates.map { |update| update.fetch('version') }.uniq
+          abort 'Windows update metadata versions do not match' unless versions.length == 1
+
+          files = updates.flat_map { |update| update.fetch('files') }
+          files = files.uniq { |file| file.fetch('url') }
+          abort 'Windows update metadata is missing an x64 or ARM64 installer' unless
+            files.any? { |file| file.fetch('url').include?('-x64-Setup.exe') } &&
+            files.any? { |file| file.fetch('url').include?('-arm64-Setup.exe') }
+
+          merged = updates.first.merge(
+            'files' => files,
+            'path' => files.first.fetch('url'),
+            'sha512' => files.first.fetch('sha512')
+          )
+          File.write('latest.yml', merged.to_yaml)
+          RUBY
+
+      - name: Upload Windows update metadata to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.resolve-release.outputs.tag }}
+          files: latest.yml
