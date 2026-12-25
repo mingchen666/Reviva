@@ -20,6 +20,15 @@
       "headers": {},
       "url": "https://mcp.firecrawl.dev/v2/mcp",
       "enabled": true
+    },
+    "floo": {
+      "name": "Floo 应用部署与托管",
+      "type": "http",
+      "url": "https://api.getfloo.com/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_FLOO_API_KEY"
+      },
+      "enabled": false
     }
   }
 }
