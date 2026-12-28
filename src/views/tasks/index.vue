@@ -216,8 +216,12 @@ const cancelTask = async (task) => {
   busyTaskId.value = task.id;
   try {
     if (normalizeStatus(task.status) === 'running' && window.electronAPI?.genTasks?.cancel) {
-      await window.electronAPI.genTasks.cancel(task.id);
+      const result = await window.electronAPI.genTasks.cancel(task.id);
       await tasksStore.loadFromDb();
+      if (selectedTask.value?.id === task.id) {
+        selectedTask.value = tasksStore.tasks.find(item => item.id === task.id) || null;
+      }
+      if (!result?.success) return;
     } else {
       await tasksStore.updateTaskStatus(task.id, 'cancelled');
     }

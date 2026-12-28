@@ -59,12 +59,17 @@ export class CloudBusinessTaskRunner {
       signal: abortController.signal,
     })
 
-    this._updateTaskParams(task.id, {
-      cloudTaskId: cloudTask.id,
-      cloudProductCode: cloudTask.product_code,
-      outputFormat: requestPayload.output_format || null,
+    if (abortController.signal.aborted) return
+    const registered = this._db.tasks.updateRunning(task.id, {
+      cloud_task_id: cloudTask.id,
+      params: {
+        ...this._db.getTask(task.id)?.params,
+        cloudTaskId: cloudTask.id,
+        cloudProductCode: cloudTask.product_code,
+        outputFormat: requestPayload.output_format || null,
+      },
     })
-    this._db.updateTask(task.id, { cloud_task_id: cloudTask.id })
+    if (!registered) return
 
     const completedTask = await this._pollUntilDone({
       task,
@@ -85,7 +90,8 @@ export class CloudBusinessTaskRunner {
       signal: abortController.signal,
     })
 
-    const createdArtifacts = await this._persistArtifacts({
+    if (abortController.signal.aborted) return
+    const artifactIds = await this._persistArtifacts({
       task,
       profile,
       moduleConfig,
@@ -96,22 +102,7 @@ export class CloudBusinessTaskRunner {
       signal: abortController.signal,
     })
 
-    if (!createdArtifacts.length) throw new Error('云端任务完成但未返回可预览产物')
-
-    const artifactIds = createdArtifacts.map(a => a.id).filter(Boolean)
-    this._db.updateTask(task.id, {
-      status: 'completed',
-      progress: 100,
-      artifact_id: artifactIds[0] || '',
-      completed_at: new Date().toISOString(),
-      result: `已生成 ${createdArtifacts.length} 个云端产物`,
-      params: {
-        ...(this._db.getTask(task.id)?.params || {}),
-        artifactIds,
-        cloudTaskId: cloudTask.id,
-      },
-    })
-
+    if (!artifactIds) return
     return {
       taskId: task.id,
       artifactId: artifactIds[0] || '',
@@ -147,6 +138,7 @@ export class CloudBusinessTaskRunner {
         signal,
       })
 
+      if (signal.aborted) return
       const status = String(cloudTask.status || '').toUpperCase()
       const progress = this._normalizeProgress(cloudTask.progress_percent, status)
       const message = profile.stepLabel(cloudTask.current_step) || this._statusLabel(status)
@@ -164,46 +156,64 @@ export class CloudBusinessTaskRunner {
 
   async _persistArtifacts({ task, profile, moduleConfig, baseUrl, token, cloudTask, cloudArtifacts, signal }) {
     const selected = this._selectArtifacts(profile, cloudTask, cloudArtifacts)
+    // Keep provisional files outside the agent output scanner and backup roots.
+    const tempRoot = this._workDir.resolveAndValidate('.reviva', 'any')
     const outputDir = await this._ensureOutputDir(moduleConfig?.id, moduleConfig?.english_name || profile.defaultAgentEnglishName)
-    const created = []
-
-    for (const artifact of selected) {
-      if (signal.aborted) break
-      let filePath = ''
-      const type = artifactType(artifact)
-      if (type === 'FILE' && artifact.download_url) {
-        filePath = await this._downloadFileArtifact({ baseUrl, token, artifact, outputDir, signal, toolId: profile.toolId })
-      } else if (type === 'TEXT' && artifact.content_text != null) {
-        filePath = await this._saveTextArtifact(outputDir, artifact, profile.toolId)
-      } else if (type === 'JSON') {
-        if (artifact.download_url) {
-          filePath = await this._downloadFileArtifact({ baseUrl, token, artifact, outputDir, signal, toolId: profile.toolId })
-        } else {
-          filePath = await this._saveJsonArtifact(outputDir, artifact, profile.toolId)
+    const stagingDir = await fs.promises.mkdtemp(path.join(tempRoot, 'cloud-pending-'))
+    const prepared = []
+    const published = []
+    const running = () => !signal.aborted && this._db.getTask(task.id)?.status === 'running'
+    try {
+      for (const artifact of selected) {
+        if (!running()) return
+        const type = artifactType(artifact)
+        let file
+        if (type === 'TEXT' && artifact.content_text != null) {
+          file = await this._saveTextArtifact(outputDir, artifact, profile.toolId, stagingDir)
+        } else if (artifact.download_url) {
+          file = await this._downloadFileArtifact({ baseUrl, token, artifact, outputDir, signal, toolId: profile.toolId, stagingDir })
+        } else if (type === 'JSON') {
+          file = await this._saveJsonArtifact(outputDir, artifact, profile.toolId, stagingDir)
         }
-      } else if (artifact.download_url) {
-        filePath = await this._downloadFileArtifact({ baseUrl, token, artifact, outputDir, signal, toolId: profile.toolId })
+        if (!running()) return
+        if (file) prepared.push({ ...file, name: artifact.name })
       }
+      if (!running()) return
+      if (!prepared.length) throw new Error('云端任务完成但未返回可预览产物')
 
-      if (!filePath) continue
-      const localArtifact = this._db.createArtifact({
-        id: `art_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`,
-        group_id: task.group_id || 'default',
-        conversation_id: task.conversation_id || '',
-        title: this._titleFromFile(filePath, artifact.name),
-        type: profile.artifactType,
-        icon: this._iconForFile(filePath),
-        color: profile.artifactColor,
-        storage_type: 'file',
-        file_path: filePath,
-        content: '',
-        agent_name: moduleConfig?.name || profile.label,
-        skill_name: '',
+      // Keep publication and the transaction in a single main-process turn.
+      const artifacts = prepared.map(file => {
+        const filePath = file.tempPath ? this._publishFile(file, published) : file.filePath
+        return {
+          id: 'art_' + crypto.randomUUID(),
+          group_id: task.group_id || 'default',
+          conversation_id: task.conversation_id || '',
+          title: this._titleFromFile(filePath, file.name),
+          type: profile.artifactType,
+          icon: this._iconForFile(filePath),
+          color: profile.artifactColor,
+          storage_type: 'file',
+          file_path: filePath,
+          agent_name: moduleConfig?.name || profile.label,
+        }
       })
-      created.push(localArtifact)
+      if (!running() || !this._db.tasks.completeCloudTask(task.id, artifacts)) return
+      published.length = 0
+      return artifacts.map(artifact => artifact.id)
+    } finally {
+      for (const filePath of published) {
+        try {
+          if (!this._db.tasks.hasArtifactFile(filePath)) fs.rmSync(filePath, { force: true })
+        } catch (error) {
+          console.warn('[CloudBusinessTaskRunner] Cleanup failed', error.message)
+        }
+      }
+      try {
+        fs.rmSync(stagingDir, { recursive: true, force: true })
+      } catch (error) {
+        console.warn('[CloudBusinessTaskRunner] Staging cleanup failed', error.message)
+      }
     }
-
-    return created
   }
 
   _selectArtifacts(profile, cloudTask, cloudArtifacts) {
@@ -284,11 +294,12 @@ export class CloudBusinessTaskRunner {
     return files
   }
 
-  async _downloadFileArtifact({ baseUrl, token, artifact, outputDir, signal, toolId }) {
+  async _downloadFileArtifact({ baseUrl, token, artifact, outputDir, signal, toolId, stagingDir }) {
     let current = artifact
     const initialName = this._safeFileName(this._fileArtifactName(current, toolId))
     const existing = await this._existingFileWithSize(outputDir, initialName, current.size_bytes)
-    if (existing) return existing
+    if (signal.aborted) return
+    if (existing) return { filePath: existing }
 
     let response = await this._fetchBinaryResponse(baseUrl, token, current.download_url, signal)
     if (response.status === 403 && current.id) {
@@ -300,18 +311,16 @@ export class CloudBusinessTaskRunner {
       })
       const refreshedName = this._safeFileName(this._fileArtifactName(current, toolId))
       const refreshedExisting = await this._existingFileWithSize(outputDir, refreshedName, current.size_bytes)
-      if (refreshedExisting) return refreshedExisting
+      if (refreshedExisting) return { filePath: refreshedExisting }
       response = await this._fetchBinaryResponse(baseUrl, token, current.download_url, signal)
     }
     if (!response.ok) throw new Error(`下载云端产物失败 HTTP ${response.status}`)
 
     const buffer = Buffer.from(await response.arrayBuffer())
+    if (signal.aborted) return
     const responseFileName = this._fileNameFromContentDisposition(response.headers.get('content-disposition'))
     const fileName = this._safeFileName(this._fileArtifactName(current, toolId, responseFileName))
-    const filePath = await this._targetPath(outputDir, fileName, current.size_bytes)
-    if (fs.existsSync(filePath)) return filePath
-    await fs.promises.writeFile(filePath, buffer)
-    return filePath
+    return this._stageFile(stagingDir, outputDir, fileName, buffer)
   }
 
   async _existingFileWithSize(outputDir, fileName, expectedSize = 0) {
@@ -326,55 +335,52 @@ export class CloudBusinessTaskRunner {
     }
   }
 
-  async _saveTextArtifact(outputDir, artifact, toolId) {
+  async _saveTextArtifact(outputDir, artifact, toolId, stagingDir) {
     const fileName = this._safeFileName(this._ensureTextArtifactExt(
       this._fileArtifactName(artifact, toolId),
       artifact.mime_type,
       this._fallbackArtifactBaseName(toolId, artifact)
     ))
-    const directPath = path.join(outputDir, fileName)
-    if (fs.existsSync(directPath)) {
-      const existing = await fs.promises.readFile(directPath, 'utf-8').catch(() => null)
-      if (existing === artifact.content_text) return directPath
-    }
-    const filePath = await this._targetPath(outputDir, fileName)
-    await fs.promises.writeFile(filePath, artifact.content_text, 'utf-8')
-    return filePath
+    return this._stageFile(stagingDir, outputDir, fileName, artifact.content_text)
   }
 
-  async _saveJsonArtifact(outputDir, artifact, toolId) {
+  async _saveJsonArtifact(outputDir, artifact, toolId, stagingDir) {
     const fileName = this._safeFileName(this._ensureJsonArtifactExt(
       this._fileArtifactName(artifact, toolId),
       this._fallbackArtifactBaseName(toolId, artifact)
     ))
     const source = artifact.content_json ?? artifact.content ?? artifact.data ?? artifact.payload ?? artifact.content_text ?? {}
     const content = typeof source === 'string' ? source : JSON.stringify(source, null, 2)
-    const directPath = path.join(outputDir, fileName)
-    if (fs.existsSync(directPath)) {
-      const existing = await fs.promises.readFile(directPath, 'utf-8').catch(() => null)
-      if (existing === content) return directPath
-    }
-    const filePath = await this._targetPath(outputDir, fileName)
-    await fs.promises.writeFile(filePath, content, 'utf-8')
-    return filePath
+    return this._stageFile(stagingDir, outputDir, fileName, content)
   }
 
-  async _targetPath(outputDir, fileName, expectedSize = 0) {
-    const parsed = path.parse(fileName)
-    let candidate = path.join(outputDir, fileName)
-    if (fs.existsSync(candidate)) {
-      if (expectedSize) {
-        try {
-          const stat = await fs.promises.stat(candidate)
-          if (stat.size === expectedSize) return candidate
-        } catch (_) {}
-      }
-      for (let i = 1; i < 1000; i++) {
-        candidate = path.join(outputDir, `${parsed.name}-${i}${parsed.ext}`)
-        if (!fs.existsSync(candidate)) break
-      }
+  async _stageFile(stagingDir, outputDir, fileName, content) {
+    const filePath = path.join(outputDir, fileName)
+    if (typeof content === 'string' && fs.existsSync(filePath)) {
+      const existing = await fs.promises.readFile(filePath, 'utf8').catch(() => null)
+      if (existing === content) return { filePath }
     }
-    return candidate
+    const tempPath = path.join(stagingDir, crypto.randomUUID())
+    await fs.promises.writeFile(tempPath, content, { flag: 'wx' })
+    return { filePath, tempPath }
+  }
+
+  _publishFile({ filePath, tempPath }, published) {
+    const { dir, name, ext } = path.parse(filePath)
+    for (let i = 0; ; i++) {
+      const candidate = i === 0 ? filePath : path.join(dir, name + '-' + i + ext)
+      if (this._db.tasks.hasArtifactFile(candidate)) continue
+      try {
+        const reservation = fs.openSync(candidate, 'wx')
+        published.push(candidate)
+        fs.closeSync(reservation)
+      } catch (error) {
+        if (error.code === 'EEXIST') continue
+        throw error
+      }
+      fs.renameSync(tempPath, candidate)
+      return candidate
+    }
   }
 
   async _ensureOutputDir(agentId, agentEnglishName) {
@@ -471,11 +477,6 @@ export class CloudBusinessTaskRunner {
       task?.error_message || task?.error_code || '云端任务失败',
       warnings ? `警告：${warnings}` : '',
     ].filter(Boolean).join('\n')
-  }
-
-  _updateTaskParams(taskId, extra) {
-    const latest = this._db.getTask(taskId)
-    this._db.updateTask(taskId, { params: { ...(latest?.params || {}), ...extra } })
   }
 
   _titleFromFile(filePath, fallbackName) {

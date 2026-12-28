@@ -28,6 +28,11 @@ export const useNotesStore = defineStore('notes', () => {
   const currentNoteId = ref(null)
   const expandedFolderIds = ref(new Set())
   const loaded = ref(false)
+  const drafts = ref(new Map())
+  const currentDraft = computed(() => drafts.value.get(currentNoteId.value))
+  const writes = new Map()
+  let loadRequest = 0
+  let writeVersion = 0
 
   // ─── Computed ───
 
@@ -70,9 +75,18 @@ export const useNotesStore = defineStore('notes', () => {
 
   async function loadFromDb() {
     if (!window.electronAPI?.db) return
+    const request = ++loadRequest
     try {
       const folderList = await dbFolders().list()
-      const noteList = await dbNotes().list()
+      let noteList, version
+      // A previous editor can still be flushing when the page is reopened.
+      do {
+        await Promise.allSettled([...writes.values()])
+        if (request !== loadRequest) return
+        version = writeVersion
+        noteList = await dbNotes().list()
+        if (request !== loadRequest) return
+      } while (version !== writeVersion || writes.size)
       folders.value = folderList
       notes.value = noteList
       // Validate current selections
@@ -137,6 +151,9 @@ export const useNotesStore = defineStore('notes', () => {
       }
     }
     folders.value = folders.value.filter(f => !toRemoveFolderIds.has(f.id))
+    for (const note of notes.value) {
+      if (toRemoveFolderIds.has(note.folder_id)) drafts.value.delete(note.id)
+    }
     notes.value = notes.value.filter(n => !toRemoveFolderIds.has(n.folder_id))
     for (const fid of toRemoveFolderIds) expandedFolderIds.value.delete(fid)
     if (currentFolderId.value && toRemoveFolderIds.has(currentFolderId.value)) currentFolderId.value = null
@@ -178,14 +195,60 @@ export const useNotesStore = defineStore('notes', () => {
   }
 
   async function updateNote(id, data) {
-    const result = await dbNotes().update(id, JSON.parse(JSON.stringify(data)))
-    if (result?.error) throw new Error(result.error)
-    const note = notes.value.find(n => n.id === id)
-    if (note) {
-      Object.assign(note, data, result || {})
-      note.updated_at = result?.updated_at || new Date().toISOString()
+    const patch = JSON.parse(JSON.stringify(data))
+    const previous = writes.get(id)
+    const write = async () => {
+      const result = await dbNotes().update(id, patch)
+      if (!result || result.error) throw new Error(result?.error || 'Note unavailable')
+      const note = notes.value.find(n => n.id === id)
+      if (note) {
+        Object.assign(note, patch, result)
+        note.updated_at = result.updated_at || new Date().toISOString()
+      }
+      writeVersion++
+      return result
     }
-    return result
+    const pending = previous ? previous.then(write, write) : write()
+    writes.set(id, pending)
+    try {
+      return await pending
+    } finally {
+      if (writes.get(id) === pending) writes.delete(id)
+    }
+  }
+
+  function editNoteField(id, field, value) {
+    if (!drafts.value.has(id)) drafts.value.set(id, { edits: {}, saving: null, error: '' })
+    const draft = drafts.value.get(id)
+    draft.edits[field] = value
+    draft.error = ''
+  }
+
+  async function saveDraft(id) {
+    const draft = drafts.value.get(id)
+    if (!draft || !Object.keys(draft.edits).length) return
+    if (draft.saving) {
+      draft.flushAgain = true
+      return
+    }
+    do {
+      draft.flushAgain = false
+      draft.error = ''
+      draft.saving = draft.edits
+      draft.edits = {}
+      try {
+        await updateNote(id, draft.saving)
+      } catch (error) {
+        draft.edits = { ...draft.saving, ...draft.edits }
+        if (!draft.flushAgain) {
+          draft.error = error.message
+          throw error
+        }
+      } finally {
+        draft.saving = null
+      }
+    } while (draft.flushAgain && drafts.value.get(id) === draft)
+    if (!Object.keys(draft.edits).length && drafts.value.get(id) === draft) drafts.value.delete(id)
   }
 
   async function deleteNote(id) {
@@ -195,6 +258,7 @@ export const useNotesStore = defineStore('notes', () => {
     } else {
       await dbNotes().delete(id)
     }
+    drafts.value.delete(id)
     notes.value = notes.value.filter(n => n.id !== id)
     if (currentNoteId.value === id) currentNoteId.value = null
   }
@@ -233,7 +297,7 @@ export const useNotesStore = defineStore('notes', () => {
     totalNotes, totalFolders,
     aiSettings, updateAiSettings,
     loadFromDb, loadFoldersFromDb, addFolder, updateFolder, deleteFolder, setCurrentFolder, toggleFolderExpand,
-    addNote, updateNote, deleteNote, setCurrentNote,
+    addNote, updateNote, deleteNote, setCurrentNote, currentDraft, editNoteField, saveDraft,
   }
 }, {
   persist: {

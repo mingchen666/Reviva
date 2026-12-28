@@ -79,6 +79,8 @@
       "untitled": "无标题",
       "characters": "字",
       "saving": "保存中",
+      "saveFailed": "保存失败，点击重试",
+      "fileMissing": "正文文件缺失，请从备份恢复后重新打开笔记。文件路径为 {path}",
       "unsaved": "未保存",
       "edit": "编辑",
       "split-view": "分屏",

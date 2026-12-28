@@ -57,6 +57,16 @@ declare global {
       getUiLocale: () => Promise<UiLocaleState>
       setUiLocale: (preference: UiLocaleState['uiLocale'], preparedLocale: UiLanguage) => Promise<UiLocaleState>
       getPath: (name: string) => Promise<string>
+      genTasks: {
+        create: (request: Record<string, unknown>) => Promise<{ success: boolean; task?: Record<string, unknown>; error?: string }>
+        cancel: (taskId: string) => Promise<{ success: boolean; status?: string }>
+        pollCloud: (taskId: string) => Promise<{ success: boolean; error?: string }>
+        onProgress: (callback: (data: { taskId: string; progress: number; message: string }) => void) => void
+        onCompleted: (callback: (data: { taskId: string; artifactId: string; artifactIds?: string[]; groupId: string }) => void) => void
+        onFailed: (callback: (data: { taskId: string; error: string }) => void) => void
+        onCancelled: (callback: (data: { taskId: string; error: string }) => void) => void
+        removeListeners: () => void
+      }
       dataTransfer?: {
         getCategories: () => Promise<{ success: boolean; data?: any[]; error?: string }>
         getSummary: () => Promise<{ success: boolean; data?: Record<string, any>; error?: string }>

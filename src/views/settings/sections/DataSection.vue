@@ -305,6 +305,13 @@ async function createBackup(mode) {
     if (result?.canceled) return
     if (!result?.success) throw new Error(result?.error || t('settings.data.backup.failed'))
     backupResult.value = result.data
+    if (result.data.missingNoteFiles?.length) {
+      const files = result.data.missingNoteFiles
+      backupError.value = t('settings.data.backup.missingNotes', { count: files.length, path: files[0] })
+      msg.warning(backupError.value, { duration: 8000 })
+      await loadDataMetrics()
+      return
+    }
     msg.success(t('settings.data.backup.createdToast', { fileName: result.data.fileName }), {
       title: t('settings.data.backup.complete'),
       duration: 4200,
@@ -343,7 +350,7 @@ async function restoreBackup() {
     const result = await window.electronAPI?.backup?.prepareRestore?.()
     if (result?.canceled) return
     if (!result?.success) throw new Error(result?.error || t('settings.data.backup.restoreFailed'))
-    msg.success(t('settings.data.backup.restoreValidated'), { title: t('settings.data.backup.restoreReady'), duration: 3000 })
+    msg.success(t('settings.data.backup.restoreValidated') + ' ' + result.data.safetyBackupPath, { title: t('settings.data.backup.restoreReady'), duration: 3000 })
     await window.electronAPI?.relaunch?.()
   } catch (err) {
     backupError.value = err?.message || t('settings.data.backup.restoreFailed')
@@ -378,7 +385,11 @@ onMounted(async () => {
   if (result?.data?.success) {
     msg.success(t('settings.data.backup.restored', { fileName: result.data.sourceFileName || t('settings.data.backup.archive') }), { title: t('settings.data.backup.restoredTitle'), duration: 6000 })
   } else if (result?.data && result.data.success === false) {
-    msg.error(result.data.error || t('settings.data.backup.restoreFailedTitle'), { title: t('settings.data.backup.restoreNotComplete'), duration: 8000 })
+    backupError.value = [result.data.error || t('settings.data.backup.restoreFailedTitle'),
+      result.data.rolledBack && t('settings.data.backup.rolledBack'),
+      result.data.safetyBackupPath && t('settings.data.backup.safetyPath', { path: result.data.safetyBackupPath }),
+    ].filter(Boolean).join(' ')
+    msg.error(backupError.value, { title: t('settings.data.backup.restoreNotComplete'), duration: 8000 })
   }
 })
 </script>

@@ -1,6 +1,7 @@
 // electron/NoteFileService.js — keeps note bodies as Markdown files in {workspace}/notes
 import path from 'node:path'
 import fs from 'node:fs'
+import { randomUUID } from 'node:crypto'
 
 const DEFAULT_NOTE_TITLE = '新笔记'
 
@@ -8,17 +9,24 @@ function toPosixPath(filePath) {
   return filePath.replace(/\\/g, '/')
 }
 
+const MAX_NAME_LENGTH = 80
+
+function fitName(name, suffix = '') {
+  const prefix = name.slice(0, MAX_NAME_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '').replace(/[. ]+$/, '')
+  return prefix + suffix
+}
+
 function sanitizePathSegment(name, fallback = DEFAULT_NOTE_TITLE) {
-  return String(name || fallback)
+  const clean = String(name || fallback)
     .replace(/[<>:"/\\|?*\x00-\x1F]/g, '-')
     .replace(/\s+/g, ' ')
     .replace(/[. ]+$/g, '')
     .trim()
-    .slice(0, 80) || fallback
+  return fitName(clean) || fallback
 }
 
 function isSamePath(a, b) {
-  return path.resolve(a) === path.resolve(b)
+  return path.relative(path.resolve(a), path.resolve(b)) === ''
 }
 
 function noteServiceError(code, message, details = {}) {
@@ -28,13 +36,18 @@ function noteServiceError(code, message, details = {}) {
   return error
 }
 
-async function moveFile(oldPath, newPath) {
-  if (!oldPath || !fs.existsSync(oldPath)) return false
-  if (isSamePath(oldPath, newPath)) return true
-  await fs.promises.mkdir(path.dirname(newPath), { recursive: true })
-  if (fs.existsSync(newPath)) throw new Error(`Note file already exists: ${newPath}`)
-  await fs.promises.rename(oldPath, newPath)
-  return true
+async function writeExclusive(target, content) {
+  const handle = await fs.promises.open(target, 'wx')
+  try {
+    try {
+      await handle.writeFile(content ?? '', 'utf8')
+    } finally {
+      await handle.close()
+    }
+  } catch (error) {
+    await fs.promises.rm(target, { force: true })
+    throw error
+  }
 }
 
 export class NoteFileService {
@@ -203,8 +216,12 @@ export class NoteFileService {
     return { folder, folders, notes }
   }
 
-  listSiblingNotes(folderId, excludeId = '') {
-    return this.listDirectNotes(folderId).filter(note => note.id !== excludeId)
+  assertSingleOwner(note) {
+    if (!note?.file_path || !this.hasWorkspace()) return
+    const target = this.resolveNotePath(note.file_path)
+    const shared = this._db.listNotes().some(other => other.id !== note.id && other.file_path &&
+      isSamePath(this.resolveNotePath(other.file_path), target))
+    if (shared) throw noteServiceError('SHARED_NOTE_FILE', '多篇笔记共用此文件，请先核对备份或回收站中的原文。')
   }
 
   collectPhysicalNames(relativeDir, currentPath = '') {
@@ -217,19 +234,23 @@ export class NoteFileService {
       if (!entry.isFile() || path.extname(entry.name).toLowerCase() !== '.md') continue
       const absolutePath = path.join(absoluteDir, entry.name)
       if (currentAbsolutePath && isSamePath(absolutePath, currentAbsolutePath)) continue
-      names.add(path.basename(entry.name, '.md').toLowerCase())
+      names.add(path.parse(entry.name).name.toLowerCase())
     }
     return names
   }
 
   collectUsedNamesForNote(note) {
     const relativeDir = this.getFolderRelativeDir(note.folder_id || '')
+    const absoluteDir = this.resolveNotePath(relativeDir)
     const usedNames = this.collectPhysicalNames(relativeDir, note.file_path || '')
 
-    for (const sibling of this.listSiblingNotes(note.folder_id || '', note.id)) {
+    for (const sibling of this._db.listNotes()) {
+      if (sibling.id === note.id) continue
       const siblingPath = sibling.file_path || ''
-      const siblingDir = siblingPath ? toPosixPath(path.dirname(siblingPath)) : relativeDir
-      if (siblingDir !== relativeDir) continue
+      if (siblingPath) {
+        const dir = path.dirname(this.resolveNotePath(siblingPath))
+        if (!isSamePath(dir, absoluteDir)) continue
+      } else if ((sibling.folder_id || '') !== (note.folder_id || '')) continue
 
       const siblingBase = siblingPath
         ? path.basename(siblingPath, path.extname(siblingPath))
@@ -240,28 +261,49 @@ export class NoteFileService {
     return { relativeDir, usedNames }
   }
 
-  buildUniqueTitle(note) {
-    const baseName = sanitizePathSegment(note.title, DEFAULT_NOTE_TITLE)
-    const { usedNames } = this.collectUsedNamesForNote(note)
-
-    let fileName = baseName
-    let index = 2
-
-    while (usedNames.has(fileName.toLowerCase())) {
-      fileName = `${baseName} (${index})`
-      index += 1
+  buildUniqueTitle(note, usedNames = this.collectUsedNamesForNote(note).usedNames) {
+    const base = sanitizePathSegment(note.title)
+    let candidate = base
+    for (let index = 2; usedNames.has(candidate.toLowerCase()); index++) {
+      candidate = fitName(base, ' (' + index + ')')
     }
-
-    return fileName
+    return candidate
   }
 
-  buildRelativePath(note, options = {}) {
-    const { preserveExisting = false } = options
-    if (preserveExisting && note.file_path) return note.file_path
-
-    const { relativeDir } = this.collectUsedNamesForNote(note)
-    const fileName = sanitizePathSegment(note.title, DEFAULT_NOTE_TITLE)
-    return toPosixPath(path.join(relativeDir, `${fileName}.md`))
+  // Keep the source until the new path and its database row are both durable.
+  async saveNamedFile(note, persist, { requestedPath = '', sourcePath = '', copySource = false } = {}) {
+    const { relativeDir, usedNames } = this.collectUsedNamesForNote(note)
+    for (;;) {
+      const title = this.buildUniqueTitle(note, usedNames)
+      const filePath = requestedPath || toPosixPath(path.join(relativeDir, title + '.md'))
+      const target = this.resolveNotePath(filePath)
+      if (note.file_path && isSamePath(target, this.resolveNotePath(note.file_path))) {
+        if (!copySource) await this.writeFileContent(note.file_path, note.content)
+        return persist({ title, file_path: note.file_path })
+      }
+      await fs.promises.mkdir(path.dirname(target), { recursive: true })
+      try {
+        if (copySource) await fs.promises.copyFile(sourcePath, target, fs.constants.COPYFILE_EXCL)
+        else await writeExclusive(target, note.content)
+      } catch (error) {
+        if (error.code !== 'EEXIST' || requestedPath) throw error
+        usedNames.add(title.toLowerCase())
+        continue
+      }
+      let saved
+      try {
+        saved = persist({ title, file_path: filePath })
+        if (!saved) throw new Error('笔记索引写入失败')
+      } catch (error) {
+        await fs.promises.rm(target, { force: true })
+        throw error
+      }
+      // A cleanup error must not make the caller retry an already committed insert.
+      if (sourcePath) await fs.promises.rm(sourcePath, { force: true }).catch(error => {
+        console.warn('[NoteFileService] Could not remove previous file', error.code)
+      })
+      return saved
+    }
   }
 
   async createNoteFolder(data = {}) {
@@ -346,7 +388,7 @@ export class NoteFileService {
 
   async readFileContent(filePath) {
     const absolutePath = this.resolveNotePath(filePath)
-    if (!absolutePath || !fs.existsSync(absolutePath)) return ''
+    if (!absolutePath) return ''
     return fs.promises.readFile(absolutePath, 'utf-8')
   }
 
@@ -365,22 +407,23 @@ export class NoteFileService {
     let nextNote = { ...note }
     let filePath = nextNote.file_path || ''
     if (!filePath) {
-      const title = this.buildUniqueTitle(nextNote)
-      nextNote = { ...nextNote, title }
-      filePath = this.buildRelativePath(nextNote)
-      await this.writeFileContent(filePath, nextNote.content || '')
-      nextNote = this._db.updateNote(nextNote.id, { title, file_path: filePath, content: '' }) || { ...nextNote, file_path: filePath, content: '' }
+      nextNote = await this.saveNamedFile(nextNote, fields =>
+        this._db.updateNote(note.id, { ...fields, content: '' }))
+      filePath = nextNote.file_path
     }
 
     const absolutePath = this.resolveNotePath(filePath)
-    if (!fs.existsSync(absolutePath)) {
-      await this.writeFileContent(filePath, nextNote.content || '')
-    }
-
-    return {
-      ...nextNote,
-      file_path: filePath,
-      content: await this.readFileContent(filePath),
+    try {
+      return { ...nextNote, file_path: filePath, content: await this.readFileContent(filePath) }
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      if (!nextNote.content) return { ...nextNote, content: '', file_missing: true }
+      // Older records may still have a recoverable body in SQLite.
+      await fs.promises.mkdir(path.dirname(absolutePath), { recursive: true })
+      await writeExclusive(absolutePath, nextNote.content).catch(error => {
+        if (error.code !== 'EEXIST') throw error
+      })
+      return { ...nextNote, content: await this.readFileContent(filePath) }
     }
   }
 
@@ -401,20 +444,10 @@ export class NoteFileService {
     if (!this.hasWorkspace()) return this._db.createNote(data)
 
     await this.ensureNotesDir()
-    const id = data.id || 'nt_' + Date.now()
-    const title = data.title || DEFAULT_NOTE_TITLE
-    const draft = { ...data, id, title, folder_id: data.folder_id || '' }
-    const finalTitle = this.buildUniqueTitle(draft)
-    const filePath = data.file_path || this.buildRelativePath({ ...draft, title: finalTitle })
-    await this.writeFileContent(filePath, data.content || '')
-
-    const created = this._db.createNote({
-      ...data,
-      id,
-      title: finalTitle,
-      file_path: filePath,
-      content: '',
-    })
+    const draft = { ...data, id: data.id || 'nt_' + randomUUID(), file_path: '' }
+    if (data.file_path) this.assertSingleOwner({ ...draft, file_path: data.file_path })
+    const created = await this.saveNamedFile(draft, fields =>
+      this._db.createNote({ ...draft, ...fields, content: '' }), { requestedPath: data.file_path })
     return this.ensureNoteFile(created)
   }
 
@@ -423,35 +456,26 @@ export class NoteFileService {
     if (!existing) return null
     if (!this.hasWorkspace()) return this._db.updateNote(id, data)
 
+    this.assertSingleOwner(existing)
     const note = await this.ensureNoteFile(existing)
-    const nextNote = { ...note, ...data, id }
-    let filePath = note.file_path
-    const shouldMoveFile = Object.prototype.hasOwnProperty.call(data, 'title') || Object.prototype.hasOwnProperty.call(data, 'folder_id')
-    let finalTitle = nextNote.title || DEFAULT_NOTE_TITLE
-
-    if (shouldMoveFile) {
-      finalTitle = this.buildUniqueTitle(nextNote)
-      const nextPath = this.buildRelativePath({ ...nextNote, title: finalTitle })
-      if (nextPath !== filePath) {
-        await moveFile(this.resolveNotePath(filePath), this.resolveNotePath(nextPath))
-        filePath = nextPath
-      }
+    if (note.file_missing) throw noteServiceError('NOTE_FILE_MISSING', '笔记正文文件缺失，请先从备份恢复。')
+    const changesContent = Object.prototype.hasOwnProperty.call(data, 'content')
+    const dbData = { ...data, file_path: note.file_path }
+    if (changesContent) dbData.content = ''
+    if (data.title !== undefined || data.folder_id !== undefined) {
+      const updated = await this.saveNamedFile({ ...note, ...data, id, file_path: note.file_path },
+        fields => this._db.updateNote(id, { ...dbData, ...fields }),
+        { sourcePath: this.resolveNotePath(note.file_path), copySource: !changesContent })
+      return this.ensureNoteFile(updated)
     }
-
-    if (Object.prototype.hasOwnProperty.call(data, 'content')) {
-      await this.writeFileContent(filePath, data.content || '')
-    }
-
-    const dbData = { ...data, file_path: filePath }
-    if (shouldMoveFile) dbData.title = finalTitle
-    if (Object.prototype.hasOwnProperty.call(dbData, 'content')) dbData.content = ''
-    const updated = this._db.updateNote(id, dbData) || this._db.getNote(id)
-    return this.ensureNoteFile(updated)
+    if (changesContent) await this.writeFileContent(note.file_path, data.content)
+    return this.ensureNoteFile(this._db.updateNote(id, dbData) || this._db.getNote(id))
   }
 
   async deleteNote(id, { deleteFile = true } = {}) {
     const note = this._db.getNote(id)
     if (deleteFile && note?.file_path && this.hasWorkspace()) {
+      this.assertSingleOwner(note)
       const absolutePath = this.resolveNotePath(note.file_path)
       if (absolutePath && fs.existsSync(absolutePath)) await fs.promises.rm(absolutePath, { force: true })
     }
@@ -459,6 +483,7 @@ export class NoteFileService {
   }
 
   async trashNote(id) {
+    this.assertSingleOwner(this._db.getNote(id))
     const note = await this.getNote(id)
     if (!note) return { success: false, error: 'Note not found' }
 
@@ -532,25 +557,16 @@ export class NoteFileService {
     if (!note) throw new Error('Note payload missing')
 
     if (note.folder_id && !this._db.getNoteFolder(note.folder_id)) note.folder_id = ''
-    if (this._db.getNote(note.id)) note.id = 'nt_' + Date.now()
+    if (this._db.getNote(note.id)) note.id = 'nt_' + randomUUID()
 
     if (this.hasWorkspace()) {
       await this.ensureNotesDir()
-      note.title = this.buildUniqueTitle(note)
-      const filePath = this.buildRelativePath(note)
-      const absolutePath = this.resolveNotePath(filePath)
-
-      if (record.trash_path && fs.existsSync(record.trash_path)) {
-        await moveFile(record.trash_path, absolutePath)
-      } else {
-        await this.writeFileContent(filePath, note.content || '')
-      }
-
-      note.file_path = this.relativeToWorkspace(absolutePath)
-      note.content = ''
+      const sourcePath = record.trash_path && fs.existsSync(record.trash_path) ? record.trash_path : ''
+      await this.saveNamedFile({ ...note, file_path: '' }, fields =>
+        this._db.createNote({ ...note, ...fields, content: '' }), { sourcePath, copySource: !!sourcePath })
+    } else {
+      this._db.createNote(note)
     }
-
-    this._db.createNote(note)
     return { restoredId: note.id }
   }
 }

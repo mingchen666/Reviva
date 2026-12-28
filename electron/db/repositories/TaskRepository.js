@@ -85,6 +85,45 @@ export class TaskRepository extends BaseRepository {
     return { success: true }
   }
 
+  // Progress, cancellation, timeout and completion compete for the same row.
+  // SQLite decides which transition won, including across application instances.
+  updateRunning(id, patch) {
+    const now = new Date().toISOString()
+    const result = this.db.prepare(`
+      UPDATE tasks SET status = COALESCE(@status, status), progress = COALESCE(@progress, progress),
+        result = COALESCE(@result, result), error = COALESCE(@error, error),
+        artifact_id = COALESCE(@artifactId, artifact_id), cloud_task_id = COALESCE(@cloudId, cloud_task_id),
+        params_json = COALESCE(@params, params_json), completed_at = COALESCE(@completedAt, completed_at),
+        updated_at = @now
+      WHERE id = @id AND status = 'running'
+    `).run({
+      id, now, status: patch.status ?? null, progress: patch.progress ?? null,
+      result: patch.result ?? null, error: patch.error ?? null,
+      artifactId: patch.artifact_id ?? null, cloudId: patch.cloud_task_id ?? null,
+      params: patch.params ? stringifyJSON(patch.params) : null,
+      completedAt: isTerminalTaskStatus(patch.status) ? now : null,
+    })
+    return result.changes === 1
+  }
+
+  completeCloudTask(id, artifacts) {
+    const artifactIds = artifacts.map(artifact => artifact.id)
+    return this.db.transaction(() => {
+      const task = this.getTask(id)
+      if (!this.updateRunning(id, {
+        status: 'completed', progress: 100, error: '', artifact_id: artifactIds[0],
+        result: '已生成 ' + artifactIds.length + ' 个云端产物',
+        params: { ...task?.params, artifactIds },
+      })) return false
+      for (const artifact of artifacts) this.createArtifact(artifact)
+      return true
+    }).immediate()
+  }
+
+  hasArtifactFile(filePath) {
+    return !!this.db.prepare('SELECT 1 FROM artifacts WHERE file_path = ? COLLATE NOCASE LIMIT 1').get(filePath)
+  }
+
   deleteTask(id) {
     this.db.prepare('DELETE FROM tasks WHERE id = ?').run(id)
     return { success: true }

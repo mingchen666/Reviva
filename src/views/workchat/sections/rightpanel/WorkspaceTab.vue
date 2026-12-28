@@ -5,6 +5,7 @@ import { useMessage } from '@/components/MsMessage/useMessage'
 import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
 import { useRecycleBinStore } from '@/stores/recycleBin'
 import { useSettingsStore } from '@/stores/settings'
+import { useTasksStore } from '@/stores/tasks'
 import { GENERATION_TASK_TOOL_IDS } from '@/config/creationTools'
 import BuiltinTools from './BuiltinTools.vue'
 import ArtifactList from './ArtifactList.vue'
@@ -78,6 +79,7 @@ function taskSnapshot(t) {
 function onTaskProgress(d) {
   const idx = tasks.value.findIndex((t) => t.id === d.taskId)
   if (idx >= 0) {
+    if (!['running', 'pending'].includes(tasks.value[idx].status)) return
     tasks.value[idx] = { ...tasks.value[idx], progress: d.progress, result: d.message, status: 'running' }
   } else {
     refreshResults()
@@ -86,6 +88,14 @@ function onTaskProgress(d) {
 
 function onTaskCompleted(d) {
   window.dispatchEvent(new CustomEvent('reviva:artifacts-created', { detail: d || {} }))
+}
+
+function onTaskCancelled(d) {
+  const cached = useTasksStore()
+  if (cached.loaded) cached.loadFromDb()
+  const task = tasks.value.find(t => t.id === d.taskId)
+  if (task) Object.assign(task, { status: 'cancelled', result: '', error: d.error, progress: 0 })
+  refreshResults()
 }
 
 function onTaskFailed(d) {
@@ -107,6 +117,7 @@ onMounted(() => {
   refreshResults()
   window.electronAPI?.genTasks?.onProgress?.(onTaskProgress)
   window.electronAPI?.genTasks?.onCompleted?.(onTaskCompleted)
+  window.electronAPI?.genTasks?.onCancelled?.(onTaskCancelled)
   window.electronAPI?.genTasks?.onFailed?.(onTaskFailed)
   window.addEventListener('reviva:gen-task-created', refreshResults)
   window.addEventListener('reviva:artifacts-created', onLegacyWindowEvent)
@@ -126,7 +137,7 @@ onBeforeUnmount(() => {
 async function cancelTask(t) {
   if (!window.electronAPI?.genTasks?.cancel) return
   await window.electronAPI.genTasks.cancel(t.id)
-  refreshResults()
+  await refreshResults()
 }
 
 async function dismissTask(t) {

@@ -14,7 +14,11 @@ const isDark = computed(() => appStore.isDark)
 const sidebarRef = ref(null)
 const showAiConfig = ref(false)
 
-onMounted(() => { notesStore.loadFromDb() })
+const loadingNotes = ref(true)
+onMounted(async () => {
+  await notesStore.loadFromDb()
+  loadingNotes.value = false
+})
 
 function createNote() {
   if (sidebarRef.value) {
@@ -32,7 +36,7 @@ function createNote() {
     </LeftPanel>
 
     <MainContent padding="p-0">
-      <NoteEditor @create-note="createNote" v-model:show-ai-config="showAiConfig" />
+      <NoteEditor v-if="!loadingNotes" @create-note="createNote" v-model:show-ai-config="showAiConfig" />
     </MainContent>
   </div>
 </template>

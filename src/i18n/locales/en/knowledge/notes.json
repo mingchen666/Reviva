@@ -79,6 +79,8 @@
       "untitled": "Untitled",
       "characters": "characters",
       "saving": "Saving",
+      "saveFailed": "Save failed. Click to retry",
+      "fileMissing": "The note file is missing. Restore {path} from a backup and reopen the note.",
       "unsaved": "Unsaved",
       "edit": "Edit",
       "split-view": "Split view",

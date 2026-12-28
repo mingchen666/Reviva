@@ -343,12 +343,25 @@ app.on('window-all-closed', () => {
 })
 
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  if (dbService && BrowserWindow.getAllWindows().length === 0) createWindow()
 })
 
 app.whenReady().then(async () => {
   startupMetrics.mark('Electron app ready')
-  await applyPendingBackupRestore({ stateRoot: app.getPath('userData') })
+  for (;;) {
+    const restore = await applyPendingBackupRestore({
+      stateRoot: app.getPath('userData'),
+      acquireLock: () => applySingleInstance(true, { quitOnFail: true }).ok,
+    })
+    if (restore?.busy) return
+    if (!restore?.blocked) break
+    const { response } = await dialog.showMessageBox({
+      type: 'error', title: 'Reviva', message: '数据恢复尚未完成，已暂停打开工作区。',
+      detail: [restore.error, restore.safetyBackupPath && '安全副本：' + restore.safetyBackupPath].filter(Boolean).join('\n'),
+      buttons: ['重试', '退出'], defaultId: 0, cancelId: 1,
+    })
+    if (response !== 0) return app.quit()
+  }
   startupMetrics.mark('备份恢复检查结束')
   themeService = new ThemeService(path.join(app.getPath('userData'), 'themes'), {
     reservedIds: ['default', 'clarity', 'serene', 'contrast', 'neon-protocol', 'vermilion-archive', 'amber-terminal'],

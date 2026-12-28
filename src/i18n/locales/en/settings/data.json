@@ -79,6 +79,9 @@
     "generate": "Create export"
   },
   "backup": {
+    "rolledBack": "The original workspace has been restored.",
+    "safetyPath": "Safety backup saved to {path}",
+    "missingNotes": "The archive is missing {count} note files, starting with {path}. See manifest.json for the full list.",
     "title": "Data backup",
     "description": "Create a local backup archive. JSON settings import and export remain above.",
     "full": "Full backup",

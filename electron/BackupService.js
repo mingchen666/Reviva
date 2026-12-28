@@ -101,12 +101,20 @@ async function removeDirSafe(dirPath) {
 
 async function writeJsonAtomic(filePath, value) {
   await fs.promises.mkdir(path.dirname(filePath), { recursive: true })
-  const tempPath = `${filePath}.tmp-${process.pid}-${Date.now()}`
-  await fs.promises.writeFile(tempPath, JSON.stringify(value, null, 2), 'utf-8')
-  await fs.promises.rename(tempPath, filePath).catch(async error => {
-    await fs.promises.rm(filePath, { force: true })
-    await fs.promises.rename(tempPath, filePath).catch(() => { throw error })
-  })
+  const tempPath = filePath + '.tmp-' + crypto.randomUUID()
+  const handle = await fs.promises.open(tempPath, 'wx')
+  try {
+    try {
+      await handle.writeFile(JSON.stringify(value), 'utf8')
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+    await fs.promises.rename(tempPath, filePath)
+  } catch (error) {
+    await fs.promises.rm(tempPath, { force: true }).catch(() => {})
+    throw error
+  }
 }
 
 function safeArchivePath(value) {
@@ -126,95 +134,222 @@ function restoreStatePaths(stateRoot) {
   }
 }
 
-async function copyRestoredFile(sourcePath, targetPath) {
-  await fs.promises.mkdir(path.dirname(targetPath), { recursive: true })
-  const tempPath = `${targetPath}.restore-new-${process.pid}-${Date.now()}`
-  await fs.promises.copyFile(sourcePath, tempPath)
-  await fs.promises.rename(tempPath, targetPath).catch(async error => {
-    await fs.promises.rm(targetPath, { force: true })
-    await fs.promises.rename(tempPath, targetPath).catch(() => { throw error })
-  })
-}
-
-export async function applyPendingBackupRestore({ stateRoot } = {}) {
-  if (!stateRoot) return null
-  const paths = restoreStatePaths(stateRoot)
-  if (!(await pathExists(paths.pending))) return null
-  let pending = null
+async function statIfPresent(file) {
   try {
-    pending = JSON.parse(await fs.promises.readFile(paths.pending, 'utf-8'))
-    if (!pending?.stagingDir || !pending?.targetRoot) throw new Error('恢复任务信息不完整')
-    const stagingDir = path.resolve(String(pending.stagingDir))
-    const targetRoot = path.resolve(String(pending.targetRoot))
-    if (!isWithin(paths.root, stagingDir)) throw new Error('恢复暂存目录无效')
-    if (!targetRoot || targetRoot === path.parse(targetRoot).root) throw new Error('恢复目标目录无效')
-    const manifest = pending.manifest || {}
-    for (const file of manifest.files || []) {
-      const archivePath = safeArchivePath(file.path)
-      if (!archivePath) throw new Error(`恢复清单包含非法路径: ${file.path || ''}`)
-      const stagedPath = path.join(stagingDir, archivePath)
-      if (!isWithin(stagingDir, stagedPath) || !(await pathExists(stagedPath))) throw new Error(`恢复暂存文件缺失: ${archivePath}`)
-      const buffer = await fs.promises.readFile(stagedPath)
-      if (Number(file.size) !== buffer.length || String(file.sha256 || '') !== hashBuffer(buffer)) {
-        throw new Error(`恢复暂存文件校验失败: ${archivePath}`)
-      }
-    }
-    const stagedDbIntegrity = checkSqliteIntegrity(path.join(stagingDir, 'database', 'reviva.db'))
-    if (!stagedDbIntegrity.ok) throw new Error(`恢复数据库校验失败: ${stagedDbIntegrity.error}`)
-    for (const file of manifest.files || []) {
-      const archivePath = safeArchivePath(file.path)
-      if (!archivePath?.startsWith('workspace/')) continue
-      const relative = archivePath.slice('workspace/'.length)
-      if (!relative || relative.toLowerCase() === '.reviva/config.json') continue
-      const sourcePath = path.join(stagingDir, archivePath)
-      const targetPath = path.join(targetRoot, relative)
-      if (!isWithin(targetRoot, targetPath)) throw new Error(`恢复文件路径越界: ${archivePath}`)
-      await copyRestoredFile(sourcePath, targetPath)
-    }
-
-    const stagedDb = path.join(stagingDir, 'database', 'reviva.db')
-    const targetDb = path.join(targetRoot, '.reviva', 'reviva.db')
-    if (!(await pathExists(stagedDb))) throw new Error('恢复包缺少数据库快照')
-    await fs.promises.mkdir(path.dirname(targetDb), { recursive: true })
-    const previousDb = `${targetDb}.restore-previous-${pending.id}`
-    await fs.promises.rm(`${targetDb}-wal`, { force: true })
-    await fs.promises.rm(`${targetDb}-shm`, { force: true })
-    await fs.promises.rm(previousDb, { force: true })
-    if (await pathExists(targetDb)) await fs.promises.rename(targetDb, previousDb)
-    try {
-      await copyRestoredFile(stagedDb, targetDb)
-    } catch (error) {
-      if (await pathExists(previousDb)) await fs.promises.rename(previousDb, targetDb)
-      throw error
-    }
-    await fs.promises.rm(previousDb, { force: true })
-
-    const result = {
-      success: true,
-      restoredAt: new Date().toISOString(),
-      mode: manifest.mode || '',
-      sourceFileName: pending.sourceFileName || '',
-      safetyBackupPath: pending.safetyBackupPath || '',
-    }
-    await writeJsonAtomic(paths.result, result)
-    await fs.promises.rm(paths.pending, { force: true })
-    await fs.promises.rm(stagingDir, { recursive: true, force: true })
-    return result
+    return await fs.promises.lstat(file)
   } catch (error) {
-    const result = {
-      success: false,
-      restoredAt: new Date().toISOString(),
-      error: error?.message || '恢复失败',
-      sourceFileName: pending?.sourceFileName || '',
-      safetyBackupPath: pending?.safetyBackupPath || '',
-      stagingDir: pending?.stagingDir || '',
-    }
-    await writeJsonAtomic(paths.result, result).catch(() => {})
-    await fs.promises.rm(paths.pending, { force: true }).catch(() => {})
-    return result
+    if (error.code === 'ENOENT') return null
+    throw error
   }
 }
 
+async function checkRestoreSpace(root, manifest) {
+  if (!fs.promises.statfs) return
+  const { bavail, bsize } = await fs.promises.statfs(root)
+  const needed = manifest.files.reduce((sum, file) => sum + Number(file.size), 0)
+  if (bavail * bsize < needed) throw new Error('目标工作区磁盘空间不足，无法恢复备份')
+}
+
+function restorePlan(pending, undoDir) {
+  const entries = []
+  const seen = new Set()
+  const add = (relative, file = null) => {
+    const target = path.resolve(pending.targetRoot, relative)
+    const key = process.platform === 'win32' ? target.toLowerCase() : target
+    if (!isWithin(pending.targetRoot, target) || seen.has(key)) throw new Error('恢复目标路径重复或越界：' + relative)
+    seen.add(key)
+    const index = entries.length
+    entries.push({
+      target, file,
+      original: path.join(undoDir, String(index)),
+      temp: path.join(path.dirname(target), '.restore-' + pending.id + '-' + index + '.tmp'),
+    })
+  }
+  let database
+  for (const file of pending.manifest.files) {
+    const name = safeArchivePath(file.path)
+    if (name === 'database/reviva.db') {
+      database = file
+      continue
+    }
+    if (!name.startsWith('workspace/')) throw new Error('恢复清单包含非法路径')
+    const relative = name.slice('workspace/'.length)
+    if (relative.toLowerCase() === '.reviva/config.json') continue
+    if (/^\.reviva(?:\/|$)/i.test(relative)) throw new Error('备份包含保留的工作区路径')
+    add(relative, file)
+  }
+  if (!database) throw new Error('恢复包缺少数据库快照')
+  // Old SQLite sidecars must never be opened alongside the replacement DB.
+  for (const suffix of ['-wal', '-shm', '-journal']) add('.reviva/reviva.db' + suffix)
+  add('.reviva/reviva.db', database)
+  return entries
+}
+
+async function verifyRestoreFile(filePath, file) {
+  const buffer = await fs.promises.readFile(filePath)
+  if (buffer.length !== Number(file.size) || hashBuffer(buffer) !== file.sha256) {
+    throw new Error('恢复文件校验失败：' + file.path)
+  }
+}
+
+async function checkRestoreTargets(root, entries) {
+  const checked = new Set([path.resolve(root)])
+  for (const { target } of entries) {
+    for (let dir = path.dirname(target); !checked.has(dir); dir = path.dirname(dir)) {
+      const stat = await statIfPresent(dir)
+      if (stat && !stat.isDirectory()) throw new Error('恢复目录无效：' + dir)
+      checked.add(dir)
+    }
+  }
+}
+
+async function prepareRestoreJournal(paths, pending, entries, undoDir) {
+  await checkRestoreSpace(pending.targetRoot, pending.manifest)
+  await fs.promises.access(pending.safetyBackupPath)
+  for (const file of pending.manifest.files) {
+    await verifyRestoreFile(path.join(pending.stagingDir, safeArchivePath(file.path)), file)
+  }
+  const integrity = checkSqliteIntegrity(path.join(pending.stagingDir, 'database', 'reviva.db'))
+  if (!integrity.ok) throw new Error('恢复数据库校验失败：' + integrity.error)
+  const existed = []
+  for (const { target, temp } of entries) {
+    const stat = await statIfPresent(target)
+    if (stat && !stat.isFile()) throw new Error('恢复目标不是普通文件：' + target)
+    if (await statIfPresent(temp)) throw new Error('恢复临时路径已被占用：' + temp)
+    existed.push(!!stat)
+  }
+  const journal = { ...pending, phase: 'applying', existed }
+  await fs.promises.mkdir(undoDir)
+  try {
+    await writeJsonAtomic(paths.pending, journal)
+  } catch (error) {
+    await fs.promises.rmdir(undoDir).catch(() => {})
+    throw error
+  }
+  return journal
+}
+
+async function installRestoreFiles(journal, entries) {
+  for (const [index, { file, target, original, temp }] of entries.entries()) {
+    if (file) {
+      await fs.promises.mkdir(path.dirname(target), { recursive: true })
+      await fs.promises.copyFile(path.join(journal.stagingDir, file.path), temp, fs.constants.COPYFILE_EXCL)
+    }
+    // Renaming the original doubles as the per-file undo record. For a new
+    // path an empty marker distinguishes an attempted install from a future one.
+    if (journal.existed[index]) await fs.promises.rename(target, original)
+    else {
+      if (await statIfPresent(target)) throw new Error('恢复目标已发生变化：' + target)
+      await fs.promises.writeFile(original, '', { flag: 'wx' })
+    }
+    if (file) await fs.promises.rename(temp, target)
+  }
+  for (const { file, target } of entries) {
+    if (file) await verifyRestoreFile(target, file)
+  }
+  const integrity = checkSqliteIntegrity(path.join(journal.targetRoot, '.reviva', 'reviva.db'))
+  if (!integrity.ok) throw new Error('恢复后数据库校验失败：' + integrity.error)
+}
+
+async function rollbackRestore(journal, entries, undoDir) {
+  if (journal.existed?.length !== entries.length || !(await statIfPresent(undoDir))?.isDirectory()) {
+    throw new Error('恢复回滚记录不完整')
+  }
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const { original, target, temp } = entries[i]
+    await fs.promises.rm(temp, { force: true })
+    if (await statIfPresent(original)) {
+      if (journal.existed[i]) await fs.promises.rename(original, target)
+      else {
+        await fs.promises.rm(target, { force: true })
+        await fs.promises.unlink(original)
+      }
+    } else if (journal.existed[i] && !(await statIfPresent(target))) {
+      throw new Error('找不到原文件：' + target)
+    }
+  }
+}
+
+async function finishRestore(paths, journal, undoDir) {
+  // A durable terminal record always wins, even if publishing the result or
+  // cleaning the staging area is interrupted. Never reapply a committed ZIP.
+  const result = journal.result
+  try {
+    await writeJsonAtomic(paths.result, result)
+    if (journal.existed) await fs.promises.rm(undoDir, { recursive: true, force: true })
+    await fs.promises.rm(journal.stagingDir, { recursive: true, force: true })
+    await fs.promises.unlink(paths.pending)
+  } catch (error) {
+    console.warn('[BackupService] Restore cleanup deferred', error.message)
+    return { ...result, cleanupPending: true }
+  }
+  return result
+}
+
+const activeRestores = new Map()
+
+export async function applyPendingBackupRestore({ stateRoot, acquireLock } = {}) {
+  if (!stateRoot) return null
+  const paths = restoreStatePaths(stateRoot)
+  if (activeRestores.has(paths.root)) return activeRestores.get(paths.root)
+  const operation = runPendingRestore(paths, acquireLock)
+  activeRestores.set(paths.root, operation)
+  try {
+    return await operation
+  } finally {
+    activeRestores.delete(paths.root)
+  }
+}
+
+async function runPendingRestore(paths, acquireLock) {
+  let pending
+  try {
+    if (!(await statIfPresent(paths.pending))) return null
+    if (acquireLock && !acquireLock()) return { busy: true }
+    pending = JSON.parse(await fs.promises.readFile(paths.pending, 'utf8'))
+    if (!/^[a-z0-9_-]+$/i.test(pending?.id || '') || !path.isAbsolute(pending.targetRoot) ||
+        path.resolve(pending.targetRoot) === path.parse(pending.targetRoot).root ||
+        path.resolve(pending.stagingDir) !== path.join(paths.root, 'staging-' + pending.id)) {
+      throw new Error('恢复任务信息无效')
+    }
+    const undoDir = path.join(pending.targetRoot, '.reviva', 'restore-' + pending.id)
+    if (pending.phase === 'finished') return await finishRestore(paths, pending, undoDir)
+    const info = {
+      restoredAt: new Date().toISOString(), mode: pending.manifest.mode,
+      sourceFileName: pending.sourceFileName, safetyBackupPath: pending.safetyBackupPath,
+    }
+    let failure = '上次恢复中断'
+    let entries
+    if (!pending.phase) {
+      try {
+        entries = restorePlan(pending, undoDir)
+        await checkRestoreTargets(pending.targetRoot, entries)
+        pending = await prepareRestoreJournal(paths, pending, entries, undoDir)
+        await installRestoreFiles(pending, entries)
+        const committed = { ...pending, phase: 'finished', result: { ...info, success: true } }
+        await writeJsonAtomic(paths.pending, committed)
+        return await finishRestore(paths, committed, undoDir)
+      } catch (error) {
+        failure = error.message
+      }
+    } else if (pending.phase === 'applying') {
+      entries = restorePlan(pending, undoDir)
+      await checkRestoreTargets(pending.targetRoot, entries)
+    } else throw new Error('无法识别恢复阶段')
+    if (pending.phase === 'applying') await rollbackRestore(pending, entries, undoDir)
+    const result = { ...info, success: false, error: failure, rolledBack: pending.phase === 'applying' }
+    const finished = { ...pending, phase: 'finished', result }
+    await writeJsonAtomic(paths.pending, finished)
+    return await finishRestore(paths, finished, undoDir)
+  } catch (error) {
+    // Leave the intent and all undo files in place. The main process must
+    // resolve this before initializing any database or workspace services.
+    return { success: false, blocked: true, error: error.message, safetyBackupPath: pending?.safetyBackupPath || '' }
+  }
+}
+
+// Only application-owned cache roots are disposable. Users may name any
+// notebook or document folder Temp, Cache, etc.
 function shouldSkipWorkspaceEntry(relPath, stat, outputPath, absPath = '') {
   const normalized = slashPath(relPath)
   const lower = normalized.toLowerCase()
@@ -225,12 +360,32 @@ function shouldSkipWorkspaceEntry(relPath, stat, outputPath, absPath = '') {
   if (base.endsWith(BACKUP_EXT)) return true
   if (parts.includes('node_modules')) return true
   if (parts.includes('.git')) return true
-  if (parts.includes('cache') || parts.includes('.cache') || parts.includes('tmp') || parts.includes('temp')) return true
+  if (/^wikis\/[^/]+\/\.cache(?:\/|$)/.test(lower)) return true
+  if (/^context\/media\/[^/]+\/(?:cache|temp)(?:\/|$)/.test(lower)) return true
   if (lower.startsWith('.reviva/logs/') || lower === '.reviva/logs') return true
   if (lower.startsWith('.reviva/trash/') || lower === '.reviva/trash') return true
   if (lower === '.reviva/reviva.db' || lower.startsWith('.reviva/reviva.db-')) return true
   if (stat?.isFile?.() && /\.(tmp|temp|log)$/i.test(base)) return true
   return false
+}
+
+function missingNoteFiles(dbPath, manifest, workRoot) {
+  if (manifest.mode === 'database') return []
+  if (!BetterSqlite3) throw new Error('无法核对笔记索引，SQLite 不可用')
+  const db = new BetterSqlite3(dbPath, { readonly: true, fileMustExist: true })
+  try {
+    if (!db.pragma('table_info(notes)').some(column => column.name === 'file_path')) return []
+    const key = name => process.platform === 'win32' ? name.toLowerCase() : name
+    const archived = new Set(manifest.files.map(file => key(file.path)))
+    const missing = []
+    for (const { file_path } of db.prepare("SELECT DISTINCT file_path FROM notes WHERE file_path <> ''").iterate()) {
+      const relative = slashPath(path.relative(workRoot, path.resolve(workRoot, file_path)))
+      if (!archived.has(key('workspace/' + relative))) missing.push(relative)
+    }
+    return missing
+  } finally {
+    db.close()
+  }
 }
 
 function isCompactMediaArtifact(relPath) {
@@ -437,6 +592,7 @@ export class BackupService {
       }
 
       manifest.excludes = this._excludesForMode(backupMode)
+      manifest.missingNoteFiles = missingNoteFiles(dbSnapshotPath, manifest, workRoot)
       zip.file('manifest.json', JSON.stringify(manifest, null, 2))
 
       const buffer = await zip.generateAsync({
@@ -458,6 +614,7 @@ export class BackupService {
           fileCount: manifest.stats.fileCount,
           includes: manifest.includes,
           excludes: manifest.excludes,
+          missingNoteFiles: manifest.missingNoteFiles,
         },
       }
     } finally {
@@ -540,20 +697,34 @@ export class BackupService {
     }
   }
 
-  async prepareRestore({ packagePath } = {}) {
+  async prepareRestore(options = {}) {
+    if (this._preparingRestore) throw new Error('已有恢复任务正在准备')
+    this._preparingRestore = true
+    try {
+      return await this._prepareRestore(options)
+    } finally {
+      this._preparingRestore = false
+    }
+  }
+
+  async _prepareRestore({ packagePath } = {}) {
     const workRoot = this._workDirService?.getRootPath?.()
     if (!workRoot) throw new Error('当前没有可恢复的工作空间')
     if (!this._restoreStateRoot) throw new Error('恢复状态目录未配置')
     const paths = restoreStatePaths(this._restoreStateRoot)
     await fs.promises.mkdir(paths.root, { recursive: true })
-    if (await pathExists(paths.pending)) throw new Error('已有待执行的恢复任务，请先重启应用')
+    if (await statIfPresent(paths.pending)) throw new Error('已有待执行的恢复任务，请先重启应用')
     const id = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`
     const stagingDir = path.join(paths.root, `staging-${id}`)
     try {
       const validation = await this.validateBackup(packagePath, { extractTo: stagingDir })
       const safetyDir = path.join(workRoot, '.reviva', 'restore-safety')
-      const safetyBackupPath = path.join(safetyDir, `reviva-before-restore-${timestampStamp()}${BACKUP_EXT}`)
+      const safetyBackupPath = path.join(safetyDir, 'reviva-before-restore-' + id + BACKUP_EXT)
       await this.createBackup({ mode: 'full', outputPath: safetyBackupPath })
+      const safety = await this.validateBackup(safetyBackupPath)
+      await removeDirSafe(safety.extractionDir)
+      await checkRestoreSpace(workRoot, validation.manifest)
+      if (this._workDirService.getRootPath() !== workRoot) throw new Error('工作区已切换，请重新准备恢复')
       const pending = {
         id,
         targetRoot: path.resolve(workRoot),
@@ -589,7 +760,7 @@ export class BackupService {
   }
 
   _excludesForMode(mode) {
-    const common = ['.reviva/logs', '.reviva/trash', '.reviva/reviva.db*', 'cache', 'tmp', 'temp']
+    const common = ['.reviva/logs', '.reviva/trash', '.reviva/reviva.db*', 'wikis/*/.cache', 'context/media/*/cache', 'context/media/*/temp']
     if (mode === 'database') return ['workspace files']
     if (mode === 'compact') {
       return [

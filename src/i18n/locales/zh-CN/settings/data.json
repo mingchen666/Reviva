@@ -79,6 +79,8 @@
     "generate": "生成导出文件"
   },
   "backup": {
+    "rolledBack": "已回滚到恢复前的状态。",
+    "safetyPath": "安全副本位于 {path}",
     "title": "数据备份",
     "description": "创建本地备份包；配置 JSON 导入导出仍保留在上方",
     "full": "完整数据备份",
@@ -91,6 +93,7 @@
     "restoreDescription": "校验备份 / 自动安全备份 / 重启恢复",
     "created": "已创建 {fileName}，包大小 {size}，包含 {count} 个文件",
     "createdToast": "已创建 {fileName}",
+    "missingNotes": "备份中缺少 {count} 份笔记正文，首个缺失文件为 {path}。详情见压缩包内的 manifest.json。",
     "archive": "备份包",
     "complete": "备份完成",
     "failed": "备份失败",

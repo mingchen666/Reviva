@@ -23,10 +23,10 @@ const isDark = computed(() => appStore.isDark)
 const message = useMessage()
 
 const editMode = ref('split')
-const localContent = ref('')
-const localTitle = ref('')
-const saveTimer = ref(null)
-const lastSavedAt = ref(null)
+let saveTimer = null
+let scheduledNoteId = null
+const localContent = editorField('content')
+const localTitle = editorField('title')
 const showDeleteModal = ref(false)
 const SPLIT_RATIO_KEY = 'reviva:note-split-ratio'
 const splitRatio = ref(loadSplitRatio())
@@ -45,7 +45,6 @@ const showAiConfig = computed({
   get: () => props.showAiConfig,
   set: (v) => emit('update:showAiConfig', v),
 })
-const isSaving = ref(false)
 const textareaRef = ref(null)
 const editToolbarHostRef = ref(null)
 const splitToolbarHostRef = ref(null)
@@ -56,10 +55,11 @@ const currentNote = computed(() => notesStore.currentNote)
 const isEditing = computed(() => currentNote.value !== null)
 const charCount = computed(() => localContent.value.length)
 
+const lastSavedAt = computed(() => currentNote.value?.updated_at ? new Date(currentNote.value.updated_at) : null)
 const saveStatus = computed(() => {
-  if (isSaving.value) return 'saving'
-  if (lastSavedAt.value) return 'saved'
-  return 'idle'
+  if (notesStore.currentDraft?.error) return 'error'
+  if (notesStore.currentDraft) return 'saving'
+  return lastSavedAt.value ? 'saved' : 'idle'
 })
 
 function formatSavedTime(value) {
@@ -100,8 +100,8 @@ function currentState() {
 
 function applySnapshot(snap) {
   if (!snap) return
-  localContent.value = snap.content
-  localTitle.value = snap.title
+  if (snap.content !== localContent.value) localContent.value = snap.content
+  if (snap.title !== localTitle.value) localTitle.value = snap.title
   nextTick(() => {
     if (textareaRef.value && snap.cursor) {
       textareaRef.value.focus()
@@ -226,47 +226,43 @@ function copyAiResult() {
 }
 
 // ─── Sync note ───
-watch(() => notesStore.currentNoteId, (_newId, oldId) => {
-  // Flush pending save for the old note before switching — capture values
-  // synchronously so the save is correct even though it runs async.
-  if (saveTimer.value && oldId) {
-    const saveTitle = localTitle.value
-    const saveContent = localContent.value
-    clearTimeout(saveTimer.value)
-    saveTimer.value = null
-    isSaving.value = false
-    notesStore.updateNote(oldId, { title: saveTitle, content: saveContent })
-      .then(() => { lastSavedAt.value = new Date() })
-      .catch(() => {})
-  } else {
-    if (saveTimer.value) { clearTimeout(saveTimer.value); saveTimer.value = null }
-    isSaving.value = false
-  }
-  if (aiResultShow.value) { aiAbortController.value?.abort(); dismissAiResult() }
-  if (currentNote.value) {
-    localTitle.value = currentNote.value.title
-    localContent.value = currentNote.value.content
-    lastSavedAt.value = currentNote.value.updated_at ? new Date(currentNote.value.updated_at) : null
-    history.init({ content: localContent.value, title: localTitle.value, cursor: { start: 0, end: 0 } })
-    nextTick(() => { if (textareaRef.value) textareaRef.value.focus() })
-  } else {
-    localTitle.value = ''
-    localContent.value = ''
-    lastSavedAt.value = null
-    history.clear()
-  }
-})
+// Data arriving from the store only changes the getter. Only editor actions
+// (including toolbar edits, undo and AI insertions) go through the setter.
+function editorField(field) {
+  // A title-only save can bring back newer Markdown (and vice versa).
+  // Keep undo and redo from treating that refresh as a local edit.
+  watch(() => notesStore.currentNote?.[field], value => {
+    const draft = notesStore.currentDraft
+    if (draft?.edits[field] === undefined && draft?.saving?.[field] === undefined) {
+      history.syncField(field, value ?? '')
+    }
+  }, { flush: 'sync' })
+  return computed({
+    get() {
+      const draft = notesStore.currentDraft
+      return draft?.edits[field] ?? draft?.saving?.[field] ?? currentNote.value?.[field] ?? ''
+    },
+    set(value) {
+      const note = currentNote.value
+      if (!note) return
+      notesStore.editNoteField(note.id, field, value)
+      scheduledNoteId = note.id
+      clearTimeout(saveTimer)
+      saveTimer = setTimeout(flushScheduled, 500)
+      history.record(currentState())
+    },
+  })
+}
 
-watch(localContent, () => {
-  if (!currentNote.value) return
-  scheduleSave()
-  history.record(currentState())
-})
-watch(localTitle, () => {
-  if (!currentNote.value) return
-  scheduleSave()
-  history.record(currentState())
-})
+watch(currentNote, (note, previous) => {
+  if (note?.id !== previous?.id) {
+    flushScheduled()
+    if (aiResultShow.value) { aiAbortController.value?.abort(); dismissAiResult() }
+    if (note) nextTick(() => textareaRef.value?.focus())
+  }
+  if (!note) history.clear()
+  else if (note.id !== previous?.id || !notesStore.currentDraft) history.init(currentState())
+}, { immediate: true, flush: 'sync' })
 
 // Preserve cursor across mode switches
 watch(editMode, () => {
@@ -283,16 +279,20 @@ watch(editMode, () => {
   })
 })
 
-function scheduleSave() {
-  isSaving.value = true
-  if (saveTimer.value) clearTimeout(saveTimer.value)
-  saveTimer.value = setTimeout(async () => {
-    if (!currentNote.value) { isSaving.value = false; return }
-    await notesStore.updateNote(currentNote.value.id, { title: localTitle.value, content: localContent.value })
-    lastSavedAt.value = new Date()
-    saveTimer.value = null
-    isSaving.value = false
-  }, 500)
+async function saveDraft(id) {
+  try {
+    await notesStore.saveDraft(id)
+  } catch (error) {
+    message.error(t('knowledge.notes.sections.note-editor.saveFailed') + ' ' + error.message)
+  }
+}
+
+function flushScheduled() {
+  if (!scheduledNoteId) return
+  clearTimeout(saveTimer)
+  const id = scheduledNoteId
+  scheduledNoteId = null
+  void saveDraft(id)
 }
 
 async function deleteCurrentNote() {
@@ -731,12 +731,6 @@ function getCaretCoordinates(textarea, position) {
 }
 
 onMounted(() => {
-  if (currentNote.value) {
-    localTitle.value = currentNote.value.title
-    localContent.value = currentNote.value.content
-    lastSavedAt.value = currentNote.value.updated_at ? new Date(currentNote.value.updated_at) : null
-    history.init({ content: localContent.value, title: localTitle.value, cursor: { start: 0, end: 0 } })
-  }
   window.addEventListener('resize', updateAiResultPosition)
   window.addEventListener('scroll', updateAiResultPosition, true)
 })
@@ -783,17 +777,8 @@ function onSplitResizeReset() {
 }
 
 onBeforeUnmount(() => {
-  // Flush pending save before unmounting so edits are not lost on route change
-  if (saveTimer.value && currentNote.value) {
-    const id = currentNote.value.id
-    const saveTitle = localTitle.value
-    const saveContent = localContent.value
-    clearTimeout(saveTimer.value)
-    saveTimer.value = null
-    notesStore.updateNote(id, { title: saveTitle, content: saveContent }).catch(() => {})
-  } else if (saveTimer.value) {
-    clearTimeout(saveTimer.value)
-  }
+  flushScheduled()
+  history.clear()
   window.removeEventListener('resize', updateAiResultPosition)
   window.removeEventListener('scroll', updateAiResultPosition, true)
   window.removeEventListener('mousemove', onSplitResizeMove)
@@ -807,6 +792,9 @@ onBeforeUnmount(() => {
 <template>
   <!-- ═══ Empty State ═══ -->
   <NoteEmptyState v-if="!isEditing" />
+  <div v-else-if="currentNote.file_missing" class="p-6 text-sm" role="alert">
+    {{ $t('knowledge.notes.sections.note-editor.fileMissing', { path: currentNote.file_path }) }}
+  </div>
 
   <!-- ═══ Editor View ═══ -->
   <div v-else class="h-full flex flex-col overflow-hidden" :class="isDark ? 'bg-d2' : 'bg-l2'">
@@ -832,7 +820,9 @@ onBeforeUnmount(() => {
         :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
         <span>{{ charCount.toLocaleString() }} {{ $t('knowledge.notes.sections.note-editor.characters') }}</span>
         <span class="opacity-40">·</span>
-        <span v-if="saveStatus === 'saving'" class="flex items-center gap-1"
+        <button v-if="saveStatus === 'error'" class="text-red-500" :title="notesStore.currentDraft.error"
+          @click="saveDraft(currentNote.id)">{{ $t('knowledge.notes.sections.note-editor.saveFailed') }}</button>
+        <span v-else-if="saveStatus === 'saving'" class="flex items-center gap-1"
           :class="isDark ? 'text-brand-400' : 'text-brand-500'">
           <i class="ri-loader-2-line text-[11px] animate-spin" />{{ $t('knowledge.notes.sections.note-editor.saving') }}
         </span>

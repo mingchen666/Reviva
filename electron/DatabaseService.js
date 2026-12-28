@@ -177,6 +177,7 @@ export class DatabaseService {
 
   get learningRunResults() { return this._learningRunResultRepository }
   get learningSpace() { return this._learningSpaceRepository }
+  get tasks() { return this._taskRepository }
 
   // ─── Spaces ───
 

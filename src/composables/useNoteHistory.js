@@ -16,7 +16,7 @@ export function useNoteHistory(opts = {}) {
 
   const past = ref([])
   const future = ref([])
-  let pendingTimer = null
+  let pending = null
   let lastSnapshot = null
 
   const canUndo = computed(() => past.value.length > 0)
@@ -39,13 +39,26 @@ export function useNoteHistory(opts = {}) {
     lastSnapshot = snap
   }
 
+  function cancelPending() {
+    if (!pending) return
+    clearTimeout(pending.timer)
+    pending = null
+  }
+
+  function syncField(field, value) {
+    for (const snap of past.value) snap[field] = value
+    for (const snap of future.value) snap[field] = value
+    if (lastSnapshot) lastSnapshot[field] = value
+    if (pending) pending.snap[field] = value
+  }
+
   /**
    * Mark a change. Called on every keystroke.
    * If `force` or the last char is a trigger char, commit immediately.
    * Otherwise schedule a throttled commit.
    */
   function record(state, opts = {}) {
-    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
+    cancelPending()
     const snap = _snapshot(state)
     const lastChar = (state.content || '').slice(-1)
     const isTrigger = opts.force || triggerChars.test(lastChar)
@@ -53,15 +66,16 @@ export function useNoteHistory(opts = {}) {
       _commit(snap)
       return
     }
-    pendingTimer = setTimeout(() => {
+    const timer = setTimeout(() => {
+      pending = null
       _commit(snap)
-      pendingTimer = null
     }, throttleMs)
+    pending = { timer, snap }
   }
 
   /** Force-commit a snapshot synchronously (AI / paste / explicit). */
   function pushNow(state) {
-    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
+    cancelPending()
     _commit(_snapshot(state))
   }
 
@@ -70,7 +84,7 @@ export function useNoteHistory(opts = {}) {
    * so the first user keystroke doesn't get conflated with the initial value.
    */
   function init(state) {
-    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
+    cancelPending()
     past.value = []
     future.value = []
     lastSnapshot = _snapshot(state)
@@ -81,7 +95,7 @@ export function useNoteHistory(opts = {}) {
     // Clear any pending throttled commit — undo itself manages the stacks,
     // so we don't need to force-commit here. The current state is pushed to
     // the future stack below, which is the correct undo semantics.
-    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
+    cancelPending()
     if (!past.value.length) return null
     // If lastSnapshot equals current, drop the duplicate from past
     const top = past.value[past.value.length - 1]
@@ -108,11 +122,11 @@ export function useNoteHistory(opts = {}) {
   }
 
   function clear() {
-    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null }
+    cancelPending()
     past.value = []
     future.value = []
     lastSnapshot = null
   }
 
-  return { canUndo, canRedo, record, pushNow, init, undo, redo, clear }
+  return { canUndo, canRedo, record, pushNow, init, syncField, undo, redo, clear }
 }

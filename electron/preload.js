@@ -527,10 +527,12 @@ const api = {
     pollCloud: (taskId) => ipcRenderer.invoke('genTask:pollCloud', taskId),
     onProgress: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('genTask:progress', h); return h },
     onCompleted: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('genTask:completed', h); return h },
+    onCancelled: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('genTask:cancelled', h); return h },
     onFailed: (cb) => { const h = (_, d) => cb(d); ipcRenderer.on('genTask:failed', h); return h },
     removeListeners: () => {
       ipcRenderer.removeAllListeners('genTask:progress')
       ipcRenderer.removeAllListeners('genTask:completed')
+      ipcRenderer.removeAllListeners('genTask:cancelled')
       ipcRenderer.removeAllListeners('genTask:failed')
     },
   },

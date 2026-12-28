@@ -143,39 +143,32 @@ export class GenerationTaskService {
   }
 
   async handleCancel(taskId) {
-    const ctrl = this._activeRuns.get(taskId)
-    if (ctrl) {
-      try { ctrl.abort() } catch (_) {}
-      this._activeRuns.delete(taskId)
+    const changed = this._db.tasks.updateRunning(taskId, {
+      status: 'cancelled', error: '用户取消', progress: 0, result: '',
+    })
+    if (!changed) {
+      const status = this._db.getTask(taskId)?.status
+      return { success: status === 'cancelled', status }
     }
-    const t = this._db.getTask(taskId)
-    if (t && t.status === 'running') {
-      this._db.updateTask(taskId, {
-        status: 'cancelled',
-        error: '用户取消',
-        progress: 0,
-        completed_at: new Date().toISOString(),
-      })
-      this._send('genTask:failed', { taskId, error: '用户取消' })
-    }
-    return { success: true }
+    this._activeRuns.get(taskId)?.abort()
+    this._activeRuns.delete(taskId)
+    this._send('genTask:cancelled', { taskId, error: '用户取消' })
+    return { success: true, status: 'cancelled' }
   }
 
   _runTask(task, abortController, runnerPromise, timeoutHandle = null) {
     runnerPromise
       .then(result => {
-        if (result && !abortController.signal.aborted) this._send('genTask:completed', result)
+        if (result && !abortController.signal.aborted && this._db.getTask(task.id)?.status === 'completed') {
+          this._send('genTask:completed', result)
+        }
       })
       .catch(err => {
-        console.error('[GenerationTaskService] generation task failed:', err)
         if (abortController.signal.aborted) {
-          const latest = this._db.getTask(task.id)
-          if (latest?.status === 'running') {
-            const reason = abortController.signal.reason?.message || '任务已中断或超时'
-            this._markFailed(task.id, reason)
-          }
+          this._markFailed(task.id, abortController.signal.reason?.message || '任务已中断或超时')
           return
         }
+        console.error('[GenerationTaskService] generation task failed:', err)
         this._markFailed(task.id, this._formatRunError(err))
       })
       .finally(() => {
@@ -185,18 +178,15 @@ export class GenerationTaskService {
   }
 
   _emitProgress(taskId, progress, message) {
-    this._db.updateTask(taskId, { progress, result: message || '' })
-    this._send('genTask:progress', { taskId, progress, message })
+    if (this._db.tasks.updateRunning(taskId, { progress, result: message || '' })) {
+      this._send('genTask:progress', { taskId, progress, message })
+    }
   }
 
   _markFailed(taskId, error) {
-    this._db.updateTask(taskId, {
-      status: 'failed',
-      error,
-      progress: 0,
-      completed_at: new Date().toISOString(),
-    })
-    this._send('genTask:failed', { taskId, error })
+    if (this._db.tasks.updateRunning(taskId, { status: 'failed', error, progress: 0, result: '' })) {
+      this._send('genTask:failed', { taskId, error })
+    }
   }
 
   _formatRunError(err) {
