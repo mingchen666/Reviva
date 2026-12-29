@@ -1,12 +1,20 @@
 <script setup>
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { DEFAULT_CONTEXT_LENGTH, MAX_CONTEXT_LENGTH } from '@/utils/agentMessageContext'
+
 const props = defineProps({
   isDark: Boolean,
-  contextLength: { type: Number, default: 30 },
+  contextLength: { type: Number, default: 0 },
   isCompressing: Boolean,
   isStreaming: Boolean,
 })
 
 const emit = defineEmits(['update-context-length', 'compress-context', 'close'])
+const { t } = useI18n()
+const lengthLabel = computed(() => props.contextLength === 0
+  ? t('workchat.context.defaultLength', { count: DEFAULT_CONTEXT_LENGTH })
+  : String(props.contextLength))
 
 function clickCompressContext() {
   if (props.isCompressing || props.isStreaming) return
@@ -36,19 +44,21 @@ function clickCompressContext() {
       <div class="flex items-center justify-between mb-2">
         <span class="text-[11px] font-medium" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ $t('workchat.context.messageLength') }}</span>
         <span class="text-[11px] font-semibold tabular-nums" :class="isDark ? 'text-brand-400' : 'text-brand-500'">
-          {{ contextLength }}
+          {{ lengthLabel }}
         </span>
       </div>
       <input
         type="range"
+        :aria-label="$t('workchat.context.messageLength')"
+        :aria-valuetext="lengthLabel"
         :value="contextLength"
         min="0"
-        max="50"
+        :max="MAX_CONTEXT_LENGTH"
         step="1"
         @input="emit('update-context-length', Number($event.target.value))"
         class="w-full h-1.5 rounded-full appearance-none cursor-pointer ctx-range"
         :class="isDark ? 'bg-d4' : 'bg-l4'" />
-      <p class="text-[11px] mt-2 mb-3" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.context.autoCompress') }}</p>
+      <p class="text-[11px] mt-2 mb-3" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ $t('workchat.context.messageLengthHint') }}</p>
       <button
         @click="clickCompressContext"
         :disabled="isCompressing || isStreaming"

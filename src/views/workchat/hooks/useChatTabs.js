@@ -165,10 +165,11 @@ function closeTab(tabId) {
 }
 
 // Create conversation
-async function createChat(groupId) {
+async function createChat(groupId, contextLength = 0) {
   const conv = await convStore.createConv({
     title: '新对话',
     groupId: groupId || convStore.currentConv?.groupId || 'default',
+    contextLength,
   })
   addTab(conv)
 }

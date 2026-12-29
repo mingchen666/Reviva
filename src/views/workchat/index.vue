@@ -90,7 +90,7 @@ const {
   tabs, activeTabId, tabScroller,
   isConversationSwitching, switchingConvId,
   addTab, activateTab, closeTab,
-  createChat, selectConv, deleteConv, onConvRename,
+  createChat: createChatTab, selectConv, deleteConv, onConvRename,
   ensureConversationTab, isTabConversationSwitching, switchToConversation,
   handleShortcutConversationActivate,
 } = useChatTabs(convStore, currentConvId)
@@ -432,7 +432,8 @@ const tokenStats = computed(() => {
   return { totalInput, totalOutput, lastLatencyMs, lastCost }
 })
 
-const contextLength = computed(() => currentConv.value?.contextLength || 30)
+const newChatContextLength = ref(0)
+const contextLength = computed(() => currentConv.value ? convStore.contextLength : newChatContextLength.value)
 const currentGroupId = computed(() => currentConv.value?.group_id || 'default')
 const hasOlderMessages = computed(() => currentConvId.value && !convStore.allMsgsLoaded[currentConvId.value])
 
@@ -684,6 +685,10 @@ function onMoveConv({ id, groupId }) {
   msg.success(t('workchat.errors.branchMoved'))
 }
 
+function createChat(groupId) {
+  return createChatTab(groupId, newChatContextLength.value)
+}
+
 // Agent selection
 function selectAgent(agent) {
   if (currentConv.value) {
@@ -792,9 +797,15 @@ function retryCurrentMessagesLoad() {
   if (currentConvId.value) return convStore.loadMessages(currentConvId.value)
 }
 
-function updateContextLength(val) {
-  if (currentConv.value) {
-    convStore.updateConv(currentConv.value.id, { contextLength: val })
+async function updateContextLength(val) {
+  if (!currentConv.value) {
+    newChatContextLength.value = val
+    return
+  }
+  try {
+    await convStore.setContextLength(currentConv.value.id, val)
+  } catch {
+    msg.error(t('workchat.context.saveFailed'))
   }
 }
 
@@ -802,7 +813,7 @@ function updateContextLength(val) {
 async function sendMessage(payload) {
   const trimmed = (typeof payload === 'string' ? payload : payload?.content || '').trim()
   if (!trimmed) return
-  if (isStreaming.value) {
+  if (convStore.isConversationBusy(currentConvId.value)) {
     msg.warning(t('workchat.errors.conversationBusy'))
     return
   }
@@ -811,6 +822,7 @@ async function sendMessage(payload) {
     const conv = await convStore.createConv({
       title: '新对话',
       groupId: convStore.currentGroupId || 'default',
+      contextLength: newChatContextLength.value,
       agentId: selectedAgent.value?.id || '',
     })
     convId = conv.id
@@ -850,17 +862,17 @@ async function sendMessage(payload) {
   showScrollBtn.value = false
   await nextTick()
   scrollToBottom('auto')
- await agentRuntime.startChat({
-   convId,
-   userText: trimmed,
-   resolvedContent,
-   inputDocument,
- agentId: selectedAgent.value?.id || '',
-   ctxItems,
-   wikiContext: wikiContext.value,
-   cloudContext: buildCloudContext(ctxItems),
-   thinkingIntensity: payload?.thinkingIntensity || 'auto',
- })
+  await convStore.withConversationWrite(convId, () => agentRuntime.startChat({
+    convId,
+    userText: trimmed,
+    resolvedContent,
+    inputDocument,
+    agentId: selectedAgent.value?.id || '',
+    ctxItems,
+    wikiContext: wikiContext.value,
+    cloudContext: buildCloudContext(ctxItems),
+    thinkingIntensity: payload?.thinkingIntensity || 'auto',
+  }))
 }
 
 function cancelChat() { agentRuntime.cancel(currentConvId.value) }
@@ -910,12 +922,30 @@ async function compressContext() {
 }
 
 // Message actions
-function handleRetry(msgId) {
-  if (isStreaming.value) {
-    msg.warning(t('workchat.errors.conversationBusy'))
-    return
+async function handleRetry(msgId, edit) {
+  const convId = currentConvId.value
+  if (!convId) return
+  if (convStore.savingContextLength) return msg.info(t('workchat.context.saving'))
+  if (convStore.isConversationBusy(convId)) return msg.warning(t('workchat.errors.conversationBusy'))
+  const mbox = useMessageBox()
+  try {
+    await convStore.withConversationWrite(convId, () => agentRuntime.retryMessage(convId, msgId, {
+      edit,
+      thinkingIntensity: settingsStore.chatThinkingIntensity || 'auto',
+      onError: error => msg.error(error),
+      confirm: ({ deleteCount, hasAnswer }) => mbox.confirm(() => ({
+        title: t('workchat.errors.retryTitle'),
+        message: hasAnswer
+          ? t('workchat.errors.retryConfirm', { count: deleteCount - 1 })
+          : t('workchat.errors.retryWithoutAnswer', { count: deleteCount }),
+        cancelText: t('workchat.common.cancel'),
+        confirmText: t('workchat.errors.retryDelete'),
+        variant: 'danger',
+      })),
+    }))
+  } catch (error) {
+    msg.error(error.message || t('workchat.errors.retryFailed'))
   }
-agentRuntime.retryMessage(currentConvId.value, msgId, undefined, settingsStore.chatThinkingIntensity || 'auto')
 }
 
 function handleCopy() {
@@ -927,6 +957,7 @@ function handleCopyError() {
 }
 
 async function handleDeleteMessage(msgId) {
+  if (convStore.isConversationBusy(currentConvId.value)) return msg.warning(t('workchat.errors.conversationBusy'))
   await convStore.deleteMessage(currentConvId.value, msgId)
 }
 
@@ -940,35 +971,18 @@ async function handleClearMessages() {
     confirmText: t('workchat.input.clear'),
     variant: 'danger',
   }))
-  if (confirmed) {
+  if (!confirmed || convId !== currentConvId.value) return
+  if (convStore.isConversationBusy(convId)) return msg.warning(t('workchat.errors.conversationBusy'))
+  try {
     await convStore.clearMessages(convId)
     msg.success(t('workchat.errors.messagesCleared'))
+  } catch (error) {
+    msg.error(error.message || t('workchat.errors.clearFailed'))
   }
 }
 
-async function handleSaveEdit({ msgId, content, inputDocument, resolvedContent }) {
-  if (isStreaming.value) {
-    msg.warning(t('workchat.errors.conversationBusy'))
-    return
-  }
-  const convId = currentConvId.value
-  const msgs = convStore.messages[convId] || []
-  const idx = msgs.findIndex(m => m.id === msgId)
-  if (idx < 0) return
-
-  const userMsg = msgs[idx]
-  if (userMsg.role !== 'user') return
-  const nextMeta = { ...(userMsg.meta || {}) }
-  const hasTokens = Array.isArray(inputDocument) && inputDocument.some(segment => segment?.type && segment.type !== 'text')
-  if (hasTokens) {
-    nextMeta.inputDocument = inputDocument
-    nextMeta.resolvedContent = String(resolvedContent || content || '').trim()
-  } else {
-    delete nextMeta.inputDocument
-    delete nextMeta.resolvedContent
-  }
-  await convStore.updateMessage(convId, userMsg.id, { content, meta: nextMeta })
-  await agentRuntime.retryMessage(convId, userMsg.id, undefined, settingsStore.chatThinkingIntensity || 'auto')
+function handleSaveEdit({ msgId, content, inputDocument, resolvedContent }) {
+  return handleRetry(msgId, { content, inputDocument, resolvedContent })
 }
 
 // Preview file
@@ -1034,8 +1048,9 @@ watch(() => [
   scheduleScrollToBottom()
 })
 
-watch(currentConvId, () => {
-  ensureConversationTab(currentConvId.value)
+watch(currentConvId, id => {
+  if (id) newChatContextLength.value = 0
+  ensureConversationTab(id)
   userScrolledUp.value = false
   showScrollBtn.value = false
   directoryWindowStart.value = 0
@@ -1385,6 +1400,7 @@ watch(() => currentMessages.value.map(m => m.id).join('|'), () => {
             :is-dark="isDark" :is-streaming="isStreaming" :is-compressing="isCompressing"
             :selected-agent="selectedAgent" :ctx-items="currentCtxItems"
             :context-length="contextLength" :all-agents="allAgents"
+            :saving-context-length="convStore.savingContextLength"
             :available-wikis="availableWikis"
             :selected-wiki-ids="selectedWikiIds"
             :has-messages="!!currentMessages.length"

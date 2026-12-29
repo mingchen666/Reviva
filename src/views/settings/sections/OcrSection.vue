@@ -6,6 +6,10 @@ import { useMessage } from '@/components/MsMessage/useMessage'
 import mineruIcon from '@/assets/ocr/mineru.ico'
 import paddleocrIcon from '@/assets/ocr/paddleocr.ico'
 import { t } from '@/i18n'
+import {
+  isOcrProviderConfigured, isOcrProviderEnabled, isOcrServiceUrl, isSupportedOcrProvider, isUsableOcrProvider,
+  ocrApiKey, paddleEndpointType as detectPaddleEndpoint, storedOcrProvider,
+} from '@/utils/ocrProviders'
 
 const appStore = useAppStore()
 const wikiStore = useWikiStore()
@@ -16,9 +20,13 @@ const isDark = computed(() => appStore.isDark)
 const activeType = ref('mineru')
 const loading = ref(false)
 const saving = ref(false)
+const loaded = ref(false)
+const busy = computed(() => loading.value || saving.value)
+const locked = computed(() => busy.value || !loaded.value)
 const selectorOpen = ref(false)
 const showApiKey = ref(false)
 const error = ref('')
+let notification
 
 const PADDLE_DEFAULT_URL = 'https://paddleocr.aistudio-app.com/api/v2/ocr/jobs'
 const PADDLE_DEFAULT_MODEL = 'PaddleOCR-VL-1.6'
@@ -60,9 +68,12 @@ const forms = reactive({
 
 const activeService = computed(() => SERVICES.find(item => item.type === activeType.value) || SERVICES[0])
 const activeForm = computed(() => forms[activeType.value])
-const enabledServices = computed(() => SERVICES.filter(item => forms[item.type]?.enabled))
-const enabledService = computed(() => enabledServices.value[0] || null)
-const activeReady = computed(() => providerReady(activeType.value))
+const enabledService = computed(() => {
+  const provider = wikiStore.ocrProviders.find(isUsableOcrProvider)
+  return SERVICES.find(service => service.type === provider?.type.toLowerCase())
+})
+const canDisable = computed(() => wikiStore.ocrProviders.some(item => isSupportedOcrProvider(item) && isOcrProviderEnabled(item)))
+const activeStatus = computed(() => providerStatus(activeType.value))
 const showPaddleOptions = computed(() => activeType.value === 'paddleocr')
 const paddleEndpointType = computed(() => detectPaddleEndpoint(activeForm.value?.base_url))
 const paddleEndpointNote = computed(() => {
@@ -88,19 +99,6 @@ function defaultBaseUrl(type) {
   return ''
 }
 
-function normalizePaddleUrl(value) {
-  return String(value || PADDLE_DEFAULT_URL).trim() || PADDLE_DEFAULT_URL
-}
-
-function detectPaddleEndpoint(value) {
-  const url = String(value || '').trim()
-  let pathname = url
-  try { pathname = new URL(url).pathname } catch { pathname = url.split(/[?#]/, 1)[0] }
-  if (/\/jobs\/?$/i.test(pathname)) return 'jobs'
-  if (/\/layout-parsing\/?$/i.test(pathname)) return 'layout-parsing'
-  return 'unsupported'
-}
-
 function defaultPaddleConfig() {
   return {
     useDocOrientationClassify: false,
@@ -112,37 +110,38 @@ function defaultPaddleConfig() {
   }
 }
 
-function createForm(type) {
+function createForm(type, provider) {
+  const config = provider?.config || {}
   return {
-    id: '',
-    enabled: false,
-    base_url: defaultBaseUrl(type),
-    api_key_ref: '',
-    model: type === 'paddleocr' ? PADDLE_DEFAULT_MODEL : '',
-    paddle: defaultPaddleConfig(),
+    id: provider?.id || '',
+    base_url: provider?.base_url?.trim() || defaultBaseUrl(type),
+    api_key_ref: ocrApiKey(provider),
+    model: type === 'paddleocr'
+      ? String(config.model || config.modelId || config.model_id || PADDLE_DEFAULT_MODEL).trim() || PADDLE_DEFAULT_MODEL
+      : '',
+    paddle: pickPaddleConfig(config),
   }
 }
 
-function resetForms() {
-  Object.assign(forms.mineru, createForm('mineru'))
-  Object.assign(forms.paddleocr, createForm('paddleocr'))
+function clearFeedback() {
+  notification?.close?.()
+  notification = undefined
+  error.value = ''
 }
 
 async function loadProviders() {
+  if (busy.value) return
   loading.value = true
   showApiKey.value = false
-  error.value = ''
+  selectorOpen.value = false
+  clearFeedback()
   try {
     const providers = await wikiStore.loadOcrProviders()
-    resetForms()
-    for (const service of SERVICES) {
-      const provider = wikiStore.ocrProviders.find(item => item.type === service.type)
-      if (provider) fillForm(service.type, provider)
+    for (const { type } of SERVICES) {
+      forms[type] = createForm(type, storedOcrProvider(providers, type))
     }
-    const firstEnabled = (providers || wikiStore.ocrProviders || [])
-      .find(item => isProviderEnabled(item) && SERVICES.some(service => service.type === item.type))
-    normalizeEnabled(firstEnabled?.type || '')
-    activeType.value = firstEnabled?.type || activeType.value || SERVICES[0].type
+    activeType.value = enabledService.value?.type || activeType.value
+    loaded.value = true
   } catch (err) {
     error.value = err.message || copy('messages.loadFailed')
   } finally {
@@ -150,70 +149,24 @@ async function loadProviders() {
   }
 }
 
-function fillForm(type, provider) {
-  const config = provider.config || {}
-  Object.assign(forms[type], {
-    id: provider.id || '',
-    enabled: isProviderEnabled(provider),
-    base_url: type === 'paddleocr'
-      ? normalizePaddleUrl(provider.base_url)
-      : (provider.base_url || defaultBaseUrl(type)),
-    api_key_ref: provider.api_key_ref || '',
-    model: type === 'paddleocr'
-      ? String(config.model || config.modelId || config.model_id || PADDLE_DEFAULT_MODEL).trim() || PADDLE_DEFAULT_MODEL
-      : '',
-  })
-  if (type === 'paddleocr') {
-    Object.assign(forms[type].paddle, {
-      ...defaultPaddleConfig(),
-      ...pickPaddleConfig(config),
-    })
-  }
-}
-
-function isProviderEnabled(provider) {
-  if (!provider || provider.enabled === undefined) return true
-  return provider.enabled === true || provider.enabled === 1 || provider.enabled === '1'
-}
-
-function normalizeEnabled(preferredType = '') {
-  const targetType = preferredType || enabledServices.value[0]?.type || ''
-  for (const service of SERVICES) {
-    forms[service.type].enabled = !!targetType && service.type === targetType
-  }
-}
-
-function toggleSelector() {
-  selectorOpen.value = !selectorOpen.value
-}
-
 function chooseProvider(type) {
-  if (!forms[type]) return
+  if (locked.value || !forms[type]) return
   activeType.value = type
   showApiKey.value = false
-  normalizeEnabled(type)
   selectorOpen.value = false
+  clearFeedback()
 }
 
-function disableAll() {
-  normalizeEnabled('')
-  selectorOpen.value = false
-}
-
-function providerReady(type) {
-  const form = forms[type]
-  return !!form?.base_url?.trim()
-    && (type === 'paddleocr' || !!form?.api_key_ref?.trim())
-    && (type !== 'paddleocr' || detectPaddleEndpoint(form.base_url) !== 'unsupported')
-}
-
-function providerOptionMeta(type) {
-  if (forms[type]?.enabled) return copy('page.active')
-  return providerReady(type) ? copy('page.configured') : copy('page.needsSetup')
+function providerStatus(type) {
+  const saved = storedOcrProvider(wikiStore.ocrProviders, type)
+  if (JSON.stringify(forms[type]) !== JSON.stringify(createForm(type, saved))) return 'pending'
+  if (enabledService.value?.type === type) return 'active'
+  return isOcrProviderConfigured(saved) ? 'configured' : 'needsSetup'
 }
 
 function defaultConfig(type) {
   if (type === 'mineru') {
+    if (forms.mineru.id) return {}
     return {
       model_version: 'vlm',
       language: 'ch',
@@ -237,8 +190,7 @@ function defaultConfig(type) {
       prettifyMarkdown: !!paddle.prettifyMarkdown,
       visualize: !!paddle.visualize,
     },
-    pollIntervalMs: 5000,
-    maxPolls: 120,
+    ...(!forms.paddleocr.id && { pollIntervalMs: 5000, maxPolls: 120 }),
   }
 }
 
@@ -251,45 +203,39 @@ function pickPaddleConfig(config) {
 }
 
 function buildPayload(type) {
-  const service = SERVICES.find(item => item.type === type)
   const form = forms[type]
-  if (!service || !form) throw new Error(copy('validation.unknownProvider'))
-  if (form.enabled && !form.base_url.trim()) throw new Error(copy('validation.serviceUrlRequired', { provider: service.name }))
-  if (type !== 'paddleocr' && form.enabled && !form.api_key_ref.trim()) throw new Error(copy('validation.apiKeyRequired', { provider: service.name }))
-  if (type === 'paddleocr' && form.enabled && detectPaddleEndpoint(form.base_url) === 'unsupported') {
+  const service = activeService.value
+  if (!isOcrServiceUrl(form.base_url)) throw new Error(copy('validation.serviceUrlRequired', { provider: service.name }))
+  if (type === 'mineru' && !form.api_key_ref.trim()) {
+    throw new Error(copy('validation.apiKeyRequired', { provider: service.name }))
+  }
+  if (type === 'paddleocr' && paddleEndpointType.value === 'unsupported') {
     throw new Error(copy('validation.unsupportedEndpoint'))
   }
   return {
     id: form.id || undefined,
-    name: service.name,
     type,
-    mode: 'remote',
-    base_url: type === 'paddleocr' ? normalizePaddleUrl(form.base_url) : form.base_url.trim(),
+    base_url: form.base_url.trim(),
     api_key_ref: form.api_key_ref.trim(),
-    enabled: !!form.enabled,
     config: defaultConfig(type),
   }
 }
 
-async function saveCurrent() {
-  if (saving.value) return
-  error.value = ''
+async function applyProvider(type) {
+  if (locked.value) return
   saving.value = true
+  selectorOpen.value = false
+  clearFeedback()
   try {
-    normalizeEnabled(enabledService.value?.type || '')
-    const orderedTypes = [
-      activeType.value,
-      ...SERVICES.map(service => service.type).filter(type => type !== activeType.value),
-    ]
-    for (const type of orderedTypes) {
-      const saved = await wikiStore.saveOcrProvider(buildPayload(type))
-      if (saved) fillForm(type, saved)
-    }
-    normalizeEnabled(enabledService.value?.type || '')
-    msg.success(enabledService.value ? copy('messages.providerSet', { provider: enabledService.value.name }) : copy('messages.saved'))
+    const saved = await wikiStore.saveOcrProvider(type === null ? null : buildPayload(type))
+    if (type !== null) forms[type] = createForm(type, saved)
+    notification = msg.success(type === null
+      ? copy('messages.remoteDisabled')
+      : copy('messages.providerSet', { provider: activeService.value.name }))
+    showApiKey.value = false
   } catch (err) {
     error.value = err.message || copy('messages.saveFailed')
-    msg.error(error.value)
+    notification = msg.error(error.value)
   } finally {
     saving.value = false
   }
@@ -313,7 +259,7 @@ async function saveCurrent() {
       <button
         class="h-8 px-2.5 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
         :class="isDark ? 'bg-d0 text-wt-sub hover:text-wt-main border border-d4' : 'bg-white text-lt-sub hover:text-lt-main border border-emerald-100'"
-        :disabled="loading"
+        :disabled="busy"
         @click="loadProviders">
         <i class="ri-refresh-line text-[12px]" />
         {{ copy('page.refresh') }}
@@ -333,10 +279,11 @@ async function saveCurrent() {
         <div class="min-w-0">
           <div class="section-title mb-1" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ copy('page.currentProvider') }}</div>
           <div class="text-[11px]" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">
-            {{ statusText }}
+            {{ loaded ? statusText : copy(loading ? 'page.loading' : 'messages.loadFailed') }}
           </div>
         </div>
         <span
+          v-if="loaded"
           class="status-pill shrink-0"
           :class="enabledService
             ? (isDark ? 'bg-emerald-400/8 text-emerald-400 border border-emerald-400/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100')
@@ -352,7 +299,8 @@ async function saveCurrent() {
           :class="isDark ? 'is-dark' : 'is-light'"
           type="button"
           :aria-expanded="selectorOpen"
-          @click="toggleSelector">
+          :disabled="locked"
+          @click="selectorOpen = !selectorOpen">
           <span class="provider-icon" :style="{ color: activeService.accent }">
             <img :src="activeService.icon" class="provider-logo" alt="">
          
@@ -361,8 +309,8 @@ async function saveCurrent() {
             <span class="provider-name">{{ activeService.name }}</span>
             <span class="provider-desc">{{ serviceText(activeService, 'headline') }} · {{ serviceText(activeService, 'description') }}</span>
           </span>
-          <span class="provider-ready" :class="{ 'is-ready': activeReady }">
-            {{ activeReady ? copy('page.configured') : copy('page.needsSetup') }}
+          <span class="provider-ready" :class="{ 'is-ready': activeStatus === 'configured' || activeStatus === 'active' }">
+            {{ copy('page.' + activeStatus) }}
           </span>
           <i class="ri-arrow-down-s-line selector-arrow" :class="{ 'is-open': selectorOpen }" />
         </button>
@@ -387,14 +335,14 @@ async function saveCurrent() {
             </span>
             <span
               class="option-meta"
-              :class="forms[service.type].enabled ? 'is-current' : ''">
-              {{ providerOptionMeta(service.type) }}
+              :class="enabledService?.type === service.type ? 'is-current' : ''">
+              {{ copy('page.' + providerStatus(service.type)) }}
             </span>
           </button>
         </div>
       </div>
 
-      <div class="mt-4 space-y-2.5">
+      <fieldset class="mt-4 min-w-0 p-0 border-0 space-y-2.5" :disabled="locked" @input="clearFeedback">
         <label
           class="config-row"
           :class="isDark ? 'bg-d0/70 border border-d4' : 'bg-l2/70 border border-bdrF'">
@@ -424,6 +372,8 @@ async function saveCurrent() {
           <div class="config-input-wrap">
             <input
               v-model="activeForm.api_key_ref"
+              autocomplete="off"
+              spellcheck="false"
               :type="showApiKey ? 'text' : 'password'"
               class="config-input"
               :class="isDark ? 'text-wt-sub placeholder:text-wt-dim' : 'text-lt-sub placeholder:text-lt-aux'"
@@ -481,7 +431,7 @@ async function saveCurrent() {
             </label>
           </div>
         </div>
-      </div>
+      </fieldset>
 
       <div
         class="mt-3 rounded-lg px-3 py-2 flex items-start gap-2"
@@ -494,25 +444,26 @@ async function saveCurrent() {
 
       <div class="mt-4 pt-3 border-t flex items-center justify-between gap-3 flex-wrap" :class="isDark ? 'border-d4' : 'border-bdrF'">
         <button
-          class="h-8 px-2.5 rounded-lg text-[11.5px] font-medium transition-colors"
+          class="h-8 px-2.5 rounded-lg text-[11.5px] font-medium transition-colors disabled:opacity-50"
           :class="isDark ? 'text-wt-aux hover:text-red-300 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'"
           type="button"
-          @click="disableAll">
+          :disabled="locked || !canDisable"
+          @click="applyProvider(null)">
           {{ copy('page.disableRemote') }}
         </button>
         <div class="flex items-center gap-2">
           <button
             class="h-8 px-3 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
             :class="isDark ? 'bg-d0 text-wt-sub hover:text-wt-main border border-d4' : 'bg-l2 text-lt-sub hover:text-lt-main border border-bdrF'"
-            :disabled="loading || saving"
+            :disabled="busy"
             @click="loadProviders">
             <i class="ri-refresh-line text-[12px]" />
             {{ copy('page.reload') }}
           </button>
           <button
             class="h-8 px-3 rounded-lg text-[12px] font-semibold bg-brand-500 text-white hover:bg-brand-600 transition-colors disabled:opacity-50"
-            :disabled="saving"
-            @click="saveCurrent">
+            :disabled="locked"
+            @click="applyProvider(activeType)">
             <i class="ri-save-3-line text-[12px] mr-1" />
             {{ saveButtonText }}
           </button>

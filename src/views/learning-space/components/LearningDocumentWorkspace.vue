@@ -66,9 +66,10 @@ function currentDocumentForNode(node = props.node) {
   const id = node.documentId || ''
   return documents.value.find(document => document.id === id)
     || documents.value.find(document => document.node_id === node.id && document.use_type === 'primary_lecture')
+    || loadedDocuments.get(id)
     || {
       id: id || virtualKey(node), documentId: id, goal_id: props.goalId, node_id: node.id, use_type: 'primary_lecture',
-      node_title: node.title, content: String(node.lecture || ''), content_hash: node.lectureHash || '',
+      node_title: node.title, content: id ? undefined : String(node.lecture || ''), content_hash: node.lectureHash || '',
       status: node.documentMissing ? 'missing' : 'available', missing: !!node.documentMissing,
       created_goal_id: props.goalId, created_node_id: node.id, usage_count: 1,
     }
@@ -114,8 +115,9 @@ function ensureDocumentLoaded(document, { force = false } = {}) {
   loadingDocumentIds.add(documentId)
   documentLoadErrors.delete(documentId)
   let request
-  request = Promise.resolve(props.readDocument(documentId)).then(result => {
-    if (unmounted || revision !== documentSetRevision || goalId !== props.goalId || result?.id !== documentId) return
+  request = Promise.resolve().then(() => props.readDocument(documentId)).then(result => {
+    if (unmounted || revision !== documentSetRevision || goalId !== props.goalId) return
+    if (result?.id !== documentId || typeof result.content !== 'string') throw new Error('未能读取讲义正文，请重试。')
     loadedDocuments.set(documentId, { ...document, ...result, documentId })
   }).catch(error => {
     if (unmounted || revision !== documentSetRevision || goalId !== props.goalId) return
@@ -190,6 +192,7 @@ watch([mainHtml, secondaryHtml, sourceMode, split, () => props.isDark], hydrateP
 onMounted(hydratePreviewDiagrams)
 
 function isReadonly(document) {
+  if (typeof document?.content !== 'string') return true
   if (document?.status === 'missing' || document?.missing) return true
   if (document?.use_type && document.use_type !== 'primary_lecture') return true
   if (!document?.documentId && !document?.content_hash) return false
@@ -479,7 +482,7 @@ function setSourceMode(value) {
 }
 
 function insertNoteLink() {
-  if (!props.note?.id || !currentDocument.value?.documentId || mainReadonly.value) return
+  if (!props.note?.id || !currentDocument.value?.documentId || mainReadonly.value || !mainEdit.value) return
   const href = `reviva-note://open?goalId=${encodeURIComponent(props.goalId)}&nodeId=${encodeURIComponent(props.note.node_id || props.node?.id || '')}&noteId=${encodeURIComponent(props.note.id)}`
   const line = `[${String(props.note.title || '学习笔记').replace(/[\[\]]/g, '')}](${href})`
   const content = mainContent.value.trimEnd()
@@ -597,7 +600,7 @@ defineExpose({ focusLecture, locate })
         <button v-if="canSplit || split" type="button" class="learning-quiet-button learning-document-split-toggle" :aria-pressed="split" aria-controls="learning-document-panes" @click="toggleSplit">
           <i class="ri-layout-column-line" aria-hidden="true" />{{ split ? '关闭分屏' : '双文档' }}
         </button>
-        <LearningTooltip v-if="sourceMode && note?.id && currentDocument?.documentId && !mainReadonly" type="button" class="learning-quiet-button learning-document-optional" label="插入笔记链接" aria-label="插入笔记链接" :disabled="mainEdit.importing" @click="insertNoteLink"><i class="ri-sticky-note-line" aria-hidden="true" /><span>插入笔记链接</span></LearningTooltip>
+        <LearningTooltip v-if="sourceMode && mainEdit && note?.id && currentDocument?.documentId && !mainReadonly" type="button" class="learning-quiet-button learning-document-optional" label="插入笔记链接" aria-label="插入笔记链接" :disabled="mainEdit.importing" @click="insertNoteLink"><i class="ri-sticky-note-line" aria-hidden="true" /><span>插入笔记链接</span></LearningTooltip>
       </div>
       <div v-if="split" class="learning-document-secondary-toolbar">
         <label for="learning-document-secondary">对照讲义</label>
@@ -643,7 +646,7 @@ defineExpose({ focusLecture, locate })
         <template v-if="secondaryDocument">
           <div v-if="secondaryDocumentLoading" class="learning-document-secondary-empty" role="status"><i class="ri-loader-4-line animate-spin" aria-hidden="true" /><span>正在加载讲义…</span></div>
           <div v-else-if="secondaryDocumentLoadError" class="learning-document-secondary-empty" role="alert"><span>{{ secondaryDocumentLoadError }}</span><button type="button" class="learning-quiet-button" @click="ensureDocumentLoaded(secondaryDocument, { force: true })">重试</button></div>
-          <LearningDocumentSource v-else-if="sourceMode" :key="secondaryEdit.key" ref="secondaryEditor" :state="secondaryEdit" :edits="edits"
+          <LearningDocumentSource v-else-if="sourceMode && secondaryEdit" :key="secondaryEdit.key" ref="secondaryEditor" :state="secondaryEdit" :edits="edits"
             :readonly="secondaryReadonly" :label="`${secondaryDocument.node_title}讲义 Markdown 源码`" @scroll="persistViewState" />
           <div v-else-if="secondaryContent.trim()" ref="secondaryPreviewEl" class="learning-lecture learning-markdown markdown-content learning-document-preview thin-scroll" tabindex="0" :aria-label="`${secondaryDocument.node_title}讲义预览`" @scroll.passive="persistViewState"
             @load.capture="preparePreviewImage" @click="onPreviewAction" @keydown="onPreviewAction" v-html="secondaryHtml" />

@@ -102,7 +102,7 @@ async function applyFormat(command) {
   const body = bodyEl.value
   if (!body || locked.value || mode.value !== 'edit') return
   const edit = formatNoteSelection(body.value, body.selectionStart, body.selectionEnd, command)
-  if (!edit || body.value.length - (edit.to - edit.from) + edit.replacement.length > body.maxLength) return
+  if (!edit) return
   body.focus({ preventScroll: true })
   body.setSelectionRange(edit.from, edit.to)
   // Chromium's native insertion keeps the textarea undo history. Fall back to
@@ -206,7 +206,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
       </div>
       <div v-show="mode === 'edit'" id="learning-note-edit-panel" class="learning-note-writing-area" role="region" aria-label="编辑笔记">
         <label for="learning-note-body" class="sr-only">笔记正文</label>
-        <textarea id="learning-note-body" ref="bodyEl" class="learning-note-body" :value="draft.content" :disabled="locked" aria-label="笔记正文" aria-describedby="learning-note-format-hint" maxlength="20000" placeholder="记下你的理解、例子，或还没想明白的问题…" @input="updateDraft('content', $event.target.value)" />
+        <textarea id="learning-note-body" ref="bodyEl" class="learning-note-body" :value="draft.content" :disabled="locked" aria-label="笔记正文" aria-describedby="learning-note-format-hint" placeholder="记下你的理解、例子，或还没想明白的问题…" @input="updateDraft('content', $event.target.value)" />
       </div>
       <div v-show="mode === 'preview'" id="learning-note-preview-panel" role="region" aria-label="笔记正文预览" tabindex="0" class="learning-note-preview-panel">
         <div v-if="draft.content?.trim()" ref="previewEl" class="learning-note-preview learning-markdown markdown-content" @click="emit('open-link', $event)" v-html="preview.html" />

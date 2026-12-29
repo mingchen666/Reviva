@@ -13,24 +13,33 @@ export function useLearningDocumentEdits(store, goalId) {
   const problems = computed(() => [...states.values()].filter(state => state.saveError || state.imageError))
 
   function forDocument(document) {
-    if (!document) return null
+    // Metadata arrives before the body. Only a loaded string (including '')
+    // can be compared with a retained draft's original text.
+    if (!active() || typeof document?.content !== 'string') return null
     const key = document.documentId && document.use_type !== 'primary_lecture' ? document.id : `node:${document.node_id}`
-    const stored = String(document.content || '')
+    const stored = document.content
+    const missing = document.missing || document.status === 'missing'
     if (!states.has(key)) {
       const cached = store.getLearningDocumentDraft(goalId, document.id)
-      const changed = cached && cached.baseContent !== stored
       states.set(key, {
         key, node_id: document.node_id, title: document.node_title, documentId: document.documentId || '',
-        content_hash: changed ? '' : document.content_hash || '', content: cached?.content ?? stored, baseContent: cached?.baseContent ?? stored,
+        content_hash: document.content_hash || '', content: cached?.content ?? stored, baseContent: cached?.baseContent ?? stored,
         saving: false, composing: false, importing: false, imageError: '',
-        saveError: changed ? '原文件已变化，请先保留你的修改。' : cached ? '上次修改未保存。' : '',
+        saveError: cached ? '上次修改未保存。' : '',
       })
     }
     const state = states.get(key)
-    if (!state.saving && state.content === state.baseContent && (state.content_hash !== document.content_hash || state.documentId !== document.documentId || stored !== state.baseContent)) {
+    if (state.saving) return state
+    if (state.content === state.baseContent) {
       state.content = state.baseContent = stored
       state.content_hash = document.content_hash || ''
       state.documentId = document.documentId || ''
+    } else if (missing || stored !== state.baseContent || state.documentId !== (document.documentId || '')) {
+      state.content_hash = ''
+      state.saveError = '原文件已变化，请先保留你的修改。'
+    } else if (!state.content_hash && document.content_hash) {
+      state.content_hash = document.content_hash
+      state.saveError = '上次修改未保存。'
     }
     return state
   }
@@ -82,6 +91,7 @@ export function useLearningDocumentEdits(store, goalId) {
   }
 
   function save(state) {
+    if (!state || !active()) return
     cancelTimer(state)
     if (saves.has(state)) return saves.get(state)
     if (state.composing || state.content === state.baseContent) return

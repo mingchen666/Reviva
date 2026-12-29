@@ -30,7 +30,8 @@ const props = defineProps({
   hasMessages: Boolean,
   selectedAgent: Object,
   ctxItems: Array,
-  contextLength: { type: Number, default: 30 },
+  contextLength: { type: Number, default: 0 },
+  savingContextLength: Boolean,
   allAgents: Array,
   availableWikis: { type: Array, default: () => [] },
   selectedWikiIds: { type: Array, default: () => [] },
@@ -137,7 +138,8 @@ const thinkingLabel = computed(() => {
   return opt ? opt.label : t('workchat.input.thinking.auto')
 })
 
-const canSend = computed(() => inputText.value.trim() && !props.isStreaming && !voiceBusy.value && charCount.value <= MAX_INPUT_LENGTH)
+const canSend = computed(() => inputText.value.trim() && !props.isStreaming &&
+  !props.savingContextLength && !voiceBusy.value && charCount.value <= MAX_INPUT_LENGTH)
 
 // Toolbar visibility from settings (Agent selector and Clear button are always visible)
 const showAttach = computed(() => settingsStore.chatToolbarAttach !== false)
@@ -373,9 +375,9 @@ function handleAddCtx(item) {
 }
 
 function handleSend() {
+  if (!canSend.value) return
   const content = (inputText.value || '').trim()
   const resolvedContent = (resolvedInputText.value || '').trim()
-  if (!content || props.isStreaming || voiceBusy.value || charCount.value > MAX_INPUT_LENGTH) return
   // Require an agent selection before sending — guide the user instead of silently sending without one
   if (!props.selectedAgent) {
     msg.warning(t('workchat.input.selectAgentFirst'), { title: t('workchat.input.noAgent'), duration: 3500 })

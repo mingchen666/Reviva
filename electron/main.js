@@ -12,6 +12,7 @@ import { WorkspaceMigrationService } from './WorkspaceMigrationService.js'
 import { LogService } from './LogService'
 import { NoteFileService } from './NoteFileService'
 import { registerDbHandlers } from './db-handlers'
+import { ConversationHistoryService } from './ConversationHistoryService.js'
 import { AgentService } from './AgentService'
 import { LearningMemoryService, registerLearningMemoryIpcHandlers } from './learning-memory/index.js'
 import { AgentHealthService } from './AgentHealthService'
@@ -300,7 +301,13 @@ function createWindow() {
   })
 
   const wc = win.webContents
+  // A new renderer has no pending preview or authorization UI for the old run.
+  wc.on('render-process-gone', () => agentService?.cancelPendingRetries())
+  wc.on('did-start-navigation', (_, url, isInPlace, isMainFrame) => {
+    if (isMainFrame && !isInPlace) agentService?.cancelPendingRetries()
+  })
   win.on('closed', () => {
+    agentService?.cancelPendingRetries()
     cleanupRealtimeASRForSender(wc)
     win = null
   })
@@ -598,7 +605,13 @@ app.whenReady().then(async () => {
   }
   startupMetrics.mark('内置对话 Agent 同步结束')
 
+  const history = new ConversationHistoryService({
+    db: dbService, mediaLifecycle: mediaModule.lifecycle, learningMemory: learningMemoryService,
+    isBusy: id => agentService.isConversationBusy(id),
+  })
+  agentService.setConversationHistory(history)
   registerDbHandlers(dbService, {
+    history,
     notes: noteFileService, noteFolders: noteFileService,
     mediaLifecycle: mediaModule?.lifecycle, learningMemory: learningMemoryService,
   })

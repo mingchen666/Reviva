@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { isOcrProviderConfigured, isOcrProviderEnabled, isSupportedOcrProvider, isUsableOcrProvider } from '../../../src/utils/ocrProviders.js'
 import { OcrProviderRunner } from '../../wiki/OcrProviderRunner.js'
 import { pagesToRanges } from './PdfTypes.js'
 import { normalizePdfReadSettings } from './PdfReadSettings.js'
@@ -50,23 +51,8 @@ function hasOcrContent(result = {}) {
   return !!String(result.text || result.rawText || '').trim()
 }
 
-function isUsableProvider(provider, supported) {
-  const enabled = provider?.enabled === undefined
-    || provider?.enabled === true
-    || provider?.enabled === 1
-    || provider?.enabled === '1'
-    || provider?.enabled === 'true'
-  const type = String(provider?.type || '').toLowerCase()
-  return !!provider
-    && enabled
-    && !!String(provider.base_url || '').trim()
-    && (type === 'paddleocr' || !!String(provider.api_key_ref || '').trim())
-    && supported.has(type)
-}
-
 export function selectOcrProvider(providers = [], providerId = 'auto') {
-  const supported = new Set(['mineru', 'paddleocr'])
-  const usable = providers.filter(item => isUsableProvider(item, supported))
+  const usable = providers.filter(isUsableOcrProvider)
   if (providerId && providerId !== 'auto') {
     return usable.find(item => item.id === providerId) || null
   }
@@ -82,22 +68,20 @@ export class PdfOcrService {
   }
 
   selectProvider(providerId = '', { fallbackToAuto = false } = {}) {
-    const supported = new Set(['mineru', 'paddleocr'])
     const providers = this._db?.listOcrProviders?.() || []
     const autoProvider = () => selectOcrProvider(providers, 'auto')
     if (providerId && providerId !== 'auto') {
       const provider = this._db?.getOcrProvider?.(providerId)
-      if (!isUsableProvider(provider, supported) && fallbackToAuto) {
+      if (!isUsableOcrProvider(provider) && fallbackToAuto) {
         const fallback = autoProvider()
         if (fallback) return { provider: fallback, fallbackFromProviderId: providerId }
       }
       if (!provider) return { error: 'PDF_OCR_PROVIDER_NOT_CONFIGURED', message: '指定的 OCR provider 不存在。' }
-      if (!provider.enabled) return { error: 'PDF_OCR_PROVIDER_DISABLED', message: '指定的 OCR provider 未启用。' }
-      const type = String(provider.type || '').toLowerCase()
-      if (!String(provider.base_url || '').trim() || (type !== 'paddleocr' && !String(provider.api_key_ref || '').trim())) return { error: 'PDF_OCR_PROVIDER_NOT_CONFIGURED', message: '指定的 OCR provider 尚未配置完整 URL/API Key。' }
-      if (!supported.has(String(provider.type || '').toLowerCase())) {
+      if (!isOcrProviderEnabled(provider)) return { error: 'PDF_OCR_PROVIDER_DISABLED', message: '指定的 OCR provider 未启用。' }
+      if (!isSupportedOcrProvider(provider)) {
         return { error: 'PDF_OCR_PROVIDER_NOT_CONFIGURED', message: '当前 PDF OCR 仅支持 MinerU 和 PaddleOCR。' }
       }
+      if (!isOcrProviderConfigured(provider)) return { error: 'PDF_OCR_PROVIDER_NOT_CONFIGURED', message: '指定的 OCR provider 尚未配置完整 URL/API Key。' }
       return { provider }
     }
     const provider = autoProvider()

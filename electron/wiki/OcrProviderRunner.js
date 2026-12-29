@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { ocrApiKey as apiKey, paddleEndpointType } from '../../src/utils/ocrProviders.js'
 
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000
 const DEFAULT_MAX_BUFFER = 16 * 1024 * 1024
@@ -70,10 +71,6 @@ function joinUrl(baseUrl, endpoint) {
   return `${base}/${suffix.replace(/^\/+/g, '')}`
 }
 
-function apiKey(provider, config) {
-  return provider?.api_key_ref || config.apiKey || config.api_key || config.token || ''
-}
-
 function fileTypeFromPath(inputPath) {
   const ext = path.extname(inputPath || '').toLowerCase()
   return IMAGE_EXTENSIONS.has(ext) ? 1 : 0
@@ -94,19 +91,10 @@ function mimeTypeFromPath(inputPath) {
 function normalizePaddleEndpoint(value) {
   const raw = String(value || '').trim()
   const url = raw || DEFAULT_PADDLE_JOBS_URL
-  if (!/\/(jobs|layout-parsing)\/?$/i.test(paddleUrlPath(url))) {
+  if (paddleEndpointType(url) === 'unsupported') {
     throw new Error('PaddleOCR URL must end with /jobs or /layout-parsing')
   }
   return url.replace(/\/+$/, '')
-}
-
-function paddleUrlPath(value) {
-  try { return new URL(value).pathname }
-  catch { return String(value || '').split(/[?#]/, 1)[0] }
-}
-
-function paddleEndpointType(url) {
-  return /\/layout-parsing\/?$/i.test(paddleUrlPath(url)) ? 'layout-parsing' : 'jobs'
 }
 
 function paddleOptionalPayload(config) {

@@ -1,5 +1,6 @@
 import { parseJSON, stringifyJSON, dynamicUpdate } from '../helpers.js'
 import { BaseRepository } from './BaseRepository.js'
+import { storedOcrProvider } from '../../../src/utils/ocrProviders.js'
 
 export class WikiRepository extends BaseRepository {
   _parseWiki(row) {
@@ -171,11 +172,43 @@ export class WikiRepository extends BaseRepository {
   }
 
   listOcrProviders() {
-    return this.db.prepare('SELECT * FROM ocr_providers ORDER BY enabled DESC, updated_at DESC, created_at DESC').all().map(r => this._parseOcrProvider(r))
+    // Both ISO strings and SQLite datetime values exist in old workspaces.
+    return this.db.prepare(`SELECT * FROM ocr_providers
+      ORDER BY enabled DESC, julianday(updated_at) DESC, julianday(created_at) DESC, rowid DESC`)
+      .all().map(row => this._parseOcrProvider(row))
   }
 
   getOcrProvider(id) {
     return this._parseOcrProvider(this.db.prepare('SELECT * FROM ocr_providers WHERE id = ?').get(id))
+  }
+
+  setActiveOcrProvider(data) {
+    return this.db.transaction(() => {
+      const selectedId = data === null ? null : this._saveActiveOcrProvider(data)
+      // Keep IDs referenced by old Wiki jobs. A null selection disables both supported types.
+      this.db.prepare(`UPDATE ocr_providers SET enabled = 0
+        WHERE lower(type) IN ('mineru', 'paddleocr') AND enabled <> 0 AND id IS NOT ?`).run(selectedId)
+      return this.listOcrProviders()
+    }).immediate()
+  }
+
+  _saveActiveOcrProvider(data) {
+    const existing = data.id ? this.getOcrProvider(data.id) : storedOcrProvider(this.listOcrProviders(), data.type)
+    if (data.id && existing?.type?.toLowerCase() !== data.type) throw new Error('OCR provider changed. Reload settings.')
+    const config = { ...existing?.config, ...data.config }
+    if (data.config?.optionalPayload) {
+      const previous = existing?.config.optionalPayload || existing?.config.optional_payload
+      config.optionalPayload = { ...previous, ...data.config.optionalPayload }
+    }
+    // The explicit key, including a cleared Paddle token, replaces all legacy fallbacks.
+    delete config.apiKey
+    delete config.api_key
+    delete config.token
+    if (!existing) return this.createOcrProvider({ ...data, config, enabled: true }).id
+    this.db.prepare(`UPDATE ocr_providers SET enabled = 1, mode = 'remote',
+      base_url = ?, api_key_ref = ?, config_json = ?, updated_at = ? WHERE id = ?`)
+      .run(data.base_url, data.api_key_ref, stringifyJSON(config), new Date().toISOString(), existing.id)
+    return existing.id
   }
 
   createOcrProvider(data = {}) {

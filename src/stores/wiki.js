@@ -15,6 +15,8 @@ export const useWikiStore = defineStore('wiki', () => {
   const currentPage = ref(null)
   const jobs = ref([])
   const ocrProviders = ref([])
+  let ocrRevision = 0
+  let pendingOcrWrite = Promise.resolve()
   const ocrJobs = ref([])
   const lintReport = ref(null)
   const semanticAudit = ref(null)
@@ -218,21 +220,31 @@ export const useWikiStore = defineStore('wiki', () => {
   }
 
   async function loadOcrProviders() {
-    if (!api()?.listOcrProviders) return []
+    if (!api()?.listOcrProviders) throw new Error('Wiki API is not available')
+    await pendingOcrWrite
+    const revision = ocrRevision
     const result = await api().listOcrProviders()
-    if (!result?.success) throw new Error(result?.error || 'Failed to load OCR providers')
-    ocrProviders.value = result.data || []
+    if (revision !== ocrRevision) return ocrProviders.value
+    if (!result?.success || !Array.isArray(result.data)) throw new Error(result?.error || 'Failed to load OCR providers')
+    ocrProviders.value = result.data
     return ocrProviders.value
   }
 
-  async function saveOcrProvider(data) {
-    if (!api()) throw new Error('Wiki API is not available')
-    const result = data?.id
-      ? await api().updateOcrProvider(data.id, data)
-      : await api().createOcrProvider(data)
-    if (!result?.success) throw new Error(result?.error || 'Failed to save OCR provider')
-    await loadOcrProviders()
-    return result.data
+  // A null selection turns off OCR. Only publish the list returned by the committed transaction.
+  function saveOcrProvider(data) {
+    const write = pendingOcrWrite.then(async () => {
+      if (!api()?.setActiveOcrProvider) throw new Error('Wiki API is not available')
+      const result = await api().setActiveOcrProvider(data)
+      if (!result?.success || !Array.isArray(result.data)) throw new Error(result?.error || 'Failed to save OCR provider')
+      const active = data === null ? null : result.data.find(row => row.enabled && row.type?.toLowerCase() === data.type)
+      if (data !== null && !active) throw new Error('OCR provider was not activated')
+      ocrRevision++
+      ocrProviders.value = result.data
+      return active
+    })
+    // Reopening settings waits for the prior request, including after a failed save.
+    pendingOcrWrite = write.catch(() => {})
+    return write
   }
 
   async function deleteOcrProvider(providerId) {

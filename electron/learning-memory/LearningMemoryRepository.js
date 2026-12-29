@@ -543,6 +543,13 @@ export class LearningMemoryRepository extends BaseRepository {
     return { success: true }
   }
 
+  eventsForMessages(conversationId, messageIds) {
+    const rows = this.db.prepare(
+      'SELECT trace_id, dimension, target_key, user_message_id, assistant_message_id FROM learning_events WHERE conversation_id = ?',
+    ).all(conversationId)
+    return rows.filter(row => messageIds.has(row.user_message_id) || messageIds.has(row.assistant_message_id))
+  }
+
   deleteByMessage(messageId) {
     const value = String(messageId || '').trim()
     if (!value) return { success: true }
@@ -551,17 +558,21 @@ export class LearningMemoryRepository extends BaseRepository {
         SELECT trace_id, dimension, target_key FROM learning_events
         WHERE user_message_id = ? OR assistant_message_id = ?
       `).all(value, value)
-      const deleteEvent = this.db.prepare('DELETE FROM learning_events WHERE trace_id = ?')
-      for (const event of eventRows) deleteEvent.run(event.trace_id)
-
-      const targets = new Map()
-      for (const event of eventRows) {
-        if (event.target_key) targets.set(`${event.dimension}\u0000${event.target_key}`, event)
-      }
-      for (const target of targets.values()) this._rebuildProjection(target.dimension, target.target_key)
+      this.removeEvents(eventRows)
     })
     transaction()
     return { success: true }
+  }
+
+  // Caller owns the transaction, including the message replacement.
+  removeEvents(eventRows) {
+    const deleteEvent = this.db.prepare('DELETE FROM learning_events WHERE trace_id = ?')
+    const targets = new Map()
+    for (const event of eventRows) {
+      deleteEvent.run(event.trace_id)
+      if (event.target_key) targets.set(JSON.stringify([event.dimension, event.target_key]), event)
+    }
+    for (const target of targets.values()) this._rebuildProjection(target.dimension, target.target_key)
   }
 
   clearAll() {

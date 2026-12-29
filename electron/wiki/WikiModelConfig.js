@@ -2,6 +2,7 @@
 // Model/provider config resolution and agent config normalization.
 
 import path from 'node:path'
+import { isUsableOcrProvider } from '../../src/utils/ocrProviders.js'
 import { readJsonSync, parseModelRef, MODEL_REF_SEPARATOR } from './wikiUtils.js'
 
 export function normalizeAgentConfig(agent = {}) {
@@ -55,13 +56,7 @@ export class WikiModelConfig {
 
   defaultOcrProviderId() {
     const providers = this._db?.listOcrProviders?.() || []
-    const provider = providers.find(item =>
-      item?.enabled !== false &&
-      ['mineru', 'paddleocr'].includes(String(item.type || '').toLowerCase()) &&
-      item.base_url &&
-      item.api_key_ref
-    )
-    return provider?.id || ''
+    return providers.find(isUsableOcrProvider)?.id || ''
   }
 
   resolveWikiAgentModelConfig(id, runId = '', overrideRef = '') {

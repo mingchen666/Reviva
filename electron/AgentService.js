@@ -224,6 +224,28 @@ export class AgentService {
     setMediaQueryServiceForTools(mediaModule?.query || null)
   }
 
+  setConversationHistory(history) {
+    this._history = history
+  }
+
+  cancelPendingRetries() {
+    for (const runs of [this._activeRuns, this._interruptedRuns]) {
+      for (const [runId, run] of runs) {
+        if (run.request?.retry) this.handleCancelRun(runId)
+      }
+    }
+  }
+
+  isConversationBusy(conversationId) {
+    for (const runs of [this._activeRuns, this._interruptedRuns, this._activeStreams]) {
+      for (const run of runs.values()) {
+        const id = run.request?.conversationId || (run.msgId && this._db.getMsg(run.msgId)?.conversationId)
+        if (id === conversationId) return true
+      }
+    }
+    return false
+  }
+
   getMediaQueryService() {
     return this._mediaQueryService || null
   }
@@ -247,6 +269,7 @@ export class AgentService {
         userRequest,
         agentId: request.agentId || '',
         maxChars: 1200,
+        excludedTargets: this._history?.pending.get(request)?.excludedTargets,
       })
     } catch (error) {
       console.warn('[AgentService] Learning snapshot failed:', error.message)
@@ -277,6 +300,7 @@ export class AgentService {
       return createLearningProfileToolset({
         service: this._learningMemoryService,
         runContext: this._learningRunContext(request, assistantMessageId, runId),
+        retry: this._history?.pending.get(request),
       })
     } catch (error) {
       console.warn('[AgentService] Could not create learning profile tool:', error.message)
@@ -1018,40 +1042,64 @@ export class AgentService {
 
   // ── Agent Run Handler ────────────────────────────────────────
 
-async handleStartRun(request) {
-  const startTime = Date.now()
-  const runId = request.runId || crypto.randomUUID()
-   const abortController = new AbortController()
-   const msgId = request.msgId
+  _finishRunMessage(request, fields) {
+    if (!request.retry) {
+      this._db.updateMsg(request.msgId, fields)
+      return
+    }
+    if (fields.status === 'completed') return this._history.commitRetry(request, fields)
+  }
+
+  async handleStartRun(request) {
+    const startTime = Date.now()
+    const runId = request.runId || crypto.randomUUID()
+    const abortController = new AbortController()
+    const msgId = request.msgId
 
     if (!msgId) {
       this._send('agent:runError', { runId, error: { message: 'Missing message ID', code: 'INVALID_REQUEST' } })
       return
     }
 
+    if (request.retry) {
+      if (this._activeRuns.has(runId) || this._interruptedRuns.has(runId)) throw new Error('生成任务已存在')
+      this._history.beginRetry(request)
+      for (const item of request.ctxPaths) {
+        if (item.mediaId && !this._db.mediaRepositories.media.getMediaSource(item.mediaId)) {
+          throw new Error('原消息的媒体附件已失效，请检查后重试。')
+        }
+        if (item.path && !item.dataUrl && !item.mediaId && !fs.existsSync(item.path)) {
+          throw new Error('原消息的附件已失效，请检查后重试。')
+        }
+      }
+    } else {
+      // Only desktop chat opts in. Gateway and bridge callers supply their own messages.
+      if (request.useConversationHistory) this._history.prepareSend(request)
+      this._runStateManager.create({
+        id: runId,
+        conversation_id: request.conversationId || '',
+        agent_id: request.agentId || '',
+        status: 'running',
+        max_iterations: normalizeNonNegativeLimit(request.maxIterations, 10),
+      })
+
+      this._db.updateMsg(msgId, {
+        status: 'streaming',
+        model_id: request.model || '',
+        provider_id: request.providerId || '',
+        run_id: runId,
+        parent_msg_id: request.userMessageId,
+      })
+    }
     this._activeRuns.set(runId, { abortController, msgId, request })
-
-    this._runStateManager.create({
-      id: runId,
-      conversation_id: request.conversationId || '',
-      agent_id: request.agentId || '',
-      status: 'running',
-      max_iterations: normalizeNonNegativeLimit(request.maxIterations, 10),
-    })
-
-    this._db.updateMsg(msgId, {
-      status: 'streaming',
-      model_id: request.model || '',
-      provider_id: request.providerId || '',
-    })
-
-    this._send('agent:runStarted', { runId, msgId, conversationId: request.conversationId })
 
     let workRoot = ''
     let mcpClients = []
-    const agentDirName = this._agentRuntimeDirName(request.agentId, request.agentEnglishName)
+    let hardTimeout
 
     try {
+      this._send('agent:runStarted', { runId, msgId, conversationId: request.conversationId })
+      const agentDirName = this._agentRuntimeDirName(request.agentId, request.agentEnglishName)
       // Set tool provider config (for web_search Tavily/SearXNG/Bing per-agent config)
       setToolProviderConfig(request.toolProviderConfigs || {})
       const visionOptions = this._visionToolOptionsFromRequest(request)
@@ -1065,7 +1113,14 @@ async handleStartRun(request) {
       // Prepare context files: workspace docs keep their absolute paths; external attachments are staged under /context/YYYY-MM-DD/.
       workRoot = this._workDirService?.getRootPath?.() || ''
       const preparedCtxPaths = this._prepareContextItems(request.ctxPaths || [], workRoot)
-      await this._registerPreparedMediaContextItems(preparedCtxPaths, request)
+      if (request.retry) {
+        // Reuse the original message's owners. Failed retries cannot add links.
+        if (preparedCtxPaths.some(item => item.path && !item.accessPath && !item.mediaId)) {
+          throw new Error('无法准备原提问的附件，请检查文件后重试。')
+        }
+      } else {
+        await this._registerPreparedMediaContextItems(preparedCtxPaths, request)
+      }
 
       const model = this._createModel(
         request.providerId,
@@ -1217,7 +1272,7 @@ async handleStartRun(request) {
 
       // Hard timeout — all agents get 1 hour
       const timeoutMs = 3600000
-      const hardTimeout = setTimeout(() => abortController.abort(), timeoutMs)
+      hardTimeout = setTimeout(() => abortController.abort(), timeoutMs)
 
       const sendFn = (chunk) => this._send('agent:chunk', { runId, chunk })
 
@@ -1233,13 +1288,12 @@ async handleStartRun(request) {
         'agent',
       )
 
-      clearTimeout(hardTimeout)
-
       // Check for human-in-the-loop interrupt after streaming completes
       // streamEvents() v3 doesn't return __interrupt__ in result — check agent state
       let interruptDetected = false
       try {
         const state = await agent.getState({ configurable: { thread_id: runId } })
+        if (abortController.signal.aborted) throw new Error('ABORTED')
         if (state?.next?.length && state?.tasks?.some(t => t.interrupts?.length)) {
           const interrupts = state.tasks
             .filter(t => t.interrupts?.length)
@@ -1280,8 +1334,10 @@ async handleStartRun(request) {
           }
         }
       } catch (e) {
+        if (request.retry) throw e
         console.warn('[AgentService] Could not check interrupt state:', e.message)
       }
+      if (abortController.signal.aborted) throw new Error('ABORTED')
 
       // Legacy: also check result.__interrupt__ if available (non-streaming invoke)
       if (!interruptDetected && result.__interrupt__) {
@@ -1345,7 +1401,7 @@ async handleStartRun(request) {
       const toolCallsFromSteps = steps?.flatMap(s => s.toolCalls || []) || []
       if (toolCallsFromSteps.length) stepsMeta.toolCalls = toolCallsFromSteps
 
-      this._db.updateMsg(msgId, {
+      const retryResult = this._finishRunMessage(request, {
         content: fullContent,
         thinking_content: thinkingContent,
         status: finalStatus,
@@ -1368,10 +1424,11 @@ async handleStartRun(request) {
         completed_at: new Date().toISOString(),
       })
 
-      this._finalizeLearningProfileRun(runId, finalStatus)
+      if (!retryResult) this._finalizeLearningProfileRun(runId, finalStatus)
 
       this._send('agent:runDone', {
         runId,
+        retryResult,
         content: fullContent,
         thinkingContent,
         usage: totalUsage,
@@ -1408,13 +1465,13 @@ async handleStartRun(request) {
       const partialLatencyMs = Date.now() - startTime
 
       if (isAborted) {
-        this._db.updateMsg(msgId, { status: 'cancelled' })
+        if (!request.retry) this._db.updateMsg(msgId, { status: 'cancelled' })
         this._runStateManager.update(runId, { status: 'cancelled', completed_at: new Date().toISOString() })
         this._send('agent:runCancelled', { runId, latencyMs: partialLatencyMs })
       } else {
         const classified = this._errorClassifier.classify(err)
         console.error('[AgentService] Classified error:', classified.code, classified.userMessage)
-        this._db.updateMsg(msgId, { status: 'error', error_message: err.message, error_code: classified.code })
+        if (!request.retry) this._db.updateMsg(msgId, { status: 'error', error_message: err.message, error_code: classified.code })
         this._runStateManager.update(runId, {
           status: 'error',
           error_code: classified.code,
@@ -1426,6 +1483,7 @@ async handleStartRun(request) {
       }
 
     } finally {
+      clearTimeout(hardTimeout)
       this._activeRuns.delete(runId)
       this._removeInjectedMemories(workRoot)
       // Close MCP clients (HTTP/SSE connections to remote MCP servers)
@@ -1445,7 +1503,7 @@ async handleStartRun(request) {
     if (!interrupted) return
     this._interruptedRuns.delete(runId)
     this._learningMemoryService?.discardAgentRunOperations?.(runId)
-    this._db.updateMsg(interrupted.msgId, { status: 'cancelled' })
+    if (!interrupted.request.retry) this._db.updateMsg(interrupted.msgId, { status: 'cancelled' })
     this._runStateManager.update(runId, { status: 'cancelled', completed_at: new Date().toISOString() })
     this._send('agent:runCancelled', { runId })
   }
@@ -1467,7 +1525,8 @@ async handleStartRun(request) {
     console.log('[AgentService] Resuming interrupted run:', runId, 'approved:', approved)
 
     let workRoot = ''
-
+    const abortController = new AbortController()
+    this._activeRuns.set(runId, { abortController, msgId, request })
     try {
       // Restore tool provider config for resumed run
       setToolProviderConfig(request.toolProviderConfigs || {})
@@ -1517,9 +1576,6 @@ async handleStartRun(request) {
 
       const decisionCount = Math.max(1, Array.isArray(pendingActionRequests) ? pendingActionRequests.length : 0)
       const decisions = Array.from({ length: decisionCount }, () => ({ type: approved ? 'approve' : 'reject' }))
-      const abortController = new AbortController()
-      this._activeRuns.set(runId, { abortController, msgId, request })
-
       const sendFn = (chunk) => this._send('agent:chunk', { runId, chunk })
 
       const result = await iterateDeepStream(
@@ -1540,6 +1596,7 @@ async handleStartRun(request) {
       let interruptDetected = false
       try {
         const state = await agent.getState({ configurable: { thread_id: runId } })
+        if (abortController.signal.aborted) throw new Error('ABORTED')
         if (state?.next?.length && state?.tasks?.some(t => t.interrupts?.length)) {
           const interrupts = state.tasks
             .filter(t => t.interrupts?.length)
@@ -1581,8 +1638,10 @@ async handleStartRun(request) {
           }
         }
       } catch (e) {
+        if (request.retry) throw e
         console.warn('[AgentService] Could not check interrupt state after resume:', e.message)
       }
+      if (abortController.signal.aborted) throw new Error('ABORTED')
 
       // Legacy: also check result.__interrupt__ if available (non-streaming invoke)
       if (!interruptDetected && result.__interrupt__) {
@@ -1643,7 +1702,7 @@ async handleStartRun(request) {
       const toolCallsFromSteps = allSteps?.flatMap(s => s.toolCalls || []) || []
       if (toolCallsFromSteps.length) stepsMeta.toolCalls = toolCallsFromSteps
 
-      this._db.updateMsg(msgId, {
+      const retryResult = this._finishRunMessage(request, {
         content: allContent,
         thinking_content: allThinking,
         status: finalStatus,
@@ -1662,10 +1721,11 @@ async handleStartRun(request) {
         completed_at: new Date().toISOString(),
       })
 
-      this._finalizeLearningProfileRun(runId, finalStatus)
+      if (!retryResult) this._finalizeLearningProfileRun(runId, finalStatus)
 
       this._send('agent:runDone', {
         runId,
+        retryResult,
         content: allContent,
         thinkingContent: allThinking,
         usage: allUsage,
@@ -1685,14 +1745,21 @@ async handleStartRun(request) {
       return { requestId, approved, resumed: true }
 
     } catch (err) {
+      if (abortController.signal.aborted || err.name === 'AbortError' || err.message === 'ABORTED') {
+        this._finalizeLearningProfileRun(runId, 'cancelled')
+        if (!request.retry) this._db.updateMsg(msgId, { status: 'cancelled' })
+        this._runStateManager.update(runId, { status: 'cancelled', completed_at: new Date().toISOString() })
+        this._send('agent:runCancelled', { runId })
+        return { requestId, approved, resumed: true, cancelled: true }
+      }
       this._finalizeLearningProfileRun(runId, 'error')
       const classified = this._errorClassifier.classify(err)
-      this._db.updateMsg(msgId, { status: 'error', error_message: err.message, error_code: classified.code })
+      if (!request.retry) this._db.updateMsg(msgId, { status: 'error', error_message: err.message, error_code: classified.code })
       this._send('agent:runError', { runId, error: { message: classified.userMessage, code: classified.code } })
       this._notifyAgentTask('failed', request, runId, classified.userMessage)
-      this._activeRuns.delete(runId)
       return { requestId, approved, resumed: true, error: classified.code }
     } finally {
+      this._activeRuns.delete(runId)
       this._removeInjectedMemories(workRoot)
     }
   }

@@ -238,7 +238,7 @@ export class LearningMemoryService {
     }
   }
 
-  stageAgentOperation(input = {}, runContext = {}) {
+  stageAgentOperation(input = {}, runContext = {}, retry = null) {
     const settings = this.getSettings()
     if (!settings.enabled) return { status: 'disabled', reason: 'learning_profile_disabled' }
 
@@ -248,9 +248,14 @@ export class LearningMemoryService {
       return { status: 'disabled', reason: 'conversation_observation_disabled' }
     }
 
-    const contextCheck = this._validateRunContext(runContext)
+    // Only a main-process retry can supply an uncommitted question and prefix.
+    // Final commit still validates the actual stored message IDs.
+    const contextCheck = retry
+      ? { ok: true, userMessage: retry.user, history: retry.context }
+      : this._validateRunContext(runContext)
     if (!contextCheck.ok) return { status: 'rejected', reason: contextCheck.reason }
-    if (operation === 'query') return this.queryAgentProfile(input)
+    const excluded = retry?.excludedTargets
+    if (operation === 'query') return this.queryAgentProfile(input, excluded)
     const evidenceQuote = String(input.evidenceQuote || '').trim()
     const evidenceResolution = this._resolveEvidenceMessage(runContext, contextCheck, evidenceQuote)
     if (!evidenceResolution.ok) return { status: 'rejected', reason: evidenceResolution.reason }
@@ -260,7 +265,7 @@ export class LearningMemoryService {
     }
 
     const targetResolution = ['correct', 'retract'].includes(operation)
-      ? this._resolveExistingTarget(input)
+      ? this._resolveExistingTarget(input, excluded)
       : null
     if (targetResolution?.status) return targetResolution
 
@@ -283,7 +288,7 @@ export class LearningMemoryService {
       runContext,
       userMessage,
       existingTarget: targetResolution?.target || null,
-      evidenceQuote,
+      evidenceQuote, excluded,
     })
     if (normalized.status) return normalized
 
@@ -356,12 +361,14 @@ export class LearningMemoryService {
 
     const conversationId = String(runContext.conversationId || '')
     const assistantMessageId = String(runContext.assistantMessageId || '')
-    let messages = null
-    try { messages = this._db.listMsgs?.(conversationId) } catch { /* handled as unavailable evidence */ }
+    let messages = contextCheck.history
+    if (!messages) {
+      try { messages = this._db.listMsgs?.(conversationId) } catch { /* handled as unavailable evidence */ }
+    }
     if (!Array.isArray(messages)) {
       return { ok: false, reason: 'evidence_quote_not_in_recent_user_messages' }
     }
-    const assistantIndex = messages.findIndex(message => message?.id === assistantMessageId)
+    const assistantIndex = contextCheck.history ? messages.length : messages.findIndex(message => message?.id === assistantMessageId)
     if (assistantIndex < 0) return { ok: false, reason: 'current_assistant_message_not_found' }
     const recentUserMessages = messages
       .slice(0, assistantIndex)
@@ -396,7 +403,7 @@ export class LearningMemoryService {
     })
   }
 
-  _resolveExistingTarget(input = {}) {
+  _resolveExistingTarget(input = {}, excluded) {
     const targetKey = shortText(input.targetKey, 100)
     const match = shortText(input.match || input.targetLabel, 160)
     if (!targetKey && !match) return { status: 'rejected', reason: 'target_reference_required' }
@@ -405,13 +412,13 @@ export class LearningMemoryService {
       dimension: DIMENSIONS.has(input.dimension) ? input.dimension : '',
       match,
       limit: 6,
-    })
+    }).filter(item => !excluded?.has(item.targetKey))
     if (!candidates.length) return { status: 'not_found', reason: 'profile_target_not_found' }
     if (candidates.length > 1) return { status: 'ambiguous', reason: 'multiple_profile_targets', candidates }
     return { target: candidates[0] }
   }
 
-  _normalizeAgentEvent(input, { operation, runContext, userMessage, existingTarget, evidenceQuote }) {
+  _normalizeAgentEvent(input, { operation, runContext, userMessage, existingTarget, evidenceQuote, excluded }) {
     let dimension = String(input.dimension || existingTarget?.dimension || '').trim()
     if (!DIMENSIONS.has(dimension)) return { status: 'rejected', reason: 'invalid_dimension' }
     if (operation === 'observe' && ['goal', 'preference'].includes(dimension)) {
@@ -460,7 +467,7 @@ export class LearningMemoryService {
     let targetKey = existingTarget?.targetKey || ''
     if (!targetKey) {
       const sameLabel = this._db.findLearningProfileTargets({ dimension, match: label, limit: 6 })
-        .filter(item => item.label.toLocaleLowerCase() === label.toLocaleLowerCase())
+        .filter(item => !excluded?.has(item.targetKey) && item.label.toLocaleLowerCase() === label.toLocaleLowerCase())
       const exactMeaning = meaning
         ? sameLabel.filter(item => item.meaning === meaning)
         : []
@@ -501,7 +508,7 @@ export class LearningMemoryService {
     }
   }
 
-  queryAgentProfile(input = {}) {
+  queryAgentProfile(input = {}, excluded) {
     if (!this.getSettings().enabled) return { status: 'disabled', reason: 'learning_profile_disabled' }
     const dimension = DIMENSIONS.has(input.dimension) ? input.dimension : ''
     const items = this._db.findLearningProfileTargets({
@@ -509,12 +516,12 @@ export class LearningMemoryService {
       dimension,
       match: shortText(input.match || input.targetLabel, 160),
       limit: Math.max(1, Math.min(10, Number(input.limit) || 5)),
-    })
+    }).filter(item => !excluded?.has(item.targetKey))
     if (!items.length) return { status: 'not_found', reason: 'profile_target_not_found', items: [] }
     return { status: 'accepted', operation: 'query', items }
   }
 
-  commitAgentRunOperations(runId) {
+  commitAgentRunOperations(runId, { deferRefresh = false } = {}) {
     const key = String(runId || '').trim()
     let operations = this._stagedAgentOperations.get(key) || []
     if (!operations.length) return { status: 'empty', committed: 0 }
@@ -529,7 +536,7 @@ export class LearningMemoryService {
         return { status: 'discarded', reason: 'source_context_missing', committed: 0 }
       }
       const result = this._db.applyLearningAgentOperations(operations)
-      if (result.inserted?.length || result.retracted) {
+      if (!deferRefresh && (result.inserted?.length || result.retracted)) {
         this.refreshDerivedSummary()
         this._notifyUpdated('agent_operations_committed')
       }
@@ -560,11 +567,19 @@ export class LearningMemoryService {
 
   deleteByConversation(conversationId) {
     const value = String(conversationId || '')
-    this._discardStagedWhere(operation => operation.runContext?.conversationId === value)
     const result = this._db.deleteLearningByConversation(value)
-    this.refreshDerivedSummary()
-    this._notifyUpdated('conversation_deleted')
+    this.onConversationHistoryChanged(value)
     return result
+  }
+
+  onConversationHistoryChanged(conversationId) {
+    this._discardStagedWhere(operation => operation.runContext?.conversationId === conversationId)
+    try {
+      this.refreshDerivedSummary()
+    } catch (error) {
+      console.warn('[LearningMemoryService] Unable to refresh summary after history change:', error.message)
+    }
+    this._notifyUpdated('conversation_deleted')
   }
 
   deleteByMessage(messageId) {
@@ -597,10 +612,15 @@ export class LearningMemoryService {
     return result
   }
 
-  getPromptSnapshot({ userRequest = '', agentId = '', maxChars } = {}) {
+  getPromptSnapshot({ userRequest = '', agentId = '', maxChars, excludedTargets } = {}) {
     const settings = this.getSettings()
     if (!settings.enabled) return ''
     const data = this._db.getLearningSnapshotData()
+    if (excludedTargets?.size) {
+      for (const key of ['tracks', 'concepts', 'capabilities', 'preferences']) {
+        data[key] = (data[key] || []).filter(row => !excludedTargets.has(row.id || row.concept_id || row.capability_id))
+      }
+    }
     const lines = [
       '## 长期学习与能力成长参考',
       '',

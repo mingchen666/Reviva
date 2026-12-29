@@ -97,6 +97,7 @@ export class WikiService {
     ipcMain.handle('wiki:reparseSource', (_, id, sourceId) => this.reparseSource(id, sourceId))
     ipcMain.handle('wiki:deleteSource', (_, id, sourceId) => this.deleteSource(id, sourceId))
     ipcMain.handle('wiki:listOcrProviders', () => this.listOcrProviders())
+    ipcMain.handle('wiki:setActiveOcrProvider', (_, data) => this._ocrCrud.setActiveProvider(data))
     ipcMain.handle('wiki:createOcrProvider', (_, data) => this.createOcrProvider(data))
     ipcMain.handle('wiki:updateOcrProvider', (_, providerId, data) => this.updateOcrProvider(providerId, data))
     ipcMain.handle('wiki:deleteOcrProvider', (_, providerId) => this.deleteOcrProvider(providerId))

@@ -2,8 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { mergeAssetRecord } from './WikiAssetRegistry.js'
 import { OcrProviderRunner } from './OcrProviderRunner.js'
-
-const SUPPORTED_PROVIDER_TYPES = new Set(['mineru', 'paddleocr'])
+import { isOcrProviderConfigured, isOcrProviderEnabled, isSupportedOcrProvider, isUsableOcrProvider } from '../../src/utils/ocrProviders.js'
 
 function nowIso() {
   return new Date().toISOString()
@@ -254,14 +253,12 @@ export class WikiOcrService {
     if (providerId) {
       const provider = this._db?.getOcrProvider?.(providerId)
       if (!provider) throw new Error('OCR provider not found')
-      if (!provider.enabled) throw new Error('OCR provider is disabled')
-      if (!SUPPORTED_PROVIDER_TYPES.has(String(provider.type || '').toLowerCase())) {
-        throw new Error('当前仅支持 MinerU 和 PaddleOCR OCR 服务商')
-      }
+      if (!isOcrProviderEnabled(provider)) throw new Error('OCR provider is disabled')
+      if (!isSupportedOcrProvider(provider)) throw new Error('当前仅支持 MinerU 和 PaddleOCR OCR 服务商')
+      if (!isOcrProviderConfigured(provider)) throw new Error('OCR provider configuration is incomplete')
       return provider
     }
-    const provider = this._db?.listOcrProviders?.()
-      .find(item => item.enabled && SUPPORTED_PROVIDER_TYPES.has(String(item.type || '').toLowerCase()))
+    const provider = this._db?.listOcrProviders?.().find(isUsableOcrProvider)
     if (!provider) throw new Error('请先配置并启用 OCR 服务商')
     return provider
   }

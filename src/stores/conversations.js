@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import { knowledgeSources, normalizeContextLength } from '../utils/agentMessageContext.js'
 
 const dbConvs = () => window.electronAPI.db.convs
 const dbConvGroups = () => window.electronAPI.db.convGroups
@@ -15,6 +16,29 @@ export const useConversationsStore = defineStore('conversations', () => {
   const messagesLoadErrors = ref({}) // { convId: string }
   const loaded = ref(false)
   const messageLoadPromises = new Map()
+  const historyRevisions = new Map()
+  const pendingWrites = new Set()
+
+  function invalidateHistoryLoads(convId) {
+    historyRevisions.set(convId, (historyRevisions.get(convId) || 0) + 1)
+    messageLoadPromises.delete(convId)
+    messagesLoading.value[convId] = false
+    delete messagesLoadErrors.value[convId]
+  }
+
+  function isConversationBusy(convId) {
+    return pendingWrites.has(convId) || isConvStreaming(convId)
+  }
+
+  async function withConversationWrite(convId, action) {
+    if (isConversationBusy(convId)) throw new Error('当前对话正在处理，请稍后重试')
+    pendingWrites.add(convId)
+    try {
+      return await action()
+    } finally {
+      pendingWrites.delete(convId)
+    }
+  }
 
   // ─── Streaming state ───
   const streamingRuns = ref({}) // { convId: { runId, msgId, content, thinking, toolCalls, subAgents, todos, steps, iteration, usage, startTime } }
@@ -56,9 +80,51 @@ export const useConversationsStore = defineStore('conversations', () => {
     conversations.value.find(c => c.id === currentConvId.value) || null
   )
 
-  const currentMessages = computed(() =>
-    messages.value[currentConvId.value] || []
-  )
+  // Dragging the slider may enqueue another value before IPC acknowledges the first.
+  // Keep the pending value separate so a failed write reveals the last saved setting.
+  const pendingContextLengths = ref(new Map())
+  const savingContextLength = computed(() => pendingContextLengths.value.has(currentConvId.value))
+  const contextLength = computed(() => normalizeContextLength(
+    pendingContextLengths.value.get(currentConvId.value) ?? currentConv.value?.contextLength,
+  ))
+
+  async function setContextLength(id, value) {
+    const pending = pendingContextLengths.value
+    const saving = pending.has(id)
+    pending.set(id, normalizeContextLength(value))
+    if (saving) return
+    try {
+      let length
+      do {
+        length = pending.get(id)
+        if (window.electronAPI?.db) {
+          const saved = await dbConvs().update(id, { context_length: length })
+          if (saved?.contextLength !== length) throw new Error('CONTEXT_LENGTH_SAVE_FAILED')
+        }
+        const conversation = conversations.value.find(item => item.id === id)
+        if (conversation) conversation.contextLength = length
+      } while (pending.get(id) !== length)
+    } finally {
+      pending.delete(id)
+    }
+  }
+
+  // A retry is a view over the committed page. Discarding it restores the
+  // original rows, including any older page that finished during generation.
+  const retryPreviews = ref({})
+
+  function throughQuestion(convId, user) {
+    const page = messages.value[convId] || []
+    const index = page.findIndex(message => message.id === user.id)
+    return [...page.slice(0, Math.max(0, index)), user]
+  }
+
+  const currentMessages = computed(() => {
+    const id = currentConvId.value
+    const preview = retryPreviews.value[id]
+    if (!preview) return messages.value[id] || []
+    return [...throughQuestion(id, preview.user), preview.placeholder]
+  })
 
   // Get display title for a conversation (typewriter partial if animating, else actual title)
   function getDisplayTitle(convId) {
@@ -95,6 +161,7 @@ export const useConversationsStore = defineStore('conversations', () => {
     const pendingLoad = messageLoadPromises.get(convId)
     if (pendingLoad) return pendingLoad
 
+    const revision = historyRevisions.get(convId)
     messagesLoading.value[convId] = true
     delete messagesLoadErrors.value[convId]
 
@@ -102,19 +169,24 @@ export const useConversationsStore = defineStore('conversations', () => {
       try {
         // Paginated: load only the latest page
         const total = await dbMsgs().count(convId)
-        msgsTotalCount.value[convId] = total
+        if (revision !== historyRevisions.get(convId)) return null
         const offset = Math.max(0, total - MSG_PAGE_SIZE)
         const msgs = await dbMsgs().listPaginated(convId, MSG_PAGE_SIZE, offset)
+        if (revision !== historyRevisions.get(convId)) return null
+        msgsTotalCount.value[convId] = total
         messages.value[convId] = msgs
         allMsgsLoaded.value[convId] = msgs.length >= total
         return msgs
       } catch (e) {
+        if (revision !== historyRevisions.get(convId)) return null
         console.error('Failed to load messages:', e)
         messagesLoadErrors.value[convId] = e?.message || 'FAILED_TO_LOAD_MESSAGES'
         return null
       } finally {
-        messagesLoading.value[convId] = false
-        messageLoadPromises.delete(convId)
+        if (revision === historyRevisions.get(convId)) {
+          messagesLoading.value[convId] = false
+          messageLoadPromises.delete(convId)
+        }
       }
     })()
 
@@ -123,16 +195,19 @@ export const useConversationsStore = defineStore('conversations', () => {
   }
 
   async function loadMoreMessages(convId) {
-    if (!window.electronAPI?.db || allMsgsLoaded.value[convId]) return
+    if (!window.electronAPI?.db || allMsgsLoaded.value[convId] || messagesLoading.value[convId]) return
+    const revision = historyRevisions.get(convId)
     try {
       const current = messages.value[convId] || []
       const loaded = current.length
       const total = msgsTotalCount.value[convId] || await dbMsgs().count(convId)
-      msgsTotalCount.value[convId] = total
+      if (revision !== historyRevisions.get(convId)) return
       const newOffset = Math.max(0, total - loaded - MSG_PAGE_SIZE)
       const limit = Math.min(MSG_PAGE_SIZE, total - loaded)
       if (limit <= 0) { allMsgsLoaded.value[convId] = true; return }
       const olderMsgs = await dbMsgs().listPaginated(convId, limit, newOffset)
+      if (revision !== historyRevisions.get(convId) || messages.value[convId] !== current || current.length !== loaded) return
+      msgsTotalCount.value[convId] = total
       messages.value[convId] = [...olderMsgs, ...current]
       allMsgsLoaded.value[convId] = messages.value[convId].length >= total
     } catch (e) {
@@ -148,7 +223,7 @@ export const useConversationsStore = defineStore('conversations', () => {
       architecture: data.architecture || '',
       model: data.model || '',
       group_id: data.groupId || data.group_id || 'default',
-      context_length: data.contextLength || data.context_length || 0,
+      context_length: normalizeContextLength(data.contextLength ?? data.context_length),
     }
     if (window.electronAPI?.db) {
       const result = await dbConvs().create(convData)
@@ -229,6 +304,7 @@ export const useConversationsStore = defineStore('conversations', () => {
     } else if (window.electronAPI?.db) {
       await dbConvs().delete(id)
     }
+    invalidateHistoryLoads(id)
     conversations.value = conversations.value.filter(c => c.id !== id)
     delete messages.value[id]
     delete msgsTotalCount.value[id]
@@ -406,7 +482,8 @@ export const useConversationsStore = defineStore('conversations', () => {
     return streamingRuns.value[convId]
   }
 
-  function startStreaming(convId, placeholder, runId = '') {
+  function startStreaming(convId, placeholder, runId = '', retryUser) {
+    if (retryUser) retryPreviews.value[convId] = { user: retryUser, placeholder }
     streamingRuns.value[convId] = {
       convId,
       runId: runId || null,
@@ -726,6 +803,34 @@ export const useConversationsStore = defineStore('conversations', () => {
     )
   }
 
+  function endStreaming(convId) {
+    const timer = flushTimers.get(convId)
+    if (timer) clearTimeout(timer)
+    flushTimers.delete(convId)
+    streamingBuffers.delete(convId)
+    const nextRuns = { ...streamingRuns.value }
+    delete nextRuns[convId]
+    streamingRuns.value = nextRuns
+    runState.value = 'idle'
+  }
+
+  function finishRetry(convId, runId, result) {
+    const preview = retryPreviews.value[convId]
+    if (!preview || getStreamingState(convId).runId !== runId) return false
+    if (result && messages.value[convId]) {
+      invalidateHistoryLoads(convId)
+      const prefix = throughQuestion(convId, preview.user)
+      messages.value[convId] = [...prefix, result.reply]
+      msgsTotalCount.value[convId] = result.total
+      allMsgsLoaded.value[convId] = prefix.length + 1 >= result.total
+      clearAgentSteps(convId)
+    }
+    removeAuthRequest(runId)
+    delete retryPreviews.value[convId]
+    endStreaming(convId)
+    return true
+  }
+
   function finalizeStreamingMsg(data) {
     const convId = data.convId || findStreamingConvIdByRunId(data.runId) || currentConvId.value
     const run = getStreamingState(convId)
@@ -804,56 +909,15 @@ export const useConversationsStore = defineStore('conversations', () => {
         // ── Extract kbSources / webSources from tool call results ──
         const allToolCalls = toolCallsArr.length ? toolCallsArr
           : (stepsSource?.length ? stepsSource.flatMap(s => s.toolCalls || []) : [])
-        const kbSources = []
-        const seenKbSourceKeys = new Set()
-        let kbRefIdx = 1
-        for (const tc of allToolCalls) {
-          if (!tc.result) continue
-          let parsed = null
-          try { parsed = JSON.parse(tc.result) } catch (_) { continue }
-          // kb_search tool
-          if (tc.name === 'kb_search' && parsed.status === 'ok' && parsed.result) {
-            const hits = parsed.result.items || parsed.result.hits || parsed.result.chunks || parsed.result.results || []
-            const scopeName = parsed.scope?.kb_name || parsed.scope?.name || ''
-            for (const hit of hits) {
-              if (!hit) continue
-              const docName = hit.document_name || hit.doc_name || hit.source || hit.title || hit.metadata?.document_name || scopeName
-              const snippet = hit.content || hit.text || hit.snippet || hit.chunk || ''
-              const documentId = hit.metadata?.document_id || ''
-              const dedupeKey = [
-                documentId,
-                docName,
-                String(snippet).replace(/\s+/g, ' ').trim().slice(0, 240),
-              ].join('|').toLowerCase()
-              if (seenKbSourceKeys.has(dedupeKey)) continue
-              seenKbSourceKeys.add(dedupeKey)
-              kbSources.push({
-                refId: kbRefIdx++,
-                docName,
-                score: hit.score ?? hit.relevance_score ?? 0,
-                snippet,
-                recallType: hit.recall_type || '',
-                documentId,
-              })
-            }
-          }
-          }
+        const kbSources = knowledgeSources(allToolCalls)
         if (kbSources.length) {
           if (!msg.meta) msg.meta = {}
           msg.meta.kbSources = kbSources
         }
       }
     }
-    if (active) {
-      const timer = flushTimers.get(convId)
-      if (timer) clearTimeout(timer)
-      flushTimers.delete(convId)
-      streamingBuffers.delete(convId)
-      const nextRuns = { ...streamingRuns.value }
-      delete nextRuns[convId]
-      streamingRuns.value = nextRuns
-    }
-    runState.value = 'idle'
+    if (active) endStreaming(convId)
+    else runState.value = 'idle'
     // Update message in DB
     if (data.msgId && window.electronAPI?.db) {
       const dbData = { status: data.status }
@@ -902,20 +966,23 @@ export const useConversationsStore = defineStore('conversations', () => {
 
   async function clearMessages(convId) {
     if (!convId) return
-    const msgs = messages.value[convId] || []
-    if (window.electronAPI?.db) {
-      for (const m of msgs) {
-        await dbMsgs().delete(m.id)
-      }
-    }
-    messages.value[convId] = []
-    msgsTotalCount.value[convId] = 0
-    allMsgsLoaded.value[convId] = true
+    return withConversationWrite(convId, async () => {
+      const result = window.electronAPI?.db
+        ? await dbMsgs().clear(convId)
+        : { deletedCount: messages.value[convId]?.length || 0 }
+      invalidateHistoryLoads(convId)
+      messages.value[convId] = []
+      msgsTotalCount.value[convId] = 0
+      allMsgsLoaded.value[convId] = true
+      clearAgentSteps(convId)
+      pendingAuthRequests.value = pendingAuthRequests.value.filter(item => item.convId !== convId)
+      return result
+    })
   }
 
   return {
     conversations, groups, currentConvId, currentGroupId, messages, messagesLoading, messagesLoadErrors, loaded,
-    currentConv, currentMessages, conversationsByGroup,
+    currentConv, currentMessages, conversationsByGroup, contextLength, savingContextLength, setContextLength,
     streamingRuns, streamingConvId, streamingMsgId, streamingContent, streamingThinking, isStreaming, streamingToolCalls,
     streamingIteration, streamingUsage, streamingStartTime, agentSteps, runState, isCompressing,
     msgsTotalCount, allMsgsLoaded,
@@ -925,7 +992,7 @@ export const useConversationsStore = defineStore('conversations', () => {
     loadFromDb, loadMessages, loadMoreMessages, createConv, createBranch, updateConv, deleteConv,
     addMessage, updateMessage, setCurrentConv,
     createGroup, updateGroup, deleteGroup,
-    getStreamingState, getStreamingStateByRunId, isConvStreaming,
+    getStreamingState, getStreamingStateByRunId, isConvStreaming, isConversationBusy, withConversationWrite,
     startStreaming, setStreamingMsgId, appendToStreamingMsg, appendToStreamingThinking, updateStreamingUsage,
     addStreamingToolCall, appendStreamingToolInput, completeStreamingToolCall, errorStreamingToolCall,
     addStreamingSubAgent, updateStreamingSubAgent, completeStreamingSubAgent, errorStreamingSubAgent, updateStreamingTodos,
@@ -933,7 +1000,7 @@ export const useConversationsStore = defineStore('conversations', () => {
     setRunState, setStreamingIteration, setIsCompressing, addAgentStep, clearAgentSteps,
     addAuthRequest, removeAuthRequest, getPendingAuthRequestsForMessage,
     titleAnimation, titleTypewriterMap, getDisplayTitle,
-    finalizeStreamingMsg, deleteMessage, clearMessages,
+    finalizeStreamingMsg, finishRetry, deleteMessage, clearMessages,
   }
 }, {
   persist: {

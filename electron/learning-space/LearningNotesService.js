@@ -89,11 +89,17 @@ export class LearningNotesService {
     if (!data || typeof data !== 'object' || Array.isArray(data) || (data.folder_id !== undefined && typeof data.folder_id !== 'string')) throw new Error('笔记参数无效')
     const context = this._context(goalId, nodeId, assertActive)
     // Copy only the accepted fields. A renderer cannot attach an arbitrary global note.
-    const input = { id: String(data.id || ''), title: String(data.title || '').trim().slice(0, 200) || '我的笔记', content: String(data.content ?? '').slice(0, 100000), folder_id: data.folder_id }
+    const input = { id: String(data.id || ''), folder_id: data.folder_id }
+    if (data.title !== undefined) input.title = String(data.title || '').trim().slice(0, 200) || '我的笔记'
+    if (data.content !== undefined) {
+      if (typeof data.content !== 'string') throw new Error('笔记正文必须是文本')
+      input.content = data.content
+      input.baseContent = data.baseContent
+    }
     return this._write(context, async () => {
       const existing = input.id ? context.repository.listNotes(nodeId).find(note => note.id === input.id) : null
       if (input.id && !existing) throw new Error('笔记不属于当前节点或已被删除')
-      let current
+      let current = existing
       if (existing?.note_id) {
         current = await this._readLinked(context, existing)
         if (current.link_missing) throw new Error('关联笔记或文件不可用，请先在笔记中心恢复；原关联不会被覆盖。')
@@ -101,10 +107,23 @@ export class LearningNotesService {
       const folderId = input.folder_id ?? current?.folder_id ?? ''
       context.files.getFolderDescriptor(folderId)
       context.assertActive()
-      const values = { title: input.title, content: input.content, folder_id: folderId }
+      const values = {}
+      if (input.title !== undefined && input.title !== current?.title) values.title = input.title
+      if (folderId !== (current?.folder_id || '')) values.folder_id = folderId
+      if (input.content !== undefined && input.content !== current?.content) {
+        if (input.content.length > 100000) throw new Error('笔记正文超过 100000 字符，请缩短后再保存。')
+        if (input.baseContent !== undefined && input.baseContent !== current?.content) {
+          throw new Error('笔记正文已在其他位置修改，请保留当前输入并重新打开笔记。')
+        }
+        values.content = input.content
+      }
+      // A legacy node note becomes a Markdown file only on explicit save.
       const saved = existing?.note_id
-        ? await context.files.updateNote(existing.note_id, values)
-        : await context.files.createNote({ ...values, id: `nt_${crypto.randomUUID()}` })
+        ? await context.files.updateNote(existing.note_id, values, input.baseContent)
+        : await context.files.createNote({
+          id: 'nt_' + crypto.randomUUID(), folder_id: folderId,
+          title: input.title ?? current?.title ?? '我的笔记', content: input.content ?? current?.content ?? '',
+        })
       context.assertActive()
       const linked = context.repository.upsertNote(goalId, nodeId, { id: existing?.id, note_id: saved.id, title: saved.title, content: '' })
       return { ...linked, title: saved.title, content: saved.content, folder_id: saved.folder_id || '', file_path: saved.file_path, link_missing: false }

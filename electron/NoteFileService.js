@@ -4,6 +4,9 @@ import fs from 'node:fs'
 import { randomUUID } from 'node:crypto'
 
 const DEFAULT_NOTE_TITLE = '新笔记'
+// Learning space creates a workspace-bound service per action. Serialize its
+// writes with the note center so a rename cannot race a body update.
+const pendingUpdates = new Map()
 
 function toPosixPath(filePath) {
   return filePath.replace(/\\/g, '/')
@@ -451,7 +454,24 @@ export class NoteFileService {
     return this.ensureNoteFile(created)
   }
 
-  async updateNote(id, data = {}) {
+  async updateNote(id, data = {}, expectedContent) {
+    const root = this.getRootPath()
+    const key = JSON.stringify([root, id])
+    const previous = pendingUpdates.get(key)
+    const update = async () => {
+      if (this.getRootPath() !== root) throw new Error('工作区已切换，请重新打开笔记。')
+      return this._updateNote(id, data, expectedContent)
+    }
+    const pending = previous ? previous.then(update, update) : update()
+    pendingUpdates.set(key, pending)
+    try {
+      return await pending
+    } finally {
+      if (pendingUpdates.get(key) === pending) pendingUpdates.delete(key)
+    }
+  }
+
+  async _updateNote(id, data, expectedContent) {
     const existing = this._db.getNote(id)
     if (!existing) return null
     if (!this.hasWorkspace()) return this._db.updateNote(id, data)
@@ -460,6 +480,9 @@ export class NoteFileService {
     const note = await this.ensureNoteFile(existing)
     if (note.file_missing) throw noteServiceError('NOTE_FILE_MISSING', '笔记正文文件缺失，请先从备份恢复。')
     const changesContent = Object.prototype.hasOwnProperty.call(data, 'content')
+    if (changesContent && expectedContent !== undefined && note.content !== expectedContent) {
+      throw new Error('笔记正文已在其他位置修改，请保留当前输入并重新打开笔记。')
+    }
     const dbData = { ...data, file_path: note.file_path }
     if (changesContent) dbData.content = ''
     if (data.title !== undefined || data.folder_id !== undefined) {

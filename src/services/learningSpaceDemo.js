@@ -320,12 +320,13 @@ $$
     },
     saveNote: async (goalId, nodeId, data) => {
       findNode(goalId, nodeId)
-      const folderId = data.folder_id || ''
+      const previous = (notes[nodeId] || []).find(note => note.id === data.id)
+      const folderId = data.folder_id ?? previous?.folder_id ?? ''
       if (folderId && !noteFolders.some(folder => folder.id === folderId)) throw Error('笔记目录不存在。')
       if (data.id && Object.entries(notes).some(([ownerId, list]) => ownerId !== nodeId && list.some(note => note.id === data.id))) throw Error('笔记不属于当前节点。')
       await delay(350)
-      const previous = (notes[nodeId] || []).find(note => note.id === data.id)
-      const note = { ...clone(data), id: data.id || id('note'), note_id: previous?.note_id || id('linked-note'), folder_id: folderId }
+      const note = { ...previous, title: data.title ?? previous?.title, content: data.content ?? previous?.content ?? '',
+        id: data.id || id('note'), note_id: previous?.note_id || id('linked-note'), folder_id: folderId }
       notes[nodeId] = [note, ...(notes[nodeId] || []).filter(item => item.id !== note.id)]
       return clone(note)
     },

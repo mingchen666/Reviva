@@ -3,6 +3,7 @@ import { resolvedLocale, t } from '@/i18n'
 import { computed, ref, useId, watch } from 'vue'
 import WikiSourcesPanel from './WikiSourcesPanel.vue'
 import WikiOcrPanel from './WikiOcrPanel.vue'
+import { isUsableOcrProvider } from '@/utils/ocrProviders'
 
 const props = defineProps({
   wiki: { type: Object, default: null },
@@ -22,14 +23,7 @@ const props = defineProps({
 
 const emit = defineEmits(['configure-ocr', 'reparse-source', 'run-ocr', 'delete-source', 'open-media', 'view-source-extract', 'run-maintenance', 'close', 'tab-change'])
 
-const enabledOcrCount = computed(() =>
-  props.ocrProviders.filter(item =>
-    item.enabled !== false &&
-    ['mineru', 'paddleocr'].includes(String(item.type || '').toLowerCase()) &&
-    item.base_url &&
-    item.api_key_ref
-  ).length,
-)
+const enabledOcrCount = computed(() => props.ocrProviders.filter(isUsableOcrProvider).length)
 
 const sourceStats = computed(() => {
   const stats = { total: props.sources.length, ready: 0, processing: 0, waitingOcr: 0, failed: 0 }

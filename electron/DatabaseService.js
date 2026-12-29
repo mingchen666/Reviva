@@ -177,6 +177,8 @@ export class DatabaseService {
 
   get learningRunResults() { return this._learningRunResultRepository }
   get learningSpace() { return this._learningSpaceRepository }
+  get conversations() { return this._conversationRepository }
+  get learningMemory() { return this._learningMemoryRepository }
   get tasks() { return this._taskRepository }
 
   // ─── Spaces ───
@@ -345,6 +347,7 @@ export class DatabaseService {
 
   createWikiJob(data) { return this._wikiRepository.createWikiJob(data) }
   listOcrProviders() { return this._wikiRepository.listOcrProviders() }
+  setActiveOcrProvider(data) { return this._wikiRepository.setActiveOcrProvider(data) }
   getOcrProvider(id) { return this._wikiRepository.getOcrProvider(id) }
   createOcrProvider(data = {}) { return this._wikiRepository.createOcrProvider(data) }
   updateOcrProvider(id, data = {}) { return this._wikiRepository.updateOcrProvider(id, data) }

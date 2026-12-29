@@ -217,10 +217,20 @@ export function useLearningNotes({ store, goal, selectedNode, contentTab, view, 
     const goalId = goal.value.id
     const nodeId = selectedNode.value.id
     const session = store.sessionId, client = store.api
-    const draft = { ...noteDraft.value }
+    const draft = noteDraft.value
+    const original = JSON.parse(noteSnapshot.value)
+    const changes = draft.id ? { id: draft.id } : {}
+    for (const field of ['title', 'folder_id', 'content']) {
+      if (!draft.id || draft[field] !== original[field]) changes[field] = draft[field]
+    }
+    if (changes.content?.length > 100000) {
+      message.error('笔记正文超过 100000 字符，请缩短后再保存。当前输入已保留，也可以前往笔记中心继续编辑。')
+      return
+    }
+    if (draft.id && changes.content !== undefined) changes.baseContent = original.content
     await runAction('saveNote', async () => {
-      const saved = await store.saveNote(goalId, nodeId, draft)
-      if (disposed || session !== store.sessionId || client !== store.api || goalId !== goal.value?.id || nodeId !== selectedNode.value?.id) return
+      const saved = await store.saveNote(goalId, nodeId, changes)
+      if (disposed || session !== store.sessionId || client !== store.api || goalId !== goal.value?.id || nodeId !== selectedNode.value?.id || draft !== noteDraft.value) return
       replaceNoteDraft(saved, { preserveMode: true })
       message.success(store.isDemo ? '示例笔记已保存' : '笔记已保存到笔记中心')
       noteList.value = [saved, ...noteList.value.filter(note => note.id !== saved.id)]

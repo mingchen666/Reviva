@@ -1,5 +1,6 @@
 import { t } from '@/i18n'
 import { ref, computed } from 'vue'
+import { isOcrProviderConfigured, isSupportedOcrProvider, isUsableOcrProvider } from '@/utils/ocrProviders'
 
 const defaultProcessingSettings = {
   version: 1,
@@ -100,32 +101,9 @@ export function useProcessingSettings({ router, msg, mediaStore }) {
     }
   }
 
-  function isOcrProviderEnabled(provider) {
-    if (!provider || provider.enabled === undefined) return true
-    return provider?.enabled === true || provider?.enabled === 1 || provider?.enabled === '1' || provider?.enabled === 'true'
-  }
-
-  function isSupportedPdfOcrProvider(provider) {
-    return ['mineru', 'paddleocr'].includes(String(provider?.type || '').toLowerCase())
-  }
-
-  function isConfiguredPdfOcrProvider(provider) {
-    const type = String(provider?.type || '').toLowerCase()
-    return !!String(provider?.base_url || '').trim()
-      && (type === 'paddleocr' || !!String(provider?.api_key_ref || '').trim())
-  }
-
-  const enabledOcrProviders = computed(() => ocrProviders.value.filter(provider =>
-    isOcrProviderEnabled(provider)
-    && isSupportedPdfOcrProvider(provider)
-    && isConfiguredPdfOcrProvider(provider)
-  ))
-
-  const supportedOcrProviders = computed(() => ocrProviders.value.filter(provider => isSupportedPdfOcrProvider(provider)))
-
-  const configuredOcrProviders = computed(() => supportedOcrProviders.value.filter(provider =>
-    isConfiguredPdfOcrProvider(provider)
-  ))
+  const enabledOcrProviders = computed(() => ocrProviders.value.filter(isUsableOcrProvider))
+  const supportedOcrProviders = computed(() => ocrProviders.value.filter(isSupportedOcrProvider))
+  const configuredOcrProviders = computed(() => ocrProviders.value.filter(isOcrProviderConfigured))
 
   function autoOcrProvider() {
     return enabledOcrProviders.value[0] || null

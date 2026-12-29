@@ -193,6 +193,15 @@ export class ConversationRepository extends BaseRepository {
   listMsgsBefore(conversationId, { beforeId = '', limit = 30 } = {}) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('消息分页大小必须在 1 到 100 之间')
     if (typeof beforeId !== 'string' || beforeId.length > 160) throw new Error('消息游标无效')
+    const rows = [...this.messagesBefore(conversationId, beforeId, limit + 1)]
+    const hasMore = rows.length > limit
+    const messages = rows.slice(0, limit).reverse()
+    return { messages, hasMore, beforeId: messages[0]?.id || '' }
+  }
+
+  // Stream newest first. Model requests stop at the last eligible row, while
+  // UI pagination applies its own cursor checks and fixed SQL page size above.
+  *messagesBefore(conversationId, beforeId, limit = -1) {
     let cursor
     if (beforeId) {
       cursor = this.db.prepare('SELECT rowid, created_at FROM messages WHERE conversation_id = ? AND id = ?').get(conversationId, beforeId)
@@ -201,12 +210,10 @@ export class ConversationRepository extends BaseRepository {
     const rows = cursor
       ? this.db.prepare(`SELECT * FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')
           AND (COALESCE(created_at, ''), rowid) < (?, ?) ORDER BY COALESCE(created_at, '') DESC, rowid DESC LIMIT ?`)
-        .all(conversationId, cursor.created_at || '', cursor.rowid, limit + 1)
+        .iterate(conversationId, cursor.created_at || '', cursor.rowid, limit)
       : this.db.prepare(`SELECT * FROM messages WHERE conversation_id = ? AND role IN ('user', 'assistant')
-          ORDER BY COALESCE(created_at, '') DESC, rowid DESC LIMIT ?`).all(conversationId, limit + 1)
-    const hasMore = rows.length > limit
-    const messages = rows.slice(0, limit).reverse().map(row => this._parseMsg(row))
-    return { messages, hasMore, beforeId: messages[0]?.id || '' }
+          ORDER BY COALESCE(created_at, '') DESC, rowid DESC LIMIT ?`).iterate(conversationId, limit)
+    for (const row of rows) yield this._parseMsg(row)
   }
 
   countMsgs(conversationId) {
@@ -245,6 +252,61 @@ export class ConversationRepository extends BaseRepository {
       dynamicUpdate(this.db, 'messages', id, supplementalData)
     }
     return this._parseMsg(this.db.prepare('SELECT * FROM messages WHERE id = ?').get(id))
+  }
+
+  // The renderer can have only one page. Resolve the anchor and ordering here,
+  // including the rowid tie-break used by exports, branches and pagination.
+  retryWindow(conversationId, targetId) {
+    const target = this.getMsg(targetId)
+    if (target?.conversationId !== conversationId || !['user', 'assistant'].includes(target.role)) {
+      throw new Error('目标消息已不存在，请重新打开对话。')
+    }
+    const question = target.role === 'user' ? target : this.getPreviousUserMsg(conversationId, targetId)
+    if (!question || (target.role === 'assistant' && target.parentMsgId && target.parentMsgId !== question.id)) {
+      throw new Error('找不到该回答对应的提问。')
+    }
+    const version = crypto.createHash('sha256')
+    const removed = []
+    let reachedQuestion = false
+    let prefixCount = 0
+    const rows = this.db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid')
+    for (const row of rows.iterate(conversationId)) {
+      version.update(JSON.stringify(row))
+      if (reachedQuestion) {
+        removed.push({ id: row.id, role: row.role, runId: row.run_id })
+        continue
+      }
+      prefixCount++
+      reachedQuestion = row.id === question.id
+    }
+    // Legacy answers have no parent ID. Never guess across another answer
+    // if the original question may have been individually deleted.
+    const firstAnswer = removed.find(item => item.role === 'assistant')
+    if (!reachedQuestion || (target.role === 'assistant' && !target.parentMsgId && firstAnswer?.id !== targetId)) {
+      throw new Error('无法确认原提问，请重新打开对话。')
+    }
+    return { user: question, removed, prefixCount, version: version.digest('hex') }
+  }
+
+  removeReplies(conversationId, removed) {
+    const remove = this.db.prepare('DELETE FROM messages WHERE conversation_id = ? AND id = ?')
+    const removeRun = this.db.prepare('DELETE FROM agent_runs WHERE conversation_id = ? AND id = ?')
+    const removeResult = this.db.prepare('DELETE FROM learning_run_results WHERE conversation_id = ? AND assistant_message_id = ?')
+    for (const { id, runId } of removed) {
+      if (runId) removeRun.run(conversationId, runId)
+      removeResult.run(conversationId, id)
+      if (remove.run(conversationId, id).changes !== 1) throw new Error('对话已变化，请重新打开对话。')
+    }
+  }
+
+  clearMessages(conversationId) {
+    const ids = this.db.prepare('SELECT id FROM messages WHERE conversation_id = ?').pluck().all(conversationId)
+    this.db.prepare('DELETE FROM agent_runs WHERE conversation_id = ?').run(conversationId)
+    this.db.prepare(
+      'DELETE FROM learning_run_results WHERE conversation_id = ? AND assistant_message_id IN (SELECT id FROM messages WHERE conversation_id = ?)',
+    ).run(conversationId, conversationId)
+    this.db.prepare('DELETE FROM messages WHERE conversation_id = ?').run(conversationId)
+    return ids
   }
 
   deleteMsg(id) {

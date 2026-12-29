@@ -1,6 +1,13 @@
 export {}
 
 declare global {
+  interface OcrProviderSettings {
+    id?: string
+    type: 'mineru' | 'paddleocr'
+    base_url: string
+    api_key_ref: string
+    config?: Record<string, unknown>
+  }
   type UiLanguage = 'en' | 'zh-CN'
   interface UiLocaleState {
     uiLocale: 'system' | UiLanguage
@@ -159,6 +166,11 @@ declare global {
         reparseSource: (id: string, sourceId: string) => Promise<any>
         deleteSource: (id: string, sourceId: string) => Promise<any>
         listOcrProviders: () => Promise<any>
+        setActiveOcrProvider: (provider: OcrProviderSettings | null) => Promise<{
+          success: boolean
+          data?: Array<OcrProviderSettings & { id: string; enabled: boolean; name: string }>
+          error?: string
+        }>
         createOcrProvider: (data: any) => Promise<any>
         updateOcrProvider: (providerId: string, data: any) => Promise<any>
         deleteOcrProvider: (providerId: string) => Promise<any>
@@ -261,6 +273,20 @@ declare global {
         generateQuiz: (input: any) => Promise<any>
       }
       db?: {
+        msgs: {
+          list: (convId: string) => Promise<any[]>
+          get: (id: string) => Promise<any>
+          getPreviousUser: (convId: string, assistantMsgId: string) => Promise<any>
+          listPaginated: (convId: string, limit: number, offset: number) => Promise<any[]>
+          count: (convId: string) => Promise<number>
+          clear: (convId: string) => Promise<{ deletedCount: number }>
+          previewRetry: (convId: string, targetId: string, edit?: { content: string; inputDocument?: any[]; resolvedContent?: string }) => Promise<{
+            user: any; prefixCount: number; version: string; deleteCount: number; hasAnswer: boolean; hasLater: boolean
+          }>
+          create: (data: any) => Promise<any>
+          update: (id: string, data: any) => Promise<any>
+          delete: (id: string) => Promise<any>
+        }
         noteFolders: any
         agents?: any
         skills?: any

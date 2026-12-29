@@ -15,7 +15,7 @@ defineProps({
   selectedAgent: Object,
   availableWikis: { type: Array, default: () => [] },
   selectedWikiIds: { type: Array, default: () => [] },
-  contextLength: { type: Number, default: 30 },
+  contextLength: { type: Number, default: 0 },
   isCompressing: Boolean,
   isStreaming: Boolean,
 })

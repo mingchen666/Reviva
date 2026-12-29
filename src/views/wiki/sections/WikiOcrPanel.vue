@@ -1,6 +1,7 @@
 <script setup>
 import { t } from '@/i18n'
 import { computed } from 'vue'
+import { isSupportedOcrProvider, isUsableOcrProvider } from '@/utils/ocrProviders'
 
 const props = defineProps({
   providers: { type: Array, default: () => [] },
@@ -10,8 +11,8 @@ const props = defineProps({
 
 const emit = defineEmits(['configure'])
 
-const supportedProviders = computed(() => props.providers.filter(item => ['mineru', 'paddleocr'].includes(item.type)))
-const enabledCount = computed(() => supportedProviders.value.filter(item => item.enabled).length)
+const supportedProviders = computed(() => props.providers.filter(isSupportedOcrProvider))
+const enabledCount = computed(() => supportedProviders.value.filter(isUsableOcrProvider).length)
 const totalCount = computed(() => supportedProviders.value.length)
 const pendingCount = computed(() => props.jobs.filter(item => ['pending', 'running', 'failed'].includes(item.status)).length)
 const hintText = computed(() => {
