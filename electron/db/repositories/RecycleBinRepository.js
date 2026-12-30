@@ -23,6 +23,12 @@ export class RecycleBinRepository extends BaseRepository {
     return this.db.prepare('SELECT * FROM recycle_bin WHERE id = ?').get(id)
   }
 
+  updateTrashItemPayload(id, payload) {
+    this.db.prepare('UPDATE recycle_bin SET payload_json = ? WHERE id = ?').run(
+      JSON.stringify(payload || {}), id)
+    return this.getTrashItem(id)
+  }
+
   deleteTrashItem(id) {
     this.db.prepare('DELETE FROM recycle_bin WHERE id = ?').run(id)
     return { success: true }

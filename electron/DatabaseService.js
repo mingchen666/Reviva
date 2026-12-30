@@ -446,6 +446,7 @@ export class DatabaseService {
   listTrashByCategory(category) { return this._recycleBinRepository.listTrashByCategory(category) }
   getTrashItem(id) { return this._recycleBinRepository.getTrashItem(id) }
   createTrashItem(data) { return this._recycleBinRepository.createTrashItem(data) }
+  updateTrashItemPayload(id, payload) { return this._recycleBinRepository.updateTrashItemPayload(id, payload) }
   deleteTrashItem(id) { return this._recycleBinRepository.deleteTrashItem(id) }
   deleteTrashItems(ids) { return this._recycleBinRepository.deleteTrashItems(ids) }
   emptyTrash() { return this._recycleBinRepository.emptyTrash() }

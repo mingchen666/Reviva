@@ -4,6 +4,7 @@ import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
 import { useTutorDrafts } from './useTutorDrafts.js'
 import { useTutorHistory } from './useTutorHistory.js'
 import { addTutorAttachments, MAX_TUTOR_IMAGES, readImageFile } from '../utils/tutorAttachments.js'
+import { tutorMessageLimitError } from '../utils/tutorMessageLimits.js'
 import { cleanErrorMessage } from '../utils/learningErrors.js'
 
 export function useLearningTutor({ store, goal, selectedNode, tutorVisible, tutorPanelEl, modelRequest, runAction, actionInProgress, refreshTutorNotes }) {
@@ -52,7 +53,13 @@ export function useLearningTutor({ store, goal, selectedNode, tutorVisible, tuto
     const client = store.api
     const previousUser = retryUserMessageId ? chatMessages.value.find(item => item.id === retryUserMessageId && item.role === 'user') : null
     if (retryUserMessageId && !previousUser) { tutorMessageEditError.value = '这条消息已不在当前对话中，请重新加载历史。'; return }
-    const userText = retryUserMessageId ? String(editedText || previousUser.content || '').trim() : chatText.value.trim() || '请帮我解读图片中的内容。'
+    const submittedText = retryUserMessageId ? String(editedText || previousUser.content || '') : chatText.value
+    const messageLimitError = tutorMessageLimitError(submittedText.trim())
+    if (messageLimitError) {
+      tutorComposerError.value = messageLimitError
+      return
+    }
+    const userText = retryUserMessageId ? submittedText.trim() : submittedText.trim() || '请帮我解读图片中的内容。'
     if (!userText) { tutorMessageEditError.value = '消息内容不能为空。'; return }
     const draftText = chatText.value
     const draftAttachments = chatAttachments.value
@@ -195,6 +202,8 @@ export function useLearningTutor({ store, goal, selectedNode, tutorVisible, tuto
 
   async function saveTutorMessageEdit({ message: messageData, content }) {
     if (chatBusy.value || sessionsBusy.value || savingTutorMessageId.value || !goal.value || editingTutorMessageId.value !== messageData?.id) return
+    const messageLimitError = tutorMessageLimitError(String(content ?? '').trim())
+    if (messageLimitError) { tutorMessageEditError.value = messageLimitError; return }
     const configured = modelRequest(temporaryAgentId.value || goal.value.default_agent_id)
     if (!configured) { tutorMessageEditError.value = '请先在设置中配置可用的聊天模型。'; return }
     const goalId = goal.value.id, conversationId = goal.value.conversation_id

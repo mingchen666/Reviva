@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { LearningSourceService } from './sources/LearningSourceService.js'
 import { LearningTutorService } from './tutor/LearningTutorService.js'
+import { tutorMessageLimitError } from '../../src/views/learning-space/utils/tutorMessageLimits.js'
 import { LearningNotesService } from './LearningNotesService.js'
 import { LearningDocumentService } from './documents/LearningDocumentService.js'
 import { generatePathDraft } from './path/generatePathDraft.js'
@@ -369,7 +370,9 @@ export class LearningSpaceService {
     if (message.role !== 'user') throw new Error('只能编辑自己的消息')
     if (!['completed', ''].includes(message.status)) throw new Error('当前消息状态不可编辑')
     this._assertConversationIdle(goal)
-    const next = text(content, 20000)
+    const next = String(content ?? '').trim()
+    const messageLimitError = tutorMessageLimitError(next)
+    if (messageLimitError) throw new Error(messageLimitError)
     if (!next) throw new Error('消息内容不能为空')
     this.db.updateMsg(message.id, { content: next })
     return this.db.getMsg(message.id)

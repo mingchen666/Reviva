@@ -547,13 +547,12 @@ export class NoteFileService {
     const records = []
     const trashRecursive = async (id) => {
       const folder = this._db.getNoteFolder(id)
-      if (!folder) return
+      if (!folder) return null
       const childFolderTrashIds = []
       const childNoteTrashIds = []
       for (const child of this._db.listNoteFolders(id)) {
-        const beforeLen = records.length
-        await trashRecursive(child.id)
-        childFolderTrashIds.push(...records.slice(beforeLen).map(r => r.id))
+        const childRecord = await trashRecursive(child.id)
+        if (childRecord) childFolderTrashIds.push(childRecord.id)
       }
       for (const note of this._db.listNotes(id)) {
         const result = await this.trashNote(note.id)
@@ -562,34 +561,51 @@ export class NoteFileService {
           childNoteTrashIds.push(result.data.id)
         }
       }
-      records.push(this._db.createTrashItem({
+      const record = this._db.createTrashItem({
         original_path: '', trash_path: '', original_name: folder.name,
         is_directory: 1, size: 0, file_type: 'folder', category: 'note',
         item_type: 'note_folder', item_id: id,
         payload_json: JSON.stringify({ folder, childFolderTrashIds, childNoteTrashIds }),
-      }))
+      })
+      records.push(record)
       this._db.deleteNoteFolder(id)
+      return record
     }
     await trashRecursive(folderId)
     return { success: true, data: records, count: records.length }
   }
 
-  async restoreNote(record) {
+  async restoreNote(record, { folderId } = {}) {
     const payload = record.payload_json ? JSON.parse(record.payload_json) : {}
-    const note = payload.note
-    if (!note) throw new Error('Note payload missing')
+    if (!payload.note) throw new Error('Note payload missing')
 
+    const alreadyRestored = payload.restoredNoteId && this._db.getNote(payload.restoredNoteId)
+    if (alreadyRestored) return { restoredId: alreadyRestored.id }
+
+    const note = { ...payload.note }
+    if (folderId !== undefined) note.folder_id = folderId
     if (note.folder_id && !this._db.getNoteFolder(note.folder_id)) note.folder_id = ''
     if (this._db.getNote(note.id)) note.id = 'nt_' + randomUUID()
+
+    const persist = fields => this._db.db.transaction(() => {
+      const restored = this._db.createNote({ ...note, ...fields })
+      this._db.updateTrashItemPayload(record.id, {
+        ...payload,
+        note: { ...payload.note, folder_id: note.folder_id || '' },
+        restoredNoteId: restored.id,
+      })
+      return restored
+    })()
 
     if (this.hasWorkspace()) {
       await this.ensureNotesDir()
       const sourcePath = record.trash_path && fs.existsSync(record.trash_path) ? record.trash_path : ''
-      await this.saveNamedFile({ ...note, file_path: '' }, fields =>
-        this._db.createNote({ ...note, ...fields, content: '' }), { sourcePath, copySource: !!sourcePath })
+      const restored = await this.saveNamedFile({ ...note, file_path: '' }, fields =>
+        persist({ ...fields, content: '' }), { sourcePath, copySource: !!sourcePath })
+      return { restoredId: restored.id }
     } else {
-      this._db.createNote(note)
+      const restored = persist({})
+      return { restoredId: restored.id }
     }
-    return { restoredId: note.id }
   }
 }

@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 
 export function registerRecycleBinIpc(ipcMain, deps) {
   const {
@@ -7,6 +8,49 @@ export function registerRecycleBinIpc(ipcMain, deps) {
     pdfLifecycleService, mediaModule, learningMemoryService,
     validateFsPath,
   } = deps
+
+  function updateTrashPayload(record, payload) {
+    const updated = dbService.updateTrashItemPayload(record.id, payload)
+    if (!updated) throw new Error('回收站记录已不存在，无法保存恢复进度')
+    record.payload_json = JSON.stringify(payload)
+  }
+
+  function uniqueRestoredFolderName(name, parentId) {
+    const base = String(name || '新文件夹').trim() || '新文件夹'
+    const usedNames = new Set(dbService.listNoteFolders(parentId || '')
+      .filter(folder => (folder.parent_id || '') === (parentId || ''))
+      .map(folder => String(folder.name || '').trim().toLocaleLowerCase()))
+    if (!usedNames.has(base.toLocaleLowerCase())) return base
+
+    for (let suffix = 2; ; suffix += 1) {
+      const candidate = base + ' (' + suffix + ')'
+      if (!usedNames.has(candidate.toLocaleLowerCase())) return candidate
+    }
+  }
+
+  async function _restoreNoteItem(record, folderId) {
+    if (noteFileService) return await noteFileService.restoreNote(record, { folderId })
+
+    const payload = record.payload_json ? JSON.parse(record.payload_json) : {}
+    if (!payload.note) throw new Error('Note payload missing')
+    const alreadyRestored = payload.restoredNoteId && dbService.getNote(payload.restoredNoteId)
+    if (alreadyRestored) return { restoredId: alreadyRestored.id }
+
+    const note = { ...payload.note }
+    if (folderId !== undefined) note.folder_id = folderId
+    if (note.folder_id && !dbService.getNoteFolder(note.folder_id)) note.folder_id = ''
+    if (dbService.getNote(note.id)) note.id = 'nt_' + randomUUID()
+    const restored = dbService.db.transaction(() => {
+      const created = dbService.createNote(note)
+      updateTrashPayload(record, {
+        ...payload,
+        note: { ...payload.note, folder_id: note.folder_id || '' },
+        restoredNoteId: created.id,
+      })
+      return created
+    })()
+    return { restoredId: restored.id }
+  }
 
   async function _restoreFileItem(record) {
     const originalDir = path.dirname(record.original_path)
@@ -23,7 +67,7 @@ export function registerRecycleBinIpc(ipcMain, deps) {
     return restorePath
   }
 
-  async function _restoreDbItem(record) {
+  async function _restoreDbItem(record, options = {}) {
     const payload = record.payload_json ? JSON.parse(record.payload_json) : {}
     if (record.item_type === 'conversation') {
       const conv = payload.conv
@@ -58,59 +102,76 @@ export function registerRecycleBinIpc(ipcMain, deps) {
       return { restoredId: restored.restoredId }
     }
     if (record.item_type === 'note') {
-      if (noteFileService) return await noteFileService.restoreNote(record)
-      const note = payload.note
-      if (!note) throw new Error('Note payload missing')
-      if (note.folder_id && !dbService.getNoteFolder(note.folder_id)) note.folder_id = ''
-      if (dbService.getNote(note.id)) note.id = 'nt_' + Date.now()
-      dbService.createNote(note)
-      return { restoredId: note.id }
+      return await _restoreNoteItem(record)
     }
     if (record.item_type === 'note_folder') {
-      const folder = payload.folder
-      if (!folder) throw new Error('Folder payload missing')
-      if (folder.parent_id && !dbService.getNoteFolder(folder.parent_id)) folder.parent_id = ''
-      const originalFolderId = folder.id
-      if (dbService.getNoteFolder(folder.id)) folder.id = 'nf_' + Date.now()
-      dbService.createNoteFolder(folder)
-      const newFolderId = folder.id
+      if (!payload.folder) throw new Error('Folder payload missing')
+      const originalFolderId = payload.originalFolderId || payload.folder.id
+      const requestedParentId = options.parentFolderId !== undefined ? options.parentFolderId : payload.folder.parent_id || ''
+      const parentId = requestedParentId && dbService.getNoteFolder(requestedParentId) ? requestedParentId : ''
+      let restoredFolder = payload.restoredFolderId
+        ? dbService.getNoteFolder(payload.restoredFolderId)
+        : null
+
+      if (!restoredFolder) {
+        const folder = {
+          ...payload.folder,
+          parent_id: parentId,
+          name: uniqueRestoredFolderName(payload.folder.name, parentId),
+        }
+        if (dbService.getNoteFolder(folder.id)) folder.id = 'nf_' + randomUUID()
+        payload.originalFolderId = originalFolderId
+        payload.restoredFolderId = folder.id
+        payload.folder = folder
+        restoredFolder = dbService.db.transaction(() => {
+          const created = dbService.createNoteFolder(folder)
+          updateTrashPayload(record, payload)
+          return created
+        })()
+      }
+      const newFolderId = restoredFolder.id
+
+      if (noteFileService?.hasWorkspace?.()) {
+        const folderPath = noteFileService.resolveNotePath(noteFileService.getFolderRelativeDir(newFolderId))
+        await fs.promises.mkdir(folderPath, { recursive: true })
+      }
 
       // Cascade-restore children trashed alongside this folder.
-      // Folders first (recursive), then notes — parent exists before children.
+      // Older records list every descendant folder and note in this field.
       const childFolderTrashIds = payload.childFolderTrashIds || []
       const childNoteTrashIds = payload.childNoteTrashIds || []
+      let restoreError = null
       for (const childId of childFolderTrashIds) {
         const childRecord = dbService.getTrashItem(childId)
-        if (!childRecord) continue
+        if (!childRecord || childRecord.item_type !== 'note_folder') continue
+        const childPayload = childRecord.payload_json ? JSON.parse(childRecord.payload_json) : {}
+        const childParentId = childPayload.folder?.parent_id || ''
+        if (childParentId !== originalFolderId && childParentId !== newFolderId) continue
         if (newFolderId !== originalFolderId) {
-          const childPayload = childRecord.payload_json ? JSON.parse(childRecord.payload_json) : {}
           if (childPayload.folder) childPayload.folder.parent_id = newFolderId
           childRecord.payload_json = JSON.stringify(childPayload)
         }
         try {
-          await _restoreDbItem(childRecord)
+          await _restoreDbItem(childRecord, { parentFolderId: newFolderId })
           dbService.deleteTrashItem(childId)
         } catch (e) {
+          restoreError ||= e
           console.error(`[RecycleBin] Cascade-restore child folder ${childId} failed:`, e.message)
         }
       }
       for (const childId of childNoteTrashIds) {
         const childRecord = dbService.getTrashItem(childId)
-        if (!childRecord) continue
-        if (newFolderId !== originalFolderId) {
-          const childPayload = childRecord.payload_json ? JSON.parse(childRecord.payload_json) : {}
-          if (childPayload.note) childPayload.note.folder_id = newFolderId
-          childRecord.payload_json = JSON.stringify(childPayload)
-        }
+        if (!childRecord || childRecord.item_type !== 'note') continue
         try {
-          if (noteFileService) await noteFileService.restoreNote(childRecord)
-          else await _restoreDbItem(childRecord)
+          await _restoreNoteItem(childRecord, newFolderId)
           dbService.deleteTrashItem(childId)
         } catch (e) {
+          restoreError ||= e
           console.error(`[RecycleBin] Cascade-restore child note ${childId} failed:`, e.message)
         }
       }
-      return { restoredId: newFolderId }
+      if (restoreError) throw restoreError
+      return { restoredId: newFolderId, restoredName: restoredFolder.name }
     }
     if (record.item_type === 'task') {
       const task = payload.task
@@ -430,9 +491,8 @@ export function registerRecycleBinIpc(ipcMain, deps) {
         const childFolderTrashIds = []
         const childNoteTrashIds = []
         for (const sub of childFolders) {
-          const beforeLen = records.length
-          await trashRecursive(sub.id)
-          childFolderTrashIds.push(...records.slice(beforeLen).map(r => r.id))
+          const childRecord = await trashRecursive(sub.id)
+          if (childRecord) childFolderTrashIds.push(childRecord.id)
         }
         for (const n of childNotes) {
           if (noteFileService) {
@@ -455,15 +515,17 @@ export function registerRecycleBinIpc(ipcMain, deps) {
             dbService.deleteNote(n.id)
           }
         }
-        records.push(dbService.createTrashItem({
+        const record = dbService.createTrashItem({
           original_path: '', trash_path: '',
           original_name: folder.name,
           is_directory: 1, size: 0, file_type: 'folder',
           category: 'note',
           item_type: 'note_folder', item_id: fid,
           payload_json: JSON.stringify({ folder, childFolderTrashIds, childNoteTrashIds }),
-        }))
+        })
+        records.push(record)
         dbService.deleteNoteFolder(fid)
+        return record
       }
       await trashRecursive(folderId)
       return { success: true, data: records, count: records.length }

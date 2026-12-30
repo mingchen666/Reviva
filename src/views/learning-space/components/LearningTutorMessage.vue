@@ -167,7 +167,7 @@ onBeforeUnmount(() => {
 
       <div class="tutor-message-bubble" :class="{ 'tutor-message-bubble--editing': isUser && editing }">
         <div v-if="isUser && editing" class="tutor-edit-box">
-          <textarea :id="`tutor-edit-${message.id}`" ref="editInput" v-model="editText" class="tutor-edit-input" aria-label="编辑消息内容" maxlength="20000" rows="3" :disabled="editSaving" placeholder="编辑这条消息…" @keydown.esc.stop.prevent="!editSaving && emit('cancel-edit', message)" @keydown.ctrl.enter.prevent="saveEdit" @keydown.meta.enter.prevent="saveEdit" />
+          <textarea :id="`tutor-edit-${message.id}`" ref="editInput" v-model="editText" class="tutor-edit-input" aria-label="编辑消息内容" rows="3" :disabled="editSaving" placeholder="编辑这条消息…" @keydown.esc.stop.prevent="!editSaving && emit('cancel-edit', message)" @keydown.ctrl.enter.prevent="saveEdit" @keydown.meta.enter.prevent="saveEdit" />
           <p v-if="laterCount > 0" class="tutor-edit-notice"><i class="ri-information-line" />保存后会重新生成回复，并删除之后的 {{ laterCount }} 条消息。</p>
           <p v-if="editError" role="alert" class="tutor-edit-error">{{ editError }}</p>
           <div class="tutor-edit-footer">

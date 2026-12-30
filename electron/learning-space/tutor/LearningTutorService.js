@@ -5,6 +5,7 @@ import { LEARNING_MCP_SERVERS } from './tutorMcpTools.js'
 import { LearningTutorAttachments } from './LearningTutorAttachments.js'
 import { createLearningTutorTools } from './createLearningTutorTools.js'
 import { text, MAX_IMAGE_BYTES } from './tutorShared.js'
+import { tutorMessageLimitError } from '../../../src/views/learning-space/utils/tutorMessageLimits.js'
 
 const VALID_MODES = new Set(['balanced', 'socratic', 'feynman'])
 const VALID_LEARNING_MODES = new Set(['learning', 'review'])
@@ -82,7 +83,10 @@ export class LearningTutorService {
       if (space._repo().getSession?.(goal.id, conversationId)?.archived) throw new Error('导师会话已归档。')
       if (nodeId) space._node(goal.id, nodeId)
     }
-    const userText = text(input.userText || retryUser?.content, 20000)
+    const submittedText = String(input.userText || retryUser?.content || '')
+    const userText = submittedText.trim()
+    const messageLimitError = tutorMessageLimitError(userText)
+    if (messageLimitError) throw new Error(messageLimitError)
     if (!userText) throw new Error('消息不能为空')
     const userMessageId = retryUser?.id || text(input.msgId, 160) || `msg_${crypto.randomUUID()}`
     const assistantId = `msg_${crypto.randomUUID()}`

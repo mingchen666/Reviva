@@ -4,6 +4,7 @@ import { clampTutorWidth, defaultTutorWidth, tutorWidthBounds } from '../utils/t
 import { teachingModeLabel } from '../utils/teachingModes'
 import { createAttachmentCache } from '../utils/tutorMessages.js'
 import { formatAttachmentSize, MAX_TUTOR_IMAGES } from '../utils/tutorAttachments.js'
+import { tutorMessageLimitError } from '../utils/tutorMessageLimits.js'
 import { trapLearningFocus } from '../utils/learningFocus.js'
 import LearningTooltip from './LearningTooltip.vue'
 import LearningTutorSettingsDialog from './LearningTutorSettingsDialog.vue'
@@ -71,6 +72,8 @@ const agentName = id => props.agents.find(agent => agent.id === id)?.name || '�
 const currentAgent = computed(() => agentName(props.agentId || props.goal.default_agent_id))
 const sourcesOnly = computed(() => (props.goal.web_search_policy || (props.goal.learning_mode === 'review' ? 'sources_only' : 'on_demand')) === 'sources_only')
 const attachmentBytes = computed(() => props.attachments.reduce((sum, item) => sum + (Number(item.sizeBytes) || 0), 0))
+const messageLimitError = computed(() => tutorMessageLimitError(props.modelValue.trim()))
+const visibleComposerError = computed(() => messageLimitError.value || props.composerError)
 const showStarters = computed(() => !props.messages.length && !props.busy && !props.historyLoading && !props.historyError && !props.sessionsBusy)
 const starterPrompts = computed(() => props.node ? [
   { label: '举个例子', text: '请用一个具体例子解释「' + props.node.title + '」。' },
@@ -79,6 +82,7 @@ const starterPrompts = computed(() => props.node ? [
   { label: '从哪里开始？', text: '请根据当前目标推荐一个可以马上开始的学习步骤。' },
 ])
 const sendBlockedReason = computed(() => {
+  if (messageLimitError.value) return messageLimitError.value
   if (props.historyLoading) return '正在加载对话，加载完成后可以发送'
   if (props.historyError && !props.messages.length) return '对话没有加载成功，请先重新加载'
   if (props.sessionsBusy) return '会话正在更新，请稍候'
@@ -334,7 +338,7 @@ defineExpose({ focusInput, focusLog })
 
       <footer class="tutor-footer relative shrink-0">
         <button v-if="!followingLatest && messages.length" type="button" class="tutor-latest absolute -top-9 left-1/2 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 text-xs shadow-sm" @click="scrollToLatest('smooth')"><i class="ri-arrow-down-line" aria-hidden="true" />回到最新</button>
-        <div v-if="composerError" id="learning-tutor-composer-error" role="alert" class="tutor-composer-error"><i class="ri-error-warning-line" /><span>{{ composerError }}</span><LearningTooltip label="关闭提示" type="button" aria-label="关闭这条提示" @click="emit('dismiss-error'); focusInput()"><i class="ri-close-line" /></LearningTooltip></div>
+        <div v-if="visibleComposerError" id="learning-tutor-composer-error" role="alert" class="tutor-composer-error"><i class="ri-error-warning-line" /><span>{{ visibleComposerError }}</span><LearningTooltip v-if="composerError && !messageLimitError" label="关闭提示" type="button" aria-label="关闭这条提示" @click="emit('dismiss-error'); focusInput()"><i class="ri-close-line" /></LearningTooltip></div>
         <div
           class="tutor-composer"
           :class="{ 'is-drop-active': dropActive }"
@@ -350,7 +354,7 @@ defineExpose({ focusInput, focusLog })
               <LearningTooltip label="移除图片" type="button" class="tutor-attachment-remove" :aria-label="`移除${attachment.name || '图片'}`" :disabled="busy" @click="emit('remove-attachment', index); focusInput()"><i class="ri-close-line" /></LearningTooltip>
             </div>
           </div>
-          <textarea ref="inputEl" :value="modelValue" rows="2" class="tutor-input block w-full resize-none border-0 bg-transparent px-3.5 py-2.5 text-sm leading-6 outline-none" :placeholder="node ? '问问这一节的内容…' : '问问这个学习目标…'" aria-label="发送给学习导师" :aria-describedby="composerError ? 'learning-tutor-composer-error' : undefined" :aria-invalid="!!composerError || undefined" @input="onInput" @paste="emit('paste', $event)" @keydown.enter="onEnter" />
+          <textarea ref="inputEl" :value="modelValue" rows="2" class="tutor-input block w-full resize-none border-0 bg-transparent px-3.5 py-2.5 text-sm leading-6 outline-none" :placeholder="node ? '问问这一节的内容…' : '问问这个学习目标…'" aria-label="发送给学习导师" :aria-describedby="visibleComposerError ? 'learning-tutor-composer-error' : undefined" :aria-invalid="!!visibleComposerError || undefined" @input="onInput" @paste="emit('paste', $event)" @keydown.enter="onEnter" />
           <div class="tutor-composer-actions">
             <div class="flex min-w-0 items-center gap-1.5">
               <button type="button" class="tutor-attach-button" :title="`添加图片：PNG、JPEG、WebP、GIF 或 BMP，最多 ${MAX_TUTOR_IMAGES} 张，单张不超过 10MB，合计不超过 20MB`" aria-label="添加图片" :disabled="busy || attachments.length >= MAX_TUTOR_IMAGES" @click="emit('add-attachment')"><i class="ri-image-add-line" />图片<span v-if="attachments.length" class="tabular-nums">{{ attachments.length }}/{{ MAX_TUTOR_IMAGES }}</span></button>

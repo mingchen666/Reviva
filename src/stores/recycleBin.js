@@ -171,7 +171,7 @@ export const useRecycleBinStore = defineStore('recycleBin', () => {
     const itemTypes = item ? new Set([item.item_type || 'file']) : new Set()
     const result = await rbApi().restore(trashId)
     if (result.success) {
-      items.value = items.value.filter(i => i.id !== trashId)
+      await loadFromDb()
       await _refreshAffectedStores(itemTypes)
     }
     return result
@@ -185,8 +185,7 @@ export const useRecycleBinStore = defineStore('recycleBin', () => {
     )
     const result = await rbApi().restoreBatch(trashIds)
     if (result.success) {
-      const failedIds = (result.results || []).filter(r => !r.success).map(r => r.id)
-      items.value = items.value.filter(i => !trashIds.includes(i.id) || failedIds.includes(i.id))
+      await loadFromDb()
       await _refreshAffectedStores(itemTypes)
     }
     return result

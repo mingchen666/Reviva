@@ -2,6 +2,7 @@ import { BrowserWindow, dialog, ipcMain } from 'electron'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { learningDocumentExtensions } from './sources/LearningSourceService.js'
+import { tutorMessageLimitError } from '../../src/views/learning-space/utils/tutorMessageLimits.js'
 
 const string = (value, max = 200000) => typeof value === 'string' ? value.slice(0, max) : String(value ?? '').slice(0, max)
 
@@ -90,7 +91,12 @@ export function registerLearningSpaceIpc(ipc = ipcMain, service) {
     }
     return output
   })
-  handle('learningSpace:updateUserMessage', (goalId, messageId, content) => service.updateUserMessage(string(goalId, 120), string(messageId, 160), string(content, 20000)))
+  handle('learningSpace:updateUserMessage', (goalId, messageId, content) => {
+    const next = String(content ?? '').trim()
+    const messageLimitError = tutorMessageLimitError(next)
+    if (messageLimitError) throw new Error(messageLimitError)
+    return service.updateUserMessage(string(goalId, 120), string(messageId, 160), next)
+  })
   handle('learningSpace:deleteMessage', (goalId, messageId) => service.deleteMessage(string(goalId, 120), string(messageId, 160)))
   handle('learningSpace:listAgents', () => service.listAgents())
   handle('learningSpace:listSourceOptions', () => service.listSourceOptions())

@@ -2,6 +2,31 @@ import path from 'node:path'
 import { FilesystemBackend } from 'deepagents'
 import { createVfsPathResolver } from '../../security/VfsPathResolver.js'
 
+function isSkillMarkdownPath(filePath) {
+  const normalized = String(filePath || '').replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase()
+  return /^\/skills\/[^/]+\/skill\.md$/.test(normalized)
+}
+
+export function normalizeSkillContent(content) {
+  let normalized = String(content ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  if (/^---[ \t]*\n[\s\S]*?\n---[ \t]*$/.test(normalized)) normalized += '\n'
+  return normalized
+}
+
+function normalizeSkillReadResult(filePath, result) {
+  if (!isSkillMarkdownPath(filePath) || typeof result?.content !== 'string') return result
+  return { ...result, content: normalizeSkillContent(result.content) }
+}
+
+function normalizeSkillDownloadResult(filePath, result) {
+  if (!isSkillMarkdownPath(filePath) || result?.error != null || result?.content == null) return result
+  if (typeof result.content === 'string') {
+    return { ...result, content: normalizeSkillContent(result.content) }
+  }
+  const content = new TextDecoder('utf-8').decode(result.content)
+  return { ...result, content: new TextEncoder().encode(normalizeSkillContent(content)) }
+}
+
 /**
  * Policy wrapper for DeepAgents filesystem tools.
  * Keeps existing memory compatibility while enforcing:
@@ -147,7 +172,7 @@ export class AgentScopedBackend extends FilesystemBackend {
 
   async read(filePath, offset, limit) {
     try { this._assertAllowed(filePath, 'read') } catch (err) { return this._deny(err.message) }
-    return super.read(filePath, offset, limit)
+    return normalizeSkillReadResult(filePath, await super.read(filePath, offset, limit))
   }
 
   async downloadFiles(paths = []) {
@@ -173,7 +198,8 @@ export class AgentScopedBackend extends FilesystemBackend {
     if (allowed.length) {
       const allowedResponses = await super.downloadFiles(allowed)
       for (let idx = 0; idx < allowedResponses.length; idx++) {
-        responses[positions[idx]] = allowedResponses[idx]
+        const filePath = Array.isArray(allowed[idx]) ? allowed[idx][0] : allowed[idx]
+        responses[positions[idx]] = normalizeSkillDownloadResult(filePath, allowedResponses[idx])
       }
     }
     return responses
