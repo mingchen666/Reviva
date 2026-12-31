@@ -5,6 +5,7 @@ import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import TitleBar from '@/components/layout/TitleBar.vue'
+import AppLogo from '@/components/AppLogo.vue'
 import { useI18n } from 'vue-i18n'
 
 const router = useRouter()
@@ -214,8 +215,8 @@ onMounted(loadVersion)
         <div class="auth-brand-content relative z-10 flex flex-col items-center justify-center w-full px-16">
           <!-- Logo -->
           <div class="float-1 mb-10">
-            <div class="w-24 h-24 rounded-3xl bg-gradient-to-br from-brand-400 via-brand-500 to-agent-400 gradient-flow mx-auto flex items-center justify-center shadow-xl shadow-brand-400/25">
-              <i class="ri-brain-line text-[40px] text-white" />
+            <div class="w-24 h-24 rounded-3xl mx-auto flex items-center justify-center border shadow-sm" :class="isDark ? 'bg-d2 border-d4' : 'bg-white border-bdrF'">
+              <AppLogo class="w-14 h-14" display="mark" alt="" />
             </div>
           </div>
 
@@ -478,8 +479,6 @@ onMounted(loadVersion)
 @keyframes float2 { 0%,100% { transform: translateY(0) rotate(0deg) } 50% { transform: translateY(-6px) rotate(3deg) } }
 .float-1 { animation: float 5s ease-in-out infinite }
 .float-2 { animation: float2 6s ease-in-out 1s infinite }
-@keyframes gradientFlow { 0% { background-position: 0% 50% } 50% { background-position: 100% 50% } 100% { background-position: 0% 50% } }
-.gradient-flow { background-size: 200% 200%; animation: gradientFlow 6s ease infinite }
 @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: translateY(0) } }
 .fade-slide-up { animation: fadeSlideUp .35s ease-out }
 @keyframes spinSlow { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }

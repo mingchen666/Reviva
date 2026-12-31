@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useAppStore } from '@/stores/app';
 import { getAppVersion } from '@/utils/tools'
 import { useI18n } from 'vue-i18n'
+import AppLogo from '@/components/AppLogo.vue'
 
 const appVersion = getAppVersion()
 const { t } = useI18n()
@@ -88,7 +89,7 @@ function scrollTo(id) {
     <header class="nav nav--solid">
       <div class="nav__inner">
         <a class="nav__brand" href="#">
-          <img class="nav__logo" src="/logo.png" alt="" />
+          <AppLogo class="nav__logo" display="mark" alt="" />
           <span class="nav__name">Reviva</span>
         </a>
         <nav class="nav__links" :class="{ 'nav__links--open': mobileOpen }">
@@ -472,7 +473,7 @@ function scrollTo(id) {
       <div class="foot__inner">
         <div class="foot__top">
           <div class="foot__brand">
-            <img class="foot__logo" src="/logo.png" alt="" />
+            <AppLogo class="foot__logo" display="mark" alt="" />
             <span>Reviva</span>
           </div>
           <div class="foot__cols">
@@ -613,12 +614,6 @@ function scrollTo(id) {
 .nav__logo {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
-  background: var(--accent);
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 15px;
 }
 .nav__name {
   font-size: 16px;
@@ -1420,12 +1415,6 @@ function scrollTo(id) {
 .foot__logo {
   width: 28px;
   height: 28px;
-  border-radius: 7px;
-  background: var(--accent);
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 14px;
 }
 .foot__cols {
   display: flex;

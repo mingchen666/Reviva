@@ -91,29 +91,30 @@ export function validatePreparationProposal(proposal, draft, catalog = []) {
   const ids = new Set()
   const validated = questions.map(question => {
     if (!question || !fields.has(question.field) || !kinds.has(question.kind)) throw new Error('需求问题类型无效')
+    // Keep the source picker authoritative even when the model returns a generic question kind.
+    const kind = question.field === 'sources' && ['single', 'multiple', 'text'].includes(question.kind) ? 'source' : question.kind
     const key = question.sourceKey || ''
     if (key && !known.has(key)) throw new Error('需求问题引用了不存在的资料')
-    if (['chapter_scope', 'page_range', 'time_range'].includes(question.kind) && !key) throw new Error('范围问题缺少资料引用')
-    if (['source', 'chapter_scope', 'page_range'].includes(question.kind) && question.field !== 'sources') throw new Error('资料问题字段无效')
-    if (['single', 'multiple', 'text'].includes(question.kind) && question.field === 'sources') throw new Error('资料必须通过资料选择器回答')
-    if (question.field === 'timeRanges' && question.kind !== 'time_range') throw new Error('时间范围必须通过时间控件回答')
-    if (question.field === 'webSearchPolicy' && question.kind !== 'single') throw new Error('来源策略必须为单选')
-    if (question.kind === 'time_range' && (question.field !== 'timeRanges' || known.get(key)?.type !== 'media')) throw new Error('时间问题必须引用已选音视频资料')
-    if (['chapter_scope', 'page_range'].includes(question.kind) && !['pdf', 'docx'].includes(known.get(key)?.format)) throw new Error('该资料不支持章节范围')
-    if (question.kind === 'page_range' && known.get(key)?.format !== 'pdf') throw new Error('Word 请使用章节或正文位置范围，不使用不稳定的页码。')
+    if (['chapter_scope', 'page_range', 'time_range'].includes(kind) && !key) throw new Error('范围问题缺少资料引用')
+    if (['source', 'chapter_scope', 'page_range'].includes(kind) && question.field !== 'sources') throw new Error('资料问题字段无效')
+    if (question.field === 'timeRanges' && kind !== 'time_range') throw new Error('时间范围必须通过时间控件回答')
+    if (question.field === 'webSearchPolicy' && kind !== 'single') throw new Error('来源策略必须为单选')
+    if (kind === 'time_range' && (question.field !== 'timeRanges' || known.get(key)?.type !== 'media')) throw new Error('时间问题必须引用已选音视频资料')
+    if (['chapter_scope', 'page_range'].includes(kind) && !['pdf', 'docx'].includes(known.get(key)?.format)) throw new Error('该资料不支持章节范围')
+    if (kind === 'page_range' && known.get(key)?.format !== 'pdf') throw new Error('Word 请使用章节或正文位置范围，不使用不稳定的页码。')
     const conflict = question.conflict === true
-    if (conflict && (question.kind !== 'single' || !Object.hasOwn(preparationFields, question.field) || !draft[question.field])) throw new Error('冲突问题格式无效')
+    if (conflict && (kind !== 'single' || !Object.hasOwn(preparationFields, question.field) || !draft[question.field])) throw new Error('冲突问题格式无效')
     const id = `${conflict ? 'conflict:' : ''}${question.field}${key ? ':' + key : ''}`
     if (ids.has(id)) throw new Error('需求问题重复')
     ids.add(id)
-    const options = question.options ?? []
-    if (!Array.isArray(options) || options.length > 20 || (['single', 'multiple'].includes(question.kind) && !options.length)) throw new Error('问题选项无效')
+    const options = question.field === 'sources' ? [] : question.options ?? []
+    if (!Array.isArray(options) || options.length > 20 || (['single', 'multiple'].includes(kind) && !options.length)) throw new Error('问题选项无效')
     const values = new Set()
     const safeOptions = options.map(option => {
       const value = plainText(option?.value, 240), label = plainText(option?.label, 240)
       if (!value || !label || values.has(value)) throw new Error('问题选项重复或为空')
       if (question.field === 'webSearchPolicy' && !preparationPolicies.some(item => item.value === value)) throw new Error('来源策略选项无效')
-      if (question.kind === 'source' && !known.has(value)) throw new Error('资料选项引用无效')
+      if (kind === 'source' && !known.has(value)) throw new Error('资料选项引用无效')
       values.add(value)
       return { value, label }
     })
@@ -121,7 +122,7 @@ export function validatePreparationProposal(proposal, draft, catalog = []) {
     if (!label) throw new Error('问题标题不能为空')
     if (conflict && !safeOptions.some(option => option.value === draft[question.field])) throw new Error('冲突问题必须保留当前答案')
     return {
-      id, field: question.field, kind: question.kind, label,
+      id, field: question.field, kind, label,
       description: plainText(question.description || '', 600), options: safeOptions,
       value: draft[question.field] ?? '', required: question.required !== false, source: 'suggestion', ...(conflict ? { conflict: true } : {}), ...(key ? { sourceKey: key } : {}),
       ...(question.group ? { group: plainText(question.group, 80) } : {}),

@@ -63,6 +63,9 @@ declare global {
       getVersion: () => Promise<string>
       getUiLocale: () => Promise<UiLocaleState>
       setUiLocale: (preference: UiLocaleState['uiLocale'], preparedLocale: UiLanguage) => Promise<UiLocaleState>
+      getLogoVariant: () => Promise<{ success: boolean; logoVariant?: string }>
+      setLogoVariant: (logoVariant: string) => Promise<{ success: boolean; logoVariant?: string; error?: string }>
+      setBrandingIcons: (logoVariant: string, mode: 'light' | 'dark') => Promise<{ success: boolean; error?: string }>
       getPath: (name: string) => Promise<string>
       genTasks: {
         create: (request: Record<string, unknown>) => Promise<{ success: boolean; task?: Record<string, unknown>; error?: string }>

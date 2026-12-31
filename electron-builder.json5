@@ -32,6 +32,15 @@
       "to": "NOTICE"
     },
     {
+      "from": "build/icon.png",
+      "to": "logo-icons/icon.png"
+    },
+    {
+      "from": "build/icons/tray",
+      "to": "logo-icons/tray",
+      "filter": ["**/*.png"]
+    },
+    {
       "from": "electron/builtin-assets",
       "to": "builtin-assets",
       "filter": [
@@ -47,12 +56,14 @@
     }
   ],
   "mac": {
+    "icon": "build/icon.icns",
     "target": [
       "dmg"
     ],
     "artifactName": "${productName}-Mac-${version}-${arch}-Installer.${ext}"
   },
   "win": {
+    "icon": "build/icon.ico",
     "target": [
       {
         "target": "nsis",
@@ -77,6 +88,7 @@
     "runAfterFinish": true
   },
   "linux": {
+    "icon": "build/icons/linux",
     "target": [
       "AppImage"
     ],

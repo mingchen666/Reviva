@@ -51,6 +51,10 @@ __pycache__/
 !/electron/builtin-assets/bin/python/**/tests/
 **/__tests__/
 *.test.*
+!/electron/logo/LogoBrandingService.test.js
+!/electron/logo/SystemIconIntegration.test.js
+!/electron/logo/TrayIconIntegration.test.js
+!/src/assets/branding/logoVariants.test.mjs
 *.spec.*
 *_test.mjs
 /electron/builtin-assets/skills/**/test_*.py

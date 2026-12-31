@@ -13,6 +13,7 @@ import { i18n, initializeLocale } from './i18n'
 import { createPinia } from 'pinia'
 import { createPersistedState } from 'pinia-plugin-persistedstate'
 import AppLayout from './components/layout/AppLayout.vue'
+import { useAppBrandingStore } from '@/stores/appBranding'
 import MsModal from './components/MsModal/MsModal.vue'
 import MsMessageContainer from './components/MsMessage/MsMessageContainer.vue'
 import MsTreeItem from './components/MsTreeItem/MsTreeItem.vue'
@@ -59,6 +60,7 @@ async function bootstrap() {
   const pinia = createPinia()
   pinia.use(createPersistedState({ key: storeKey => `workspace:${workspaceId}:${storeKey}` }))
   app.use(pinia)
+  await useAppBrandingStore(pinia).initialize()
   app.use(router)
 
   app.component('AppLayout', AppLayout)

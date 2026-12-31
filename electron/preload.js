@@ -77,6 +77,9 @@ const api = {
   // App
   getUiLocale: () => ipcRenderer.invoke('app:getUiLocale'),
   setUiLocale: (preference, preparedLocale) => ipcRenderer.invoke('app:setUiLocale', preference, preparedLocale),
+  getLogoVariant: () => ipcRenderer.invoke('app:getLogoVariant'),
+  setLogoVariant: (logoVariant) => ipcRenderer.invoke('app:setLogoVariant', logoVariant),
+  setBrandingIcons: (logoVariant, mode) => ipcRenderer.invoke('app:setBrandingIcons', logoVariant, mode),
   getVersion: () => ipcRenderer.invoke('app:getVersion'),
   getPath: (name) => ipcRenderer.invoke('app:getPath', name),
   getCacheSize: () => ipcRenderer.invoke('app:getCacheSize'),

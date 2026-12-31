@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/stores/app';
-import logoUrl from '@/assets/logo-light.png';
+import AppLogo from '@/components/AppLogo.vue';
 import { getAppVersion } from '@/utils/tools';
 import { useMessage } from '@/components/MsMessage/useMessage';
 
@@ -175,7 +175,7 @@ function socialIconStyle(color) {
 
       <div class="flex items-start gap-4 pt-1">
         <div class="w-16 h-16 rounded-2xl overflow-hidden shrink-0">
-          <img :src="logoUrl" alt="" class="w-16 h-16 rounded-2xl" />
+          <AppLogo class="w-16 h-16" display="full" />
         </div>
 
         <div class="min-w-0 flex-1">

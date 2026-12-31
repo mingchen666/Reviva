@@ -4,11 +4,15 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
+import { useAppBrandingStore } from '@/stores/appBranding'
+import { LOGO_VARIANTS } from '@/assets/branding/logoVariants'
+import AppLogo from '@/components/AppLogo.vue'
 import { useMessage } from '@/components/MsMessage/useMessage'
 import { useMessageBox } from '@/components/MsMessageBox/useMessageBox'
 
 const appStore = useAppStore()
 const ss = useSettingsStore()
+const brandingStore = useAppBrandingStore()
 const msg = useMessage()
 const mbox = useMessageBox()
 const { t, locale } = useI18n({ useScope: 'global' })
@@ -69,6 +73,11 @@ const colorModes = computed(() => [
 ])
 function supportsColorMode(mode) {
   return mode === 'system' || ss.currentTheme.supports?.includes(mode)
+}
+
+async function selectLogoVariant(variant) {
+  const saved = await brandingStore.setLogoVariant(variant)
+  if (!saved) msg.error(t('settings.theme.logo.saveFailed'))
 }
 function isColorModeSelected(mode) {
   if (mode === 'system') return ss.themeMode === 'system'
@@ -444,6 +453,42 @@ onBeforeUnmount(() => {
                 <input type="text" :value="ss.customAccentHex" class="w-28 h-9 px-3 rounded-lg text-12px font-mono outline-none transition-colors" :class="isDark ? 'bg-d0 border border-d4 text-wt-sub focus:border-brand-400/50' : 'bg-white border border-bdrF text-lt-sub focus:border-brand-300'" @change="ss.savePreference('customAccentHex', $event.target.value)" />
               </div>
             </Transition>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex items-baseline gap-2.5 flex-wrap">
+            <h3 id="logo-variant-label" class="text-13px font-600" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ t('settings.theme.logo.title') }}</h3>
+            <p class="text-11px" :class="isDark ? 'text-wt-dim' : 'text-lt-aux'">{{ t('settings.theme.logo.hint') }}</p>
+          </div>
+          <div class="grid grid-cols-4 gap-2" role="group" aria-labelledby="logo-variant-label" :aria-busy="brandingStore.saving">
+            <button
+              v-for="variant in LOGO_VARIANTS"
+              :key="variant.id"
+              type="button"
+              :aria-pressed="brandingStore.logoVariant === variant.id"
+              :aria-disabled="brandingStore.saving || undefined"
+              class="relative rounded-lg p-2 flex flex-col items-center gap-2 border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-400"
+              :class="brandingStore.logoVariant === variant.id
+                ? (isDark ? 'bg-brand-400/10 border-brand-400/50' : 'bg-brand-50 border-brand-300')
+                : (isDark ? 'bg-d2 border-d4 hover:border-brand-400/30' : 'bg-white border-bdrF hover:border-brand-300')"
+              @click="selectLogoVariant(variant.id)"
+            >
+              <span class="grid w-full grid-cols-2 gap-1 rounded-md overflow-hidden" aria-hidden="true">
+                <span
+                  v-for="mode in ['light', 'dark']"
+                  :key="mode"
+                  class="h-13 flex items-center justify-center rounded-md"
+                  :style="{ backgroundColor: variant[mode].background }"
+                >
+                  <AppLogo class="w-10 h-10" :variant="variant.id" display="full" :mode="mode" alt="" />
+                </span>
+              </span>
+              <span class="text-11px font-500 text-center leading-tight" :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">
+                {{ t('settings.theme.logo.variants.' + variant.nameKey) }}
+              </span>
+              <i v-if="brandingStore.logoVariant === variant.id" class="ri-check-line absolute bottom-2 right-1 text-12px text-brand-400" aria-hidden="true" />
+            </button>
           </div>
         </div>
 

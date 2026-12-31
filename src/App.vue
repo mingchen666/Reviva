@@ -1,5 +1,7 @@
 <script setup>
 import { useAppStore } from '@/stores/app'
+import { useAppBrandingStore } from '@/stores/appBranding'
+import { DEFAULT_LOGO_VARIANT, getLogoAssetPath } from '@/assets/branding/logoVariants'
 import { useSettingsStore } from '@/stores/settings'
 import { computed, ref, onMounted, onBeforeUnmount, watch, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -13,6 +15,7 @@ const StartupGuideModal = defineAsyncComponent(() => import('@/components/onboar
 const AppUpdateModal = defineAsyncComponent(() => import('@/components/update/AppUpdateModal.vue'))
 
 const appStore = useAppStore()
+const brandingStore = useAppBrandingStore()
 const route = useRoute()
 const router = useRouter()
 const settingsStore = useSettingsStore()
@@ -26,6 +29,20 @@ const { checking, updateInfo, downloading, downloadProgress, downloaded, error, 
   useAutoUpdate()
 let webImportNotificationHandler = null
 let trayNavigateHandler = null
+
+function updateFavicon([variant, colorMode], _previous, onCleanup) {
+  const favicon = document.getElementById('reviva-favicon')
+  if (!favicon) return
+  const source = getLogoAssetPath(variant, 'mark', colorMode)
+  const preview = new Image()
+  preview.onload = () => { favicon.href = source }
+  preview.onerror = () => { favicon.href = getLogoAssetPath(DEFAULT_LOGO_VARIANT, 'mark', colorMode) }
+  onCleanup(() => { preview.onload = preview.onerror = null })
+  preview.src = source
+  void window.electronAPI?.setBrandingIcons?.(variant, colorMode)
+}
+
+watch([() => brandingStore.logoVariant, () => appStore.colorMode], updateFavicon, { immediate: true })
 
 async function onEmergencyCustomCssReset(event) {
   if (!(event.ctrlKey || event.metaKey) || !event.altKey || !event.shiftKey || event.key.toLowerCase() !== 'r') return

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AppLogo from '@/components/AppLogo.vue'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -86,7 +87,6 @@ const examples = baseExamples.flatMap((example, index) => [example, moreExamples
 const exampleRows = Array.from({ length: 3 }, (_, row) => examples.filter((_, index) => index % 3 === row))
 const root = ref(null)
 const input = ref(null)
-const brandAvailable = ref(true)
 const focused = ref(false)
 const visible = ref(false)
 const pageVisible = ref(true)
@@ -275,8 +275,8 @@ onBeforeUnmount(() => {
 <template>
   <section ref="root" class="learning-goal-starter" aria-labelledby="learning-goal-starter-label">
     <div class="learning-goal-starter-heading">
-      <span v-if="brandAvailable" class="learning-goal-starter-brand-mark" role="img" aria-label="Reviva">
-        <img src="/logo.png" width="80" height="80" alt="" draggable="false" @error="brandAvailable = false" />
+      <span class="learning-goal-starter-brand-mark" role="img" aria-label="Reviva">
+        <AppLogo class="w-20 h-20" display="full" alt="" />
       </span>
       <h2 id="learning-goal-starter-label">接下来，<span class="learning-goal-starter-title-accent">想学点什么？</span></h2>
     </div>

@@ -2,6 +2,7 @@
 import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useSettingsStore } from '@/stores/settings'
+import AppLogo from '@/components/AppLogo.vue'
 
 const appStore = useAppStore()
 const settingsStore = useSettingsStore()
@@ -63,7 +64,7 @@ function close() {
     </div>
     <!-- Brand -->
     <div class="titlebar-brand flex items-center gap-2 p-2 shrink-0" :class="{ 'titlebar-brand--mac-controls': usesMacControls }">
-      <img class="h-6 w-6" :src="isDark ? './logo-dark.png' : './logo-light.png'" alt="Reviva" />
+      <AppLogo class="h-6 w-6" display="mark" alt="" />
       <span class="fs-title font-semibold tracking-wide" :class="isDark ? 'text-wt-main' : 'text-lt-main'">
         Reviva
       </span>

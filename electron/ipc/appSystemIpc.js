@@ -3,12 +3,25 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { formatStorageSize } from '../StorageCleanupService.js'
 import { UiLocaleService } from '../UiLocaleService.js'
+import { LogoBrandingService } from '../logo/LogoBrandingService.js'
 
 export function registerAppSystemIpc(ipcMain, deps) {
-  const { getWin, workDirService, storageCleanupService, sharedState } = deps
+  const {
+    getWin, workDirService, storageCleanupService, sharedState,
+    logoBranding = new LogoBrandingService(app.getPath('userData')),
+  } = deps
   const locale = new UiLocaleService(app.getPath('userData'), () => app.getPreferredSystemLanguages())
   ipcMain.handle('app:getUiLocale', () => locale.read())
   ipcMain.handle('app:setUiLocale', (_event, preference, preparedLocale) => locale.save(preference, preparedLocale))
+  ipcMain.handle('app:getLogoVariant', () => logoBranding.read())
+  ipcMain.handle('app:setLogoVariant', (_event, logoVariant) => logoBranding.save(logoVariant))
+  ipcMain.handle('app:setBrandingIcons', (_event, logoVariant, mode) => {
+    try {
+      return deps.updateBrandingIcons?.(logoVariant, mode) || { success: true }
+    } catch (error) {
+      return { success: false, error: error.message }
+    }
+  })
 
   function getRendererSession(event) {
     const rendererSession = event?.sender?.session || getWin()?.webContents?.session

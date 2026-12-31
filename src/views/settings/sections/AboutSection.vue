@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useAppStore } from '@/stores/app';
+import AppLogo from '@/components/AppLogo.vue';
 import { useAutoUpdate } from '@/composables/useAutoUpdate';
 import { getAppVersion } from '@/utils/tools';
 import { versionChangelog } from '@/config/release';
@@ -96,11 +97,7 @@ function toneClass(tone) {
           class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0"
           :class="isDark ? 'bg-d0' : 'bg-l2'"
         >
-          <img
-            class="h-12 w-12 rounded-xl"
-            :src="isDark ? './logo-dark.png' : './logo-light.png'"
-            alt="Reviva"
-          />
+          <AppLogo class="h-10 w-10" display="mark" alt="" />
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-start justify-between gap-3">

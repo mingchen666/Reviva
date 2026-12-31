@@ -14,6 +14,21 @@
     "preview": "实时预览效果",
     "default": "默认"
   },
+  "logo": {
+    "title": "Logo 方案",
+    "hint": "所有工作区共用此选择",
+    "saveFailed": "保存 Logo 方案失败",
+    "variants": {
+      "classicInk": "经典黑白墨色",
+      "indigoSky": "靛蓝天青",
+      "pineMint": "松绿薄荷",
+      "violetBlue": "紫罗兰蓝紫",
+      "amberBrown": "琥珀深棕",
+      "navyIce": "海军蓝冰蓝",
+        "vermilionCoral": "朱砂珊瑚",
+        "roseLilac": "玫瑰紫晶"
+    }
+  },
   "groups": {
     "builtin": "内置主题",
     "user": "用户主题"

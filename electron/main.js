@@ -1,6 +1,9 @@
 // electron/main.js
 process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true'
-import { app, BrowserWindow, ipcMain, dialog, shell, globalShortcut, Menu, protocol, net, safeStorage } from 'electron'
+import {
+  app, BrowserWindow, ipcMain, dialog, shell, globalShortcut, Menu, protocol, net, safeStorage,
+  nativeImage, nativeTheme,
+} from 'electron'
 import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -56,6 +59,8 @@ import { registerWindowIpc } from './ipc/windowIpc.js'
 import { registerSkillIpc } from './ipc/skillIpc.js'
 import { registerMcpPdfIpc } from './ipc/mcpPdfIpc.js'
 import { registerAppSystemIpc } from './ipc/appSystemIpc.js'
+import { LogoBrandingService } from './logo/LogoBrandingService.js'
+import { applyRuntimeBranding, getAppUserModelId, loadRuntimeLogoIcon } from './logo/SystemIconIntegration.js'
 import { registerEnvIpc } from './ipc/envIpc.js'
 import { registerDataTransferIpc } from './ipc/dataTransferIpc.js'
 import { PythonEnvService } from './PythonEnvService.js'
@@ -93,7 +98,8 @@ const APP_ID = 'com.reviva.desktop'
 const WORKSPACE_POINTER_FILE = 'workspace-root.json'
 
 app.setName(APP_NAME)
-if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
+// Keep the development window out of the installed app's taskbar group.
+if (process.platform === 'win32') app.setAppUserModelId(getAppUserModelId(APP_ID, app.isPackaged))
 
 // --- Shared mutable state (accessed by IPC modules via deps) ---
 const sharedState = {
@@ -104,6 +110,7 @@ const sharedState = {
 
 // --- Service variables (initialized in whenReady) ---
 let win = null
+let logoBranding = null
 let dbService = null
 let workDirService = null
 let workspaceRegistryService = null
@@ -236,15 +243,39 @@ function applySingleInstance(enabled, { quitOnFail = false } = {}) {
   return { ok: true }
 }
 
+function updateBrandingIcons(variant, mode) {
+  return applyRuntimeBranding({
+    app,
+    shell,
+    nativeImage,
+    getWin,
+    trayManager: trayMgr,
+    publicDirectory: process.env.VITE_PUBLIC,
+    appName: APP_NAME,
+    platform: process.platform,
+    variant,
+    mode,
+  })
+}
+
 app.on('second-instance', focusMainWindow)
 
 function createWindow() {
   const isMac = process.platform === 'darwin'
+  const fallbackIconPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'logo-icons', 'icon.png')
+    : path.join(process.env.APP_ROOT, 'build', 'icon.png')
+  const logoIcon = loadRuntimeLogoIcon({
+    nativeImage,
+    publicDirectory: process.env.VITE_PUBLIC,
+    variant: logoBranding.read().logoVariant,
+    mode: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
+  })
   win = new BrowserWindow({
     width: 1280, height: 800,
     minWidth: 960, minHeight: 600,
     show: false,
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    icon: logoIcon?.image ?? fallbackIconPath,
     frame: isMac,
     titleBarStyle: isMac ? 'default' : 'hidden',
     backgroundColor: '#0e0e12',
@@ -254,6 +285,10 @@ function createWindow() {
       nodeIntegration: false,
     },
   })
+  if (logoIcon) {
+    if (isMac) app.dock?.setIcon(logoIcon.image)
+    trayMgr?.setBrandingIcon(logoIcon.variant, logoIcon.mode)
+  }
 
   const startupWindow = win
   startupWindow.once('ready-to-show', () => {
@@ -370,6 +405,7 @@ app.whenReady().then(async () => {
     if (response !== 0) return app.quit()
   }
   startupMetrics.mark('备份恢复检查结束')
+  logoBranding = new LogoBrandingService(app.getPath('userData'))
   themeService = new ThemeService(path.join(app.getPath('userData'), 'themes'), {
     reservedIds: ['default', 'clarity', 'serene', 'contrast', 'neon-protocol', 'vermilion-archive', 'amber-terminal'],
     guidePath: app.isPackaged
@@ -577,7 +613,7 @@ app.whenReady().then(async () => {
   registerWindowIpc(ipcMain, { getWin })
   skillIpcApi = registerSkillIpc(ipcMain, { dbService, skillService, getWin, skillImportSessions })
   registerMcpPdfIpc(ipcMain, { mcpService, dbService, workDirService, validateFsPath, toWorkspaceVirtualPath, outputScanService, pptxExportService })
-  registerAppSystemIpc(ipcMain, { getWin, workDirService, storageCleanupService, sharedState })
+  registerAppSystemIpc(ipcMain, { getWin, workDirService, storageCleanupService, sharedState, logoBranding, updateBrandingIcons })
   registerEnvIpc(ipcMain, { getWin, dbService, backupService, pythonEnvService })
   registerDataTransferIpc(ipcMain, { getWin, dataTransferService })
   workspaceIpcApi = registerWorkspaceIpc(ipcMain, { getWin, workspaceRegistryService, workspaceMigrationService, workDirService, DatabaseService, dbService, sharedState, initialStartupError: workspaceStartupError })

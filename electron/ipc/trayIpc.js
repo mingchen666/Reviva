@@ -1,6 +1,6 @@
 import { app, Menu, Tray, nativeImage, shell } from 'electron'
-import fs from 'node:fs'
 import path from 'node:path'
+import { createTrayIconIntegration } from '../logo/TrayIconIntegration.js'
 
 const DEFAULT_TRAY_MENU = [
   { id: 'show-window', type: 'builtin', action: 'showWindow', label: '显示主窗口', enabled: true },
@@ -15,6 +15,12 @@ export function registerTrayIpc(ipcMain, deps) {
 
   let tray = null
   let trayMenuConfig = DEFAULT_TRAY_MENU.map(item => ({ ...item }))
+  const trayBranding = createTrayIconIntegration({
+    nativeImage,
+    getTray: () => tray,
+    publicDirectory: process.env.VITE_PUBLIC,
+    platform: process.platform,
+  })
 
   function normalizeTrayMenuConfig(items) {
     if (!Array.isArray(items)) return DEFAULT_TRAY_MENU.map(item => ({ ...item }))
@@ -60,31 +66,29 @@ export function registerTrayIpc(ipcMain, deps) {
 
   function createTray() {
     if (tray) return true
-    let trayIcon = null
-    const candidates = [
-      path.join(process.env.VITE_PUBLIC, 'logo.png'),
-      path.join(process.env.VITE_PUBLIC, 'logo.ico'),
-      path.join(process.env.APP_ROOT, 'build', 'icon.png'),
-      path.join(process.env.APP_ROOT, 'build', 'icon.ico'),
-    ]
-    for (const p of candidates) {
-      if (!fs.existsSync(p)) continue
-      const source = nativeImage.createFromPath(p)
-      const image = path.extname(p).toLowerCase() === '.png'
-        ? source.resize({ width: 32, height: 32, quality: 'best' })
-        : source
-      if (!image.isEmpty()) {
-        trayIcon = image
-        break
-      }
+    const isMac = process.platform === 'darwin'
+    const trayFile = isMac
+      ? 'RevivaTemplate.png'
+      : process.platform === 'win32' ? 'windows.png' : 'linux.png'
+    const iconRoot = app.isPackaged
+      ? path.join(process.resourcesPath, 'logo-icons')
+      : path.join(process.env.APP_ROOT, 'build')
+    const trayDirectory = app.isPackaged ? path.join(iconRoot, 'tray') : path.join(iconRoot, 'icons', 'tray')
+    const iconPath = path.join(trayDirectory, trayFile)
+    let trayIcon = nativeImage.createFromPath(iconPath)
+    if (trayIcon.isEmpty()) {
+      const fallback = nativeImage.createFromPath(path.join(iconRoot, 'icon.png'))
+      if (!fallback.isEmpty()) trayIcon = fallback.resize({ width: isMac ? 22 : 32, quality: 'best' })
     }
-    if (!trayIcon) {
-      console.error('[Tray] Failed to load a non-empty icon. Tried:', candidates)
+    if (trayIcon.isEmpty()) {
+      console.error('[Tray] Failed to load icon:', iconPath)
       return false
     }
+    if (isMac) trayIcon.setTemplateImage(true)
     tray = new Tray(trayIcon)
     tray.setToolTip('Reviva')
     tray.setContextMenu(buildTrayContextMenu())
+    trayBranding.applyBrandingToTray()
     tray.on('click', () => { const win = getWin(); if (win) { win.isVisible() ? win.focus() : win.show() } })
     return true
   }
@@ -139,7 +143,7 @@ export function registerTrayIpc(ipcMain, deps) {
   })
 
   return {
-    createTray, destroyTray, rebuildTrayMenu,
+    createTray, destroyTray, rebuildTrayMenu, setBrandingIcon: trayBranding.setBrandingIcon,
     normalizeTrayMenuConfig,
     loadTrayConfig: (dbService) => {
       // 固定托盘菜单，不再读取用户自定义配置
