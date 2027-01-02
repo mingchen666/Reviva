@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { appendPromptVersion, getPromptVersions } from '../src/utils/conversationPromptVersions.js'
 import {
   DEFAULT_CONTEXT_LENGTH, normalizeContextLength, _shouldIncludeInAgentContext,
   _toAgentPlainMessage, _toCtxPaths, knowledgeSources,
@@ -7,7 +8,7 @@ import {
 function editedQuestion(user, edit) {
   if (!edit) return user
   if (typeof edit.content !== 'string' || !edit.content.trim()) throw new Error('提问不能为空。')
-  const meta = { ...user.meta }
+  const meta = { ...user.meta, promptHistory: getPromptVersions(user) }
   if (Array.isArray(edit.inputDocument) && edit.inputDocument.some(item => item?.type && item.type !== 'text')) {
     meta.inputDocument = edit.inputDocument
     meta.resolvedContent = String(edit.resolvedContent || edit.content).trim()
@@ -79,7 +80,7 @@ export class ConversationHistoryService {
     const user = editedQuestion(state.user, edit)
     const affected = new Set(state.removed.map(item => item.id))
     if (edit) affected.add(user.id)
-    return { ...state, user, affected, version: this.scope + ':' + state.version }
+    return { ...state, originalUser: state.user, user, affected, version: this.scope + ':' + state.version }
   }
 
   previewRetry(conversationId, targetId, edit) {
@@ -123,11 +124,14 @@ export class ConversationHistoryService {
         throw new Error('生成期间对话已变化，请重新打开对话。')
       }
       const { user, removed, prefixCount, affected } = state
+      const committedUser = retry.edit ? appendPromptVersion(current.originalUser, user) : user
       const memory = this.db.learningMemory
       memory.removeEvents(memory.eventsForMessages(conversationId, affected))
       this.releaseMedia(removed.map(item => item.id))
       this.db.conversations.removeReplies(conversationId, removed)
-      if (retry.edit) this.db.updateMsg(user.id, { content: user.content, meta: user.meta })
+      if (retry.edit) {
+        this.db.updateMsg(user.id, { content: committedUser.content, meta: committedUser.meta })
+      }
       const meta = { ...result.meta, agentId: request.agentId }
       const sources = knowledgeSources(meta.toolCalls || [])
       if (sources.length) meta.kbSources = sources
@@ -145,7 +149,7 @@ export class ConversationHistoryService {
         status: 'completed', max_iterations: request.maxIterations ?? 10,
       })
       this.learningMemory.commitAgentRunOperations(runId, { deferRefresh: true })
-      return { reply, total: prefixCount + 1 }
+      return { reply, total: prefixCount + 1, user: committedUser }
     })()
     this.pending.delete(request)
     this.learningMemory.onConversationHistoryChanged(conversationId)

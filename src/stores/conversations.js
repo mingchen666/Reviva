@@ -819,7 +819,7 @@ export const useConversationsStore = defineStore('conversations', () => {
     if (!preview || getStreamingState(convId).runId !== runId) return false
     if (result && messages.value[convId]) {
       invalidateHistoryLoads(convId)
-      const prefix = throughQuestion(convId, preview.user)
+      const prefix = throughQuestion(convId, result.user || preview.user)
       messages.value[convId] = [...prefix, result.reply]
       msgsTotalCount.value[convId] = result.total
       allMsgsLoaded.value[convId] = prefix.length + 1 >= result.total

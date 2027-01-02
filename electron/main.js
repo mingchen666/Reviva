@@ -60,7 +60,7 @@ import { registerSkillIpc } from './ipc/skillIpc.js'
 import { registerMcpPdfIpc } from './ipc/mcpPdfIpc.js'
 import { registerAppSystemIpc } from './ipc/appSystemIpc.js'
 import { LogoBrandingService } from './logo/LogoBrandingService.js'
-import { applyRuntimeBranding, getAppUserModelId, loadRuntimeLogoIcon } from './logo/SystemIconIntegration.js'
+import { applyRuntimeBranding, getAppUserModelId, loadRuntimeLogoIcon, loadWindowLogoIcon } from './logo/SystemIconIntegration.js'
 import { registerEnvIpc } from './ipc/envIpc.js'
 import { registerDataTransferIpc } from './ipc/dataTransferIpc.js'
 import { PythonEnvService } from './PythonEnvService.js'
@@ -271,11 +271,12 @@ function createWindow() {
     variant: logoBranding.read().logoVariant,
     mode: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
   })
+  const windowIcon = loadWindowLogoIcon({ nativeImage, logoIcon, platform: process.platform })
   win = new BrowserWindow({
     width: 1280, height: 800,
     minWidth: 960, minHeight: 600,
     show: false,
-    icon: logoIcon?.image ?? fallbackIconPath,
+    icon: windowIcon ?? fallbackIconPath,
     frame: isMac,
     titleBarStyle: isMac ? 'default' : 'hidden',
     backgroundColor: '#0e0e12',

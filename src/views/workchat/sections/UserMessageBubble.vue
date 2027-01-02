@@ -6,6 +6,7 @@ import { toFileUrl } from '@/utils/fileUrl'
 import { useAgentsStore } from '@/stores/agents'
 import { useSettingsStore } from '@/stores/settings'
 import { useQuickInputsStore } from '@/stores/quickInputs'
+import { getPromptVersions } from '@/utils/conversationPromptVersions'
 import {
   displayTextFromDocument,
   normalizeInputDocument,
@@ -29,6 +30,7 @@ const emit = defineEmits(['preview-file', 'media-detail', 'copy', 'edit', 'save-
 
 const isEditing = ref(false)
 const editDocument = ref([])
+const selectedPromptVersion = ref(-1)
 const showDeleteConfirm = ref(false)
 const copied = ref(false)
 const bubbleRef = ref(null)
@@ -61,6 +63,16 @@ const localFileAttachments = computed(() =>
 )
 const originalContent = computed(() => String(props.msg?.content || ''))
 const originalDocument = computed(() => normalizeInputDocument(props.msg?.meta?.inputDocument, originalContent.value))
+const promptVersions = computed(() => getPromptVersions(props.msg))
+const activePromptVersionIndex = computed(() => {
+  const lastIndex = promptVersions.value.length - 1
+  if (selectedPromptVersion.value < 0) return lastIndex
+  return Math.min(selectedPromptVersion.value, lastIndex)
+})
+const activePromptVersion = computed(() => promptVersions.value[activePromptVersionIndex.value])
+const displayedDocument = computed(() =>
+  normalizeInputDocument(activePromptVersion.value?.inputDocument, activePromptVersion.value?.content || ''),
+)
 const editContent = computed(() => displayTextFromDocument(editDocument.value))
 const editResolvedContent = computed(() => resolvedTextFromDocument(editDocument.value))
 const slashItems = computed(() => {
@@ -90,6 +102,11 @@ const canSaveEdit = computed(() => {
     JSON.stringify(normalizeInputDocument(editDocument.value)) !== JSON.stringify(originalDocument.value)
   )
 })
+function selectPromptVersion(index) {
+  if (index < 0 || index >= promptVersions.value.length) return
+  selectedPromptVersion.value = index
+  activeToken.value = null
+}
 
 function formatSize(bytes) {
   if (!bytes) return ''
@@ -112,7 +129,8 @@ function knowledgeKey(item, index) {
 }
 
 function startEdit() {
-  editDocument.value = normalizeInputDocument(originalDocument.value)
+  editDocument.value = normalizeInputDocument(displayedDocument.value)
+  activeToken.value = null
   isEditing.value = true
   nextTick(() => {
     editEditorRef.value?.focus?.()
@@ -120,6 +138,7 @@ function startEdit() {
 }
 function saveEdit() {
   if (!canSaveEdit.value) return
+  selectedPromptVersion.value = -1
   emit('save-edit', {
     msgId: props.msg.id,
     content: editContent.value.trim(),
@@ -129,8 +148,12 @@ function saveEdit() {
   isEditing.value = false
 }
 function cancelEdit() { isEditing.value = false }
+function retryPrompt() {
+  selectPromptVersion(promptVersions.value.length - 1)
+  emit('retry')
+}
 function copyContent() {
-  navigator.clipboard.writeText(props.msg.content || '')
+  navigator.clipboard.writeText(activePromptVersion.value?.content || '')
     .then(() => { copied.value = true; setTimeout(() => { copied.value = false }, 1500) })
     .catch(() => {})
   emit('copy')
@@ -226,7 +249,7 @@ onMounted(() => quickInputsStore.ensureLoaded().catch(() => {}))
       </div>
       <div v-else ref="bubbleRef" class="user-message-bubble px-2.5 py-1.5 rounded-md rounded-tr-md text-[0.84375rem] leading-relaxed text-white whitespace-pre-wrap"
         style="background: linear-gradient(135deg, #6c8aff, #4a6cff)">
-        <template v-for="(segment, index) in originalDocument" :key="`${index}:${segment.type}`">
+        <template v-for="(segment, index) in displayedDocument" :key="`${index}:${segment.type}`">
           <span v-if="segment.type === 'text'">{{ segment.text }}</span>
           <button
             v-else
@@ -242,35 +265,60 @@ onMounted(() => quickInputsStore.ensureLoaded().catch(() => {}))
           {{ activeToken.contentSnapshot }}
         </div>
       </div>
-      <div v-if="!isEditing"
-        class="flex items-center justify-end gap-0 mt-1 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-150">
-        <button @click="copyContent" :title="$t('workchat.messages.copy')"
-          :aria-label="$t('workchat.messages.copyMessage')"
-          class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
-          :class="copied ? (isDark ? 'text-brand-400 bg-brand-400/8' : 'text-brand-500 bg-brand-50') : (isDark ? 'text-white/65 hover:text-white hover:bg-white/6' : 'text-lt-aux hover:text-lt-main hover:bg-l4')">
-          <i :class="copied ? 'ri-check-line' : 'ri-file-copy-line'" class="text-[14px]" />
-          <span v-if="copied">{{ $t('workchat.messages.copied') }}</span>
-        </button>
-        <button @click="startEdit" :title="$t('workchat.messages.edit')"
-          :aria-label="$t('workchat.messages.editMessage')"
-          class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
-          :class="isDark ? 'text-white/65 hover:text-white hover:bg-white/6' : 'text-lt-aux hover:text-lt-main hover:bg-l4'">
-          <i class="ri-edit-line text-[14px]" />
-        </button>
-        <button @click="emit('retry')" :title="$t('workchat.messages.retry')" :disabled="chatBusy"
-          :aria-label="$t('workchat.messages.retryMessage')"
-          class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
-          :class="chatBusy
-            ? (isDark ? 'text-white/30 cursor-not-allowed' : 'text-lt-aux/60 cursor-not-allowed')
-            : (isDark ? 'text-white/65 hover:text-brand-400 hover:bg-white/6' : 'text-lt-aux hover:text-brand-500 hover:bg-l4')">
-          <i class="ri-refresh-line text-[14px]" />
-        </button>
-        <button @click="showDeleteConfirm = true" :title="$t('workchat.messages.delete')"
-          :aria-label="$t('workchat.messages.deleteMessage')"
-          class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
-          :class="isDark ? 'text-white/65 hover:text-red-400 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'">
-          <i class="ri-delete-bin-line text-[14px]" />
-        </button>
+      <div v-if="!isEditing" class="flex flex-wrap items-center justify-end gap-x-1 mt-1">
+        <div v-if="promptVersions.length > 1" role="group"
+          :aria-label="$t('workchat.messages.promptVersions')"
+          class="flex shrink-0 items-center gap-1">
+          <button type="button"
+            :disabled="activePromptVersionIndex === 0"
+            :aria-label="$t('workchat.messages.previousPromptVersion')"
+            :title="$t('workchat.messages.previousPromptVersion')"
+            class="h-7 w-7 rounded-md inline-flex items-center justify-center transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+            :class="isDark ? 'text-wt-sub enabled:hover:text-white enabled:hover:bg-white/6' : 'text-lt-sub enabled:hover:text-lt-main enabled:hover:bg-l4'"
+            @click="selectPromptVersion(activePromptVersionIndex - 1)">
+            <i class="ri-arrow-left-s-line text-[15px]" aria-hidden="true" />
+          </button>
+          <span aria-live="polite" aria-atomic="true" class="min-w-8 text-center text-[11px] tabular-nums select-none"
+            :class="isDark ? 'text-wt-sub' : 'text-lt-sub'">{{ activePromptVersionIndex + 1 }}/{{ promptVersions.length }}</span>
+          <button type="button"
+            :disabled="activePromptVersionIndex === promptVersions.length - 1"
+            :aria-label="$t('workchat.messages.nextPromptVersion')"
+            :title="$t('workchat.messages.nextPromptVersion')"
+            class="h-7 w-7 rounded-md inline-flex items-center justify-center transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+            :class="isDark ? 'text-wt-sub enabled:hover:text-white enabled:hover:bg-white/6' : 'text-lt-sub enabled:hover:text-lt-main enabled:hover:bg-l4'"
+            @click="selectPromptVersion(activePromptVersionIndex + 1)">
+            <i class="ri-arrow-right-s-line text-[15px]" aria-hidden="true" />
+          </button>
+        </div>
+        <div class="flex items-center gap-0 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-150">
+          <button @click="copyContent" :title="$t('workchat.messages.copy')"
+            :aria-label="$t('workchat.messages.copyMessage')"
+            class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
+            :class="copied ? (isDark ? 'text-brand-400 bg-brand-400/8' : 'text-brand-500 bg-brand-50') : (isDark ? 'text-white/65 hover:text-white hover:bg-white/6' : 'text-lt-aux hover:text-lt-main hover:bg-l4')">
+            <i :class="copied ? 'ri-check-line' : 'ri-file-copy-line'" class="text-[14px]" />
+            <span v-if="copied">{{ $t('workchat.messages.copied') }}</span>
+          </button>
+          <button @click="startEdit" :title="$t('workchat.messages.edit')"
+            :aria-label="$t('workchat.messages.editMessage')"
+            class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
+            :class="isDark ? 'text-white/65 hover:text-white hover:bg-white/6' : 'text-lt-aux hover:text-lt-main hover:bg-l4'">
+            <i class="ri-edit-line text-[14px]" />
+          </button>
+          <button @click="retryPrompt" :title="$t('workchat.messages.retry')" :disabled="chatBusy"
+            :aria-label="$t('workchat.messages.retryMessage')"
+            class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
+            :class="chatBusy
+              ? (isDark ? 'text-white/30 cursor-not-allowed' : 'text-lt-aux/60 cursor-not-allowed')
+              : (isDark ? 'text-white/65 hover:text-brand-400 hover:bg-white/6' : 'text-lt-aux hover:text-brand-500 hover:bg-l4')">
+            <i class="ri-refresh-line text-[14px]" />
+          </button>
+          <button @click="showDeleteConfirm = true" :title="$t('workchat.messages.delete')"
+            :aria-label="$t('workchat.messages.deleteMessage')"
+            class="h-7 px-1.5 rounded-md flex items-center gap-0.5 text-[12px] transition-colors"
+            :class="isDark ? 'text-white/65 hover:text-red-400 hover:bg-red-400/8' : 'text-lt-aux hover:text-red-500 hover:bg-red-50'">
+            <i class="ri-delete-bin-line text-[14px]" />
+          </button>
+        </div>
       </div>
       <MessageDeleteConfirm v-if="showDeleteConfirm" :is-dark="isDark"
         @confirm="confirmDelete" @cancel="showDeleteConfirm = false" />

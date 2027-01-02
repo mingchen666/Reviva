@@ -133,6 +133,15 @@ export function loadRuntimeLogoIcon({ nativeImage, publicDirectory, variant, mod
   return load(DEFAULT_LOGO_VARIANT, 'light')
 }
 
+export function loadWindowLogoIcon({ nativeImage, logoIcon, platform = process.platform } = {}) {
+  if (!logoIcon) return null
+  if (platform !== 'win32') return logoIcon.image
+
+  const icoPath = path.join(path.dirname(logoIcon.pngPath), 'mark-' + logoIcon.mode + '.ico')
+  const icoImage = nativeImage.createFromPath(icoPath)
+  return icoImage.isEmpty() ? logoIcon.image : icoImage
+}
+
 export function applyRuntimeBranding({
   app, shell, nativeImage, getWin, trayManager, publicDirectory, appName = 'Reviva', platform = process.platform, variant, mode,
 } = {}) {
@@ -143,7 +152,8 @@ export function applyRuntimeBranding({
   if (platform === 'darwin') app.dock?.setIcon(image)
   else {
     const window = getWin?.()
-    window?.setIcon?.(image)
+    const windowIcon = loadWindowLogoIcon({ nativeImage, logoIcon: icon, platform })
+    window?.setIcon?.(windowIcon)
   }
 
   const tray = trayManager?.setBrandingIcon?.(selectedVariant, selectedMode)
